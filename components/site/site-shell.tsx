@@ -2,10 +2,12 @@
 
 import * as React from "react"
 import { usePathname } from "next/navigation"
+import { LazyMotion, MotionConfig, domAnimation } from "motion/react"
 
 import { emptyFinder, finderFromSearch, finderToSearch, type FinderState } from "@/lib/finder"
 import type { SearchItem } from "@/lib/search"
 import { CommandPalette } from "./command-palette"
+import { track } from "@/lib/track"
 import { MobileDrawer } from "./mobile-drawer"
 
 export interface CategorySummary {
@@ -84,6 +86,7 @@ export function SiteShell({
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault()
+        track("search_open", { surface: "keyboard" })
         setSearch((s) => ({ open: !s.open, query: "" }))
       }
     }
@@ -109,7 +112,9 @@ export function SiteShell({
 
   return (
     <SiteContext.Provider value={value}>
-      {children}
+      <LazyMotion features={domAnimation}>
+        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      </LazyMotion>
       {search.open && <CommandPalette initialQuery={search.query} onClose={closeSearch} />}
       <MobileDrawer open={drawer} onClose={closeDrawer} />
     </SiteContext.Provider>

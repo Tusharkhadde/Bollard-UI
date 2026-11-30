@@ -1,9 +1,12 @@
 import type { Metadata } from "next"
 
 import { Cta } from "@/components/site/landing/cta"
+import { Community } from "@/components/site/landing/community"
 import { Faq } from "@/components/site/landing/faq"
 import { FlowCards } from "@/components/site/landing/flow-cards"
 import { HomeHero } from "@/components/site/landing/home-hero"
+import { ShowcaseRail } from "@/components/site/landing/showcase-rail"
+import { AgentSpotlight } from "@/components/site/landing/agent-spotlight"
 import { HowItWorks } from "@/components/site/landing/how-it-works"
 import { PlaygroundSection } from "@/components/site/landing/playground-section"
 import { StarterPacks } from "@/components/site/landing/starter-packs"
@@ -109,10 +112,13 @@ export default function Home() {
       <TrustStrip total={total} />
       <UseCasePaths />
       <PlaygroundSection />
+      <ShowcaseRail />
       <WithoutWith />
       <FlowCards flows={flows} />
+      <AgentSpotlight />
       <StarterPacks />
       <HowItWorks />
+      <Community />
       <Faq />
       <Cta />
     </main>

@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { ArrowUpRight, Bot, ChevronDown, IndianRupee, OctagonAlert, Package, Wallet } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, m, useReducedMotion } from "motion/react"
 
 import { CopyButton } from "@/components/site/copy-button"
 import { trackCopyInstall, trackStarterPackCopy } from "@/lib/analytics"
@@ -132,7 +132,7 @@ export function StarterPacks() {
 
       <AnimatePresence initial={false}>
         {expanded && (
-          <motion.div
+<m.div
             id="more-starter-packs"
             initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
             animate={reduce ? { opacity: 1 } : { opacity: 1, height: "auto" }}
@@ -160,7 +160,7 @@ export function StarterPacks() {
                 Build a custom pack <ArrowUpRight aria-hidden className="size-3.5" />
               </Link>
             </p>
-          </motion.div>
+</m.div>
         )}
       </AnimatePresence>
     </Section>

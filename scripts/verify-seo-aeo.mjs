@@ -409,8 +409,9 @@ for (const filePath of pagesToCheck) {
   }
 
   // Extract H1
-  const h1Match = html.match(/<h1[^>]*>([^<]+)<\/h1>/i)
-  if (!h1Match) {
+  const h1Match = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)
+  const h1Text = h1Match?.[1].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+  if (!h1Text) {
     console.error(`❌ [${rel}] Missing <h1> heading`)
     metaErrors++
     totalErrors++

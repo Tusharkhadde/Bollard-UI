@@ -308,3 +308,18 @@ html {
   background-clip: text;
   color: transparent;
 }
+
+.showcase-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in oklch, var(--brand) 70%, transparent) color-mix(in oklch, var(--border) 65%, transparent); }
+.showcase-scroll::-webkit-scrollbar { height: 6px; }
+.showcase-scroll::-webkit-scrollbar-track { background: color-mix(in oklch, var(--border) 65%, transparent); border-radius: 999px; }
+.showcase-scroll::-webkit-scrollbar-thumb { background: color-mix(in oklch, var(--brand) 70%, transparent); border-radius: 999px; }
+.showcase-scroll { scroll-snap-type: x mandatory; touch-action: pan-x; }
+.showcase-track { animation: showcase-loop 52s linear infinite; }
+.showcase-track--paused { animation-play-state: paused; }
+.showcase-set { scroll-snap-align: start; }
+@keyframes showcase-loop { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .showcase-track { animation: none; }
+  .showcase-scroll { scroll-snap-type: x mandatory; }
+}
+@keyframes marquee { to { transform: translateX(-50%); } }

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { motion, useReducedMotion } from "motion/react"
+import { m, useReducedMotion } from "motion/react"
 
 const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect
 
@@ -30,7 +30,7 @@ export function Reveal({
 
   useIsoLayoutEffect(() => {
     const node = ref.current
-    if (!node || reduced || !("IntersectionObserver" in window)) return
+    if (!node || !("IntersectionObserver" in window)) return
     if (node.getBoundingClientRect().top < window.innerHeight) return
     setState("hidden")
     const observer = new IntersectionObserver(
@@ -45,13 +45,17 @@ export function Reveal({
     return () => observer.disconnect()
   }, [reduced])
 
-  const Tag = as === "li" ? motion.li : as === "section" ? motion.section : motion.div
+  const Tag = as === "li" ? m.li : as === "section" ? m.section : m.div
+  const hidden = reduced ? { opacity: 0 } : { opacity: 0, y: 12 }
+  const visible = reduced ? { opacity: 1 } : { opacity: 1, y: 0 }
   return (
     <Tag
       ref={ref as React.Ref<never>}
       className={className}
       initial={false}
-      animate={state === "hidden" ? { opacity: 0, y: 12 } : { opacity: 1, y: 0 }}
+      animate={state === "hidden" ? hidden : visible}
+      whileInView={visible}
+      viewport={{ once: true, amount: 0.2 }}
       transition={state === "shown" ? { duration: 0.35, ease: [0.22, 1, 0.36, 1], delay } : { duration: 0 }}
     >
       {children}
