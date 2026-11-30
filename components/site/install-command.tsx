@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils"
 import { trackInstallCopy } from "@/lib/analytics"
 import { CopyConfirm } from "@/registry/default/copy-confirm/copy-confirm"
+import { installCommand } from "@/lib/install"
 
 const asIs = (value: string) => value
 
@@ -23,7 +24,7 @@ export function InstallCommand({
   className?: string
   tone?: "default" | "inverted"
 }) {
-  const command = `npx shadcn@4.21.0 add @bollard/${name}`
+  const command = installCommand(name)
   const dim = tone === "default" ? "text-muted-foreground" : "text-white/60"
 
   return (
@@ -41,7 +42,7 @@ export function InstallCommand({
           <span aria-hidden className="select-none text-amber-700 dark:text-amber-400">
             ${" "}
           </span>
-          <span className={cn("whitespace-nowrap", dim)}>npx shadcn@4.21.0 add</span>{" "}<span className="font-semibold whitespace-nowrap">@bollard/{name}</span>
+            <span className={cn("whitespace-nowrap", dim)}>npx shadcn@latest add</span>{" "}<span className="font-semibold whitespace-nowrap">@bollard/{name}</span>
         </code>
       </div>
       <CopyConfirm

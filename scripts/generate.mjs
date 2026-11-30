@@ -2,6 +2,7 @@
 // Run with `npm run generate` after adding or renaming a component.
 import fs from "node:fs"
 import path from "node:path"
+import { installCommand } from "../lib/install.ts"
 
 import { extractProps } from "./props.mjs"
 
@@ -124,7 +125,7 @@ function docsOf(name, meta) {
 }
 
 function usageOf(name, files, meta) {
-  if (name.endsWith("-pack")) return `npx shadcn@4.21.0 add @bollard/${name}`
+  if (name.endsWith("-pack")) return installCommand(name)
   const entry = files.find((file) => file.endsWith(`${name}.tsx`)) ?? files.find((file) => meta.registryType === "registry:hook" && file.includes("use-bollard-field.ts"))
   if (!entry) return `See the examples at ${HOMEPAGE}/components/${name}`
   const source = fs.readFileSync(path.join(dir, name, entry), "utf8")

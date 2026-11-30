@@ -6,9 +6,10 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 import { trackCopyInstall } from "@/lib/analytics"
 import { cn } from "@/lib/utils"
+import { installCommand } from "@/lib/install"
 
 /** The short registry command for one item. Namespace setup lives in "How it works" and /docs. */
-export const shortInstall = (name: string) => `npx shadcn add @bollard/${name}`
+export const shortInstall = installCommand
 
 /**
  * A compact, copyable install command. The whole pill is the button, so it is one
@@ -59,7 +60,7 @@ export function InstallPill({
     >
       <span aria-hidden className="select-none text-brand">$</span>
       <span className="min-w-0 truncate">
-        npx shadcn add <span className="font-medium text-foreground">@bollard/{name}</span>
+        npx shadcn@latest add <span className="font-medium text-foreground">@bollard/{name}</span>
       </span>
       <span
         aria-hidden

@@ -32,17 +32,14 @@ export function HomeHero({ total }: { total: number }) {
               id="hero-heading"
               className="landing-ink mt-5 max-w-[15ch] text-[2.5rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-6xl lg:text-[3.75rem] xl:text-[4.25rem]"
             >
-              Catch the mistake before your users make it.
+              Catch the <span className="relative inline-block after:absolute after:inset-x-0 after:bottom-0 after:h-[0.12em] after:origin-left after:scale-x-100 after:rounded-full after:bg-amber-400">mistake</span> before your users make it.
             </h1>
             <p className="mt-5 max-w-[34rem] text-base leading-relaxed text-pretty text-muted-foreground sm:text-lg">
-              Drop-in shadcn components that spot the extra zero, the mistyped email and the risky agent action, while there&apos;s still time to fix it.
+              341 open-source MIT shadcn guards catch the extra zero, email typo, or risky agent action while there&apos;s still time to fix it.
             </p>
             <div className="mt-7 flex w-full flex-wrap items-center gap-3">
-              <TrackedLink href="/components" cta="browse_components" surface="hero" className={cn(buttonPrimary, "h-11 px-5")}>
-                Browse components <ArrowRight aria-hidden />
-              </TrackedLink>
               <TrackedLink href="#playground" cta="try_it_live" surface="hero" className={cn(buttonOutline, "h-11 bg-background/70 px-5 backdrop-blur")}>
-                Try it live <ArrowDown aria-hidden />
+                Try to break it <ArrowDown aria-hidden />
               </TrackedLink>
             </div>
             <InstallPill name="amount-input" surface="hero" className="mt-5" />
