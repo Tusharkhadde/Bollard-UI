@@ -1,5 +1,6 @@
 import { catalog, categories, type CatalogEntry } from "./catalog"
 import { FLOWS } from "./kits"
+import { installCommand } from "./install"
 
 export const CANONICAL_TOTAL_COMPONENTS = 341
 export const CANONICAL_TOTAL_CATEGORIES = 11
@@ -48,7 +49,7 @@ export function getSiteFacts(): FactRow[] {
     { property: "Architecture", value: "Copy-paste into your repository via shadcn CLI (zero node_modules bloat)" },
     { property: "Software requirements", value: CANONICAL_REQUIREMENTS },
     { property: "SSR / Next.js support", value: CANONICAL_SSR_SUPPORT },
-    { property: "Default install command", value: "npx shadcn@4.21.0 add @bollard/<component>" },
+    { property: "Default install command", value: installCommand("<component>") },
     { property: "Core limitation", value: CANONICAL_CORE_LIMITATION },
   ]
 }
@@ -57,7 +58,7 @@ export function getSiteFacts(): FactRow[] {
 export function getDocsFacts(): FactRow[] {
   return [
     { property: "Distribution model", value: "shadcn registry (source code copied directly to your app)" },
-    { property: "Pinned shadcn CLI", value: "npx shadcn@4.21.0 add @bollard/<name>" },
+    { property: "Install command", value: installCommand("<name>") },
     { property: "Current version", value: CANONICAL_VERSION },
     { property: "React support", value: "React 19+ (React 18 supported via standard JSX)" },
     { property: "Styling engine", value: "Tailwind CSS v4 (shadcn color tokens & CSS variables)" },
@@ -77,7 +78,7 @@ export function getComponentFacts(item: CatalogEntry, lastUpdated: string): Fact
   return [
     { property: "Component name", value: item.title },
     { property: "Registry identifier", value: `@bollard/${item.name}` },
-    { property: "Install command", value: `npx shadcn@4.21.0 add @bollard/${item.name}` },
+    { property: "Install command", value: installCommand(item.name) },
     { property: "License", value: CANONICAL_LICENSE },
     { property: "Price", value: CANONICAL_PRICE },
     { property: "Version", value: CANONICAL_VERSION },

@@ -2,10 +2,12 @@
 
 import * as React from "react"
 import { usePathname } from "next/navigation"
+import { LazyMotion, MotionConfig, domAnimation } from "motion/react"
 
 import { emptyFinder, finderFromSearch, finderToSearch, type FinderState } from "@/lib/finder"
 import type { SearchItem } from "@/lib/search"
 import { CommandPalette } from "./command-palette"
+import { track } from "@/lib/track"
 import { MobileDrawer } from "./mobile-drawer"
 
 export interface CategorySummary {
@@ -46,6 +48,7 @@ export function SiteShell({
   const [search, setSearch] = React.useState<{ open: boolean; query: string }>({ open: false, query: "" })
   const [drawer, setDrawer] = React.useState(false)
   const [finder, setFinderState] = React.useState<FinderState>(emptyFinder)
+  const skipFinderWrite = React.useRef(false)
   const pathname = usePathname()
   const onIndex = pathname === "/components"
   const closeDrawer = React.useCallback(() => setDrawer(false), [])
@@ -59,7 +62,10 @@ export function SiteShell({
   // On /components the URL is the source of truth: read it on arrival and on back/forward.
   React.useEffect(() => {
     if (!onIndex) return
-    const read = () => setFinderState(finderFromSearch(window.location.search))
+    const read = () => {
+      skipFinderWrite.current = true
+      setFinderState(finderFromSearch(window.location.search))
+    }
     read()
     window.addEventListener("popstate", read)
     return () => window.removeEventListener("popstate", read)
@@ -68,6 +74,10 @@ export function SiteShell({
   // …and write it back, so a filtered view can be shared or bookmarked.
   React.useEffect(() => {
     if (!onIndex) return
+    if (skipFinderWrite.current) {
+      skipFinderWrite.current = false
+      return
+    }
     const next = `${window.location.pathname}${finderToSearch(finder)}`
     if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", next)
   }, [finder, onIndex])
@@ -76,6 +86,7 @@ export function SiteShell({
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault()
+        track("search_open", { surface: "keyboard" })
         setSearch((s) => ({ open: !s.open, query: "" }))
       }
     }
@@ -101,7 +112,9 @@ export function SiteShell({
 
   return (
     <SiteContext.Provider value={value}>
-      {children}
+      <LazyMotion features={domAnimation}>
+        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      </LazyMotion>
       {search.open && <CommandPalette initialQuery={search.query} onClose={closeSearch} />}
       <MobileDrawer open={drawer} onClose={closeDrawer} />
     </SiteContext.Provider>

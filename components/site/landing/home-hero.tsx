@@ -1,12 +1,10 @@
-import { ArrowDown, ArrowRight } from "lucide-react"
-
-import { buttonOutline, buttonPrimary } from "@/components/site/button-styles"
+import { buttonOutline } from "@/components/site/button-styles"
 import { cn } from "@/lib/utils"
 
 import { HeroDemo } from "./hero-demo"
 import { InstallPill } from "./install-pill"
 import { container } from "./section-heading"
-import { TrackedLink } from "./tracked-link"
+import { MagneticCta } from "./magnetic-cta"
 
 /**
  * The homepage hero. The copy is server-rendered and visible on first paint (no entrance
@@ -35,15 +33,10 @@ export function HomeHero({ total }: { total: number }) {
               Catch the mistake before your users make it.
             </h1>
             <p className="mt-5 max-w-[34rem] text-base leading-relaxed text-pretty text-muted-foreground sm:text-lg">
-              Drop-in shadcn components that spot the extra zero, the mistyped email and the risky agent action, while there&apos;s still time to fix it.
+              341 open-source MIT shadcn guards catch the extra zero, email typo, or risky agent action while there&apos;s still time to fix it.
             </p>
             <div className="mt-7 flex w-full flex-wrap items-center gap-3">
-              <TrackedLink href="/components" cta="browse_components" surface="hero" className={cn(buttonPrimary, "h-11 px-5")}>
-                Browse components <ArrowRight aria-hidden />
-              </TrackedLink>
-              <TrackedLink href="#playground" cta="try_it_live" surface="hero" className={cn(buttonOutline, "h-11 bg-background/70 px-5 backdrop-blur")}>
-                Try it live <ArrowDown aria-hidden />
-              </TrackedLink>
+              <MagneticCta className={cn(buttonOutline, "h-11 bg-background/70 px-5 backdrop-blur")} />
             </div>
             <InstallPill name="amount-input" surface="hero" className="mt-5" />
           </div>

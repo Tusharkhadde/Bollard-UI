@@ -2,12 +2,13 @@
 
 import * as React from "react"
 import { Bot, CircleCheck, Mail, Pause, Play, Wallet } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, m, useReducedMotion } from "motion/react"
 
 import { trackHeroSceneChange } from "@/lib/analytics"
 import { cn } from "@/lib/utils"
 import type { ToolCall } from "@/registry/default/agent-action-approve/agent-action-approve"
 import { AmountInput } from "@/registry/default/amount-input/amount-input"
+import { HazardGuardBar } from "@/components/hazard-guard-bar"
 
 // Only the first scene is needed for first paint; the other two load once the page is idle.
 const loadAgent = () => import("@/registry/default/agent-action-approve/agent-action-approve")
@@ -60,25 +61,25 @@ const typed = (text: string, start: number, every: number) =>
 const AMOUNT_STEPS: Step[] = [
   { at: 0, amount: null, cursor: "input", done: false },
   ...typed("240000", 450, 170).map(({ at, text }) => ({ at, amount: Number(text) })),
-  { at: 2900, cursor: "[data-slot=amount-input] button" },
-  { at: 3650, click: true, amount: 24000, done: true },
-  { at: 4400, cursor: null },
+  { at: 1900, cursor: "[data-slot=amount-input] button" },
+  { at: 2550, click: true, amount: 24000, done: true },
+  { at: 3300, cursor: null },
 ]
 
 const EMAIL_STEPS: Step[] = [
   { at: 0, email: "", cursor: "input", done: false },
   ...typed("alex@gmial.con", 400, 105).map(({ at, text }) => ({ at, email: text })),
-  { at: 3000, cursor: "[data-slot=email-input] button" },
-  { at: 3750, click: true, email: "alex@gmail.com", done: true },
-  { at: 4500, cursor: null },
+  { at: 2100, cursor: "[data-slot=email-input] button" },
+  { at: 2800, click: true, email: "alex@gmail.com", done: true },
+  { at: 3500, cursor: null },
 ]
 
 const AGENT_STEPS: Step[] = [
   { at: 0, cursor: null, done: false },
-  { at: 2300, cursor: "[data-slot=agent-action-approve] button" },
-  { at: 3200, click: true, deny: true },
-  { at: 3500, done: true },
-  { at: 4300, cursor: null },
+  { at: 1400, cursor: "[data-slot=agent-action-approve] button" },
+  { at: 2300, click: true, deny: true },
+  { at: 2700, done: true },
+  { at: 3400, cursor: null },
 ]
 
 const SCENES: Scene[] = [
@@ -88,7 +89,7 @@ const SCENES: Scene[] = [
     title: "Pay rent",
     url: "acme.app/pay",
     icon: Wallet,
-    duration: 6000,
+    duration: 4000,
     poster: AMOUNT_STEPS.findIndex((s) => s.amount === 240000),
     badge: "Extra zero caught · ₹24,000 sent",
     description:
@@ -101,7 +102,7 @@ const SCENES: Scene[] = [
     title: "Create account",
     url: "acme.app/signup",
     icon: Mail,
-    duration: 6000,
+    duration: 4000,
     poster: EMAIL_STEPS.findIndex((s) => s.email === "alex@gmial.con"),
     badge: "Typo fixed · the receipt arrives",
     description:
@@ -114,19 +115,19 @@ const SCENES: Scene[] = [
     title: "Agent approval",
     url: "agent · tool call",
     icon: Bot,
-    duration: 6400,
+    duration: 4000,
     poster: 0,
     badge: "Rejected · production untouched",
     description:
-      "An AI agent says it will downgrade one expired trial, but its SQL updates every row of the accounts table in production. The approval card flags the mismatch, the missing WHERE clause and that it can't be undone; the human denies it.",
+      "An AI agent asks to deploy to production. The approval card holds the risky tool call for a human decision.",
     steps: AGENT_STEPS,
   },
 ]
 
 const AGENT_CALL: ToolCall = {
-  tool: "db.query",
-  intent: "Downgrade the one expired trial account",
-  sql: "UPDATE accounts SET plan = 'free';",
+  tool: "Bash",
+  intent: "Deploy the reviewed release to production",
+  command: "deploy to prod",
   environment: "prod",
 }
 
@@ -385,7 +386,7 @@ export function HeroDemo({ className }: { className?: string }) {
               className="ink-amber bg-dots relative flex h-[27rem] items-center justify-center overflow-hidden bg-surface px-4 sm:px-8"
             >
               <AnimatePresence mode="wait" initial={false}>
-                <motion.div
+                <m.div
                   key={`${scene.id}-${run}`}
                   initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10, filter: "blur(4px)" }}
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
@@ -440,13 +441,13 @@ export function HeroDemo({ className }: { className?: string }) {
                     </div>
                   )}
                   </React.Suspense>
-                </motion.div>
+                </m.div>
               </AnimatePresence>
 
               {/* Caught-and-fixed badge */}
               <AnimatePresence>
                 {view.done && (
-                  <motion.div
+                  <m.div
                     key={`done-${scene.id}-${run}`}
                     initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -456,14 +457,17 @@ export function HeroDemo({ className }: { className?: string }) {
                   >
                     <CircleCheck className="size-3.5" />
                     {scene.badge}
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
+              <div className="absolute inset-x-4 top-3 z-20">
+                <HazardGuardBar caught={view.done} message={scene.id === "amount" ? "Extra zero? Read the amount before sending." : scene.id === "email" ? "Email typo caught. Check the address before continuing." : "Production tool call held for human review."} />
+              </div>
 
               {/* Fake cursor */}
               <AnimatePresence>
                 {cursor && playing && (
-                  <motion.div
+                  <m.div
                     key="cursor"
                     className="pointer-events-none absolute top-0 left-0 z-20"
                     initial={{ opacity: 0, x: cursor.x + 40, y: cursor.y + 50 }}
@@ -471,20 +475,20 @@ export function HeroDemo({ className }: { className?: string }) {
                     exit={{ opacity: 0, transition: { duration: 0.2 } }}
                     transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 120, damping: 20, mass: 0.9 }}
                   >
-                    <motion.div animate={view.click && !reduce ? { scale: [1, 0.82, 1] } : { scale: 1 }} transition={{ duration: 0.28 }}>
+                    <m.div animate={view.click && !reduce ? { scale: [1, 0.82, 1] } : { scale: 1 }} transition={{ duration: 0.28 }}>
                       <svg width="18" height="20" viewBox="0 0 18 20" className="-translate-x-[3px] -translate-y-[2px] drop-shadow-[0_2px_3px_rgb(0_0_0/0.3)]">
                         <path d="M2 1.5v15.2l4.1-3.9 2.7 6.1 2.6-1.1-2.7-6h5.8L2 1.5Z" className="fill-foreground stroke-background" strokeWidth="1.4" strokeLinejoin="round" />
                       </svg>
-                    </motion.div>
+                    </m.div>
                     {view.click && !reduce && (
-                      <motion.span
+                      <m.span
                         className="absolute -top-3 -left-3 size-6 rounded-full border-2 border-brand"
                         initial={{ opacity: 0.8, scale: 0.4 }}
                         animate={{ opacity: 0, scale: 1.6 }}
                         transition={{ duration: 0.5 }}
                       />
                     )}
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
             </div>

@@ -251,7 +251,8 @@ const pagesToCheck = allHtmlFiles.filter((filePath) => {
   const rel = path.relative(distDir, filePath)
   if (rel.startsWith("_") || rel.includes("/_")) return false
   if (rel.includes("500.html") || rel.includes("404.html")) return false
-  if (rel.startsWith("preview/") || rel.includes("/preview/")) return false
+  const normalizedRel = rel.split(path.sep).join("/")
+  if (normalizedRel.startsWith("preview/") || normalizedRel.includes("/preview/")) return false
   return true
 })
 
@@ -408,8 +409,9 @@ for (const filePath of pagesToCheck) {
   }
 
   // Extract H1
-  const h1Match = html.match(/<h1[^>]*>([^<]+)<\/h1>/i)
-  if (!h1Match) {
+  const h1Match = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)
+  const h1Text = h1Match?.[1].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+  if (!h1Text) {
     console.error(`❌ [${rel}] Missing <h1> heading`)
     metaErrors++
     totalErrors++

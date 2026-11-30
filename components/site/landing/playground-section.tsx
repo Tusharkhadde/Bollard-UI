@@ -6,7 +6,7 @@ import { Deferred } from "./deferred"
 import { Reveal } from "./reveal"
 import { Section, SectionHeading } from "./section-heading"
 
-const BreakIt = React.lazy(() => import("@/components/site/playground/break-it").then((mod) => ({ default: mod.BreakIt })))
+const BreakIt = React.lazy(() => import("@/components/site/playground/home-playground").then((mod) => ({ default: mod.HomePlayground })))
 
 /** Same footprint as the loaded playground, so nothing below moves when it mounts. */
 function Placeholder() {

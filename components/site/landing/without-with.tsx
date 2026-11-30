@@ -2,10 +2,11 @@
 
 import * as React from "react"
 import { CircleCheck, CircleX, Landmark } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, m, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
 import { AmountInput } from "@/registry/default/amount-input/amount-input"
+import { HazardGuardBar } from "@/components/hazard-guard-bar"
 
 import { Reveal } from "./reveal"
 import { Section, SectionHeading } from "./section-heading"
@@ -62,7 +63,7 @@ export function WithoutWith() {
           <ul className="mt-8 grid gap-3">
             <AnimatePresence mode="popLayout" initial={false}>
               {NOTES[mode].map((note, i) => (
-                <motion.li
+                <m.li
                   key={`${mode}-${i}`}
                   {...fade}
                   transition={{ duration: 0.25, delay: reduce ? 0 : i * 0.06 }}
@@ -74,7 +75,7 @@ export function WithoutWith() {
                     <CircleX aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
                   )}
                   <span className={note.tone === "good" ? "text-foreground" : "text-muted-foreground"}>{note.text}</span>
-                </motion.li>
+                </m.li>
               ))}
             </AnimatePresence>
           </ul>
@@ -83,26 +84,26 @@ export function WithoutWith() {
         <Reveal delay={0.06} className="min-w-0">
           <div className="flex justify-center">
             <div role="group" aria-label="Compare the form" className="relative inline-flex rounded-full border bg-surface p-1">
-              {(["without", "with"] as const).map((m) => (
+              {(["without", "with"] as const).map((modeOption) => (
                 <button
-                  key={m}
+                  key={modeOption}
                   type="button"
-                  aria-pressed={mode === m}
-                  onClick={() => switchTo(m)}
+                  aria-pressed={mode === modeOption}
+                  onClick={() => switchTo(modeOption)}
                   className={cn(
                     "relative h-8 rounded-full px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                    mode === m ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                    mode === modeOption ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {mode === m && (
-                    <motion.span
+                  {mode === modeOption && (
+                    <m.span
                       layoutId={reduce ? undefined : "without-with-pill"}
                       aria-hidden
                       className="absolute inset-0 rounded-full border bg-background shadow-xs"
                       transition={{ type: "spring", stiffness: 500, damping: 38 }}
                     />
                   )}
-                  <span className="relative">{m === "without" ? "Without Bollard" : "With Bollard"}</span>
+                  <span className="relative">{modeOption === "without" ? "Without Bollard" : "With Bollard"}</span>
                 </button>
               ))}
             </div>
@@ -128,7 +129,7 @@ export function WithoutWith() {
               <div className="mt-4 min-h-[7.5rem]">
                 <AnimatePresence mode="wait" initial={false}>
                   {mode === "without" ? (
-                    <motion.div key="without" {...fade} transition={{ duration: 0.22 }} className="grid gap-1.5">
+                    <m.div key="without" {...fade} transition={{ duration: 0.22 }} className="grid gap-1.5">
                       <label htmlFor="ww-plain" className="w-fit text-sm font-medium">
                         Amount (₹)
                       </label>
@@ -143,9 +144,9 @@ export function WithoutWith() {
                         className="h-9 w-full rounded-md border bg-transparent px-3 text-base tabular-nums shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
                       />
                       <p className="text-xs text-muted-foreground">Looks fine. Nothing to see here.</p>
-                    </motion.div>
+                    </m.div>
                   ) : (
-                    <motion.div key="with" {...fade} transition={{ duration: 0.22 }}>
+                    <m.div key="with" {...fade} transition={{ duration: 0.22 }}>
                       <AmountInput
                         label="Amount"
                         locale="en-IN"
@@ -164,7 +165,7 @@ export function WithoutWith() {
                           Yes, {amount !== null ? inr.format(amount) : "this amount"} is right.
                         </label>
                       )}
-                    </motion.div>
+                    </m.div>
                   )}
                 </AnimatePresence>
               </div>
@@ -181,7 +182,7 @@ export function WithoutWith() {
               <div className="mt-3 min-h-[3.25rem]" aria-live="polite">
                 <AnimatePresence initial={false}>
                   {sent !== null && (
-                    <motion.p
+                    <m.p
                       key={`${mode}-${sent}`}
                       {...fade}
                       transition={{ duration: 0.22 }}
@@ -195,10 +196,11 @@ export function WithoutWith() {
                       {sent >= USUAL * 10
                         ? `Sent ${inr.format(sent)}: ${inr.format(sent - USUAL)} more than this month's rent. (A fictional outcome.)`
                         : `Sent ${inr.format(sent)}. Exactly what was meant.`}
-                    </motion.p>
+                    </m.p>
                   )}
                 </AnimatePresence>
               </div>
+              <div className="mt-3"><HazardGuardBar caught={mode === "with" && flagged && !confirmed} message="Extra zero? Read the amount before sending." /></div>
             </div>
           </div>
         </Reveal>

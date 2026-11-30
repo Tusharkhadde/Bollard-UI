@@ -1,8 +1,7 @@
 import Link from "next/link"
-import { ArrowRight } from "lucide-react"
-
 import { CodeBlock } from "@/components/site/code-block"
 import { highlight } from "@/lib/highlight"
+import { InstallTerminal } from "./install-terminal"
 
 import { InstallPill } from "./install-pill"
 import { Reveal } from "./reveal"
@@ -29,31 +28,22 @@ export function RentField() {
 
 const steps = [
   {
-    title: "Add the registry once",
-    body: (
-      <>
-        Merge the <code className="font-mono text-[12.5px] text-foreground">@bollard</code> namespace into your{" "}
-        <code className="font-mono text-[12.5px] text-foreground">components.json</code>.
-      </>
-    ),
-  },
-  {
     title: "Install the guard you need",
-    body: "The shadcn CLI copies the source into your project and installs what it lists. No runtime package to keep in sync.",
+    body: "Run one shadcn command. The CLI copies the source into your project.",
     pill: true,
   },
   {
-    title: "Drop it in",
-    body: "Use it like any input. Your theme, your copy, your server rules; edit the source whenever you like.",
+    title: "Use it like an input",
+    body: "Keep your theme and change the copied source whenever you like.",
   },
 ]
 
-/** Section 7: three steps beside the code that does them. */
+/** Section 7: two steps beside the code that does them. */
 export function HowItWorks() {
   return (
     <Section id="how-it-works" labelledBy="how-heading">
       <Reveal>
-        <SectionHeading id="how-heading" eyebrow="How it works" title="Three steps. Then it's your code.">
+        <SectionHeading id="how-heading" eyebrow="How it works" title="Two steps. Then it's your code.">
           Bollard works like shadcn/ui: source you own, styled by your Tailwind theme. Keeping your own inputs? Attach the{" "}
           <Link href="/components/use-bollard-field" className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">
             headless field hook
@@ -76,11 +66,7 @@ export function HowItWorks() {
               </div>
             </Reveal>
           ))}
-          <Reveal as="li" delay={0.2} className="pl-12">
-            <Link href="/docs" className="group inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground">
-              Full setup guide <ArrowRight aria-hidden className="size-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
-            </Link>
-          </Reveal>
+          <Reveal as="li" className="pl-12"><InstallTerminal /></Reveal>
         </ol>
         <Reveal delay={0.06} className="min-w-0">
           <CodeBlock

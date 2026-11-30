@@ -2,10 +2,12 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Menu, Search } from "lucide-react"
+import { Menu, Search, Star } from "lucide-react"
+import * as React from "react"
 
 import { REPO_URL } from "@/lib/site"
 import { cn } from "@/lib/utils"
+import { track } from "@/lib/track"
 import { EnvironmentBadge } from "@/registry/default/environment-badge/environment-badge"
 import { GithubIcon } from "./github-icon"
 import { Logo } from "./logo"
@@ -21,20 +23,24 @@ const navLink =
  * menu button opens the drawer (the docs sidebar).
  */
 export function TopBar({ env, githubBadge }: { env?: string; githubBadge?: React.ReactNode }) {
+  const [condensed, setCondensed] = React.useState(false)
+  React.useEffect(() => {
+    const update = () => setCondensed(window.scrollY > 24)
+    update()
+    window.addEventListener("scroll", update, { passive: true })
+    return () => window.removeEventListener("scroll", update)
+  }, [])
   const { openSearch, openDrawer } = useSite()
   const pathname = usePathname()
   const nav = [
-    { href: "/docs", label: "Docs", active: pathname === "/docs" },
     { href: "/components", label: "Components", active: pathname.startsWith("/components") },
-    { href: "/guides", label: "Guides", active: pathname.startsWith("/guides") },
-    { href: "/start-here", label: "Start here", active: pathname === "/start-here" },
-    { href: "/#use-cases", label: "Use cases", active: pathname.startsWith("/use-cases") },
+    { href: "/docs", label: "Docs", active: pathname === "/docs" },
     { href: "/#flows", label: "Flows", active: false },
     { href: "/agent-safety", label: "Agent safety", badge: "HITL", active: pathname === "/agent-safety" },
   ]
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/65">
-      <div className="mx-auto flex h-14 max-w-[90rem] items-center gap-2 px-4 sm:px-6">
+    <header className={cn("sticky top-0 z-40 border-b bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/65 transition-[background-color] duration-250", condensed && "bg-background/95 shadow-sm")}>
+      <div className={cn("mx-auto flex max-w-[90rem] items-center gap-2 px-4 transition-[height] duration-250 sm:px-6", condensed ? "h-12" : "h-14")}>
         <button
           type="button"
           onClick={openDrawer}
@@ -53,8 +59,8 @@ export function TopBar({ env, githubBadge }: { env?: string; githubBadge?: React
             </Link>
           ))}
           {(
-            <a href={REPO_URL} className={navLink}>
-              GitHub
+            <a href={REPO_URL} onClick={() => track("github_click", { surface: "nav" })} className={navLink}>
+              <Star className="mr-1 inline size-3.5" aria-hidden />Star on GitHub
             </a>
           )}
           {githubBadge}
@@ -62,7 +68,7 @@ export function TopBar({ env, githubBadge }: { env?: string; githubBadge?: React
         <div className="ml-auto flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => openSearch()}
+            onClick={() => { track("search_open", { surface: "nav" }); openSearch() }}
             data-search-trigger
             aria-label="Search components"
             aria-keyshortcuts="Meta+K Control+K"

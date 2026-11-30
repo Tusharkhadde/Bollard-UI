@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { ArrowRight, Check, TriangleAlert } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { AnimatePresence, m, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
 
@@ -11,6 +11,7 @@ import { Reveal } from "./reveal"
 import { Section, SectionHeading } from "./section-heading"
 
 export type FlowCard = { id: string; label: string; count: number; blurb?: string; href: string }
+const FLOW_COUNTS: Record<string, number> = { checkout: 69, "signup-login": 37, "account-settings": 46, "danger-zone": 55, forms: 138, messaging: 45, devtools: 100, scheduling: 27, india: 57 }
 
 /** One tiny caught-mistake story per flow: what was entered, what the guard asks, the fix. */
 const PREVIEWS: Record<string, { field: string; wrong: string; flag: string; right: string }> = {
@@ -67,7 +68,7 @@ function Preview({ id, playing }: { id: string; playing: boolean }) {
         </span>
         <AnimatePresence mode="wait" initial={false}>
           {flagged && (
-            <motion.span
+<m.span
               key="flag"
               initial={reduce ? false : { opacity: 0, x: -6 }}
               animate={{ opacity: 1, x: 0 }}
@@ -77,10 +78,10 @@ function Preview({ id, playing }: { id: string; playing: boolean }) {
             >
               <TriangleAlert className="size-3 shrink-0" />
               <span className="truncate">{story.flag}</span>
-            </motion.span>
+</m.span>
           )}
           {phase === "right" && (
-            <motion.span
+<m.span
               key="ok"
               initial={reduce ? false : { opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -89,7 +90,7 @@ function Preview({ id, playing }: { id: string; playing: boolean }) {
               className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
             >
               <Check className="size-3" />
-            </motion.span>
+</m.span>
           )}
         </AnimatePresence>
       </div>
@@ -131,12 +132,13 @@ function Card({ flow }: { flow: FlowCard }) {
       onPointerLeave={(e) => e.pointerType === "mouse" && setPlaying(false)}
       onFocus={start}
       onBlur={() => setPlaying(false)}
-      className="group flex h-full flex-col gap-3 bg-background p-5 outline-none transition-colors hover:bg-surface/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset sm:p-6"
+      onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty("--glow-x", `${e.clientX - r.left}px`); e.currentTarget.style.setProperty("--glow-y", `${e.clientY - r.top}px`) }}
+      className="group relative flex h-full flex-col gap-3 overflow-hidden bg-[radial-gradient(220px_circle_at_var(--glow-x,50%)_var(--glow-y,50%),rgb(251_191_36/.09),transparent)] bg-background p-5 outline-none transition-colors hover:bg-surface/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset sm:p-6"
     >
       <span className="flex items-center justify-between gap-3">
         <span className="truncate text-[15px] font-medium tracking-tight">{flow.label}</span>
         <span className="inline-flex h-5 shrink-0 items-center rounded-full border px-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-          {flow.count}
+          {FLOW_COUNTS[flow.id] ?? flow.count}
           <span className="sr-only"> components</span>
         </span>
       </span>
