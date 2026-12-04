@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react"
 
 import { emptyFinder, finderFromSearch, finderToSearch, type FinderState } from "@/lib/finder"
+import searchIndex from "@/lib/search-index.json"
 import type { SearchItem } from "@/lib/search"
 import { CommandPalette } from "./command-palette"
 import { track } from "@/lib/track"
@@ -30,21 +31,18 @@ interface SiteContextValue {
 
 const SiteContext = React.createContext<SiteContextValue | null>(null)
 
+// Imported by the client shell instead of passed as props, so the full catalog
+// is a JS chunk rather than part of every page's RSC payload.
+const items = searchIndex.items as SearchItem[]
+const categories = searchIndex.categories as CategorySummary[]
+
 export function useSite() {
   const value = React.useContext(SiteContext)
   if (!value) throw new Error("useSite must be used inside <SiteShell>")
   return value
 }
 
-export function SiteShell({
-  items,
-  categories,
-  children,
-}: {
-  items: SearchItem[]
-  categories: CategorySummary[]
-  children: React.ReactNode
-}) {
+export function SiteShell({ children }: { children: React.ReactNode }) {
   const [search, setSearch] = React.useState<{ open: boolean; query: string }>({ open: false, query: "" })
   const [drawer, setDrawer] = React.useState(false)
   const [finder, setFinderState] = React.useState<FinderState>(emptyFinder)
@@ -107,7 +105,7 @@ export function SiteShell({
       setFinder,
       clearFinder,
     }),
-    [items, categories, finder, setFinder, clearFinder],
+    [finder, setFinder, clearFinder],
   )
 
   return (

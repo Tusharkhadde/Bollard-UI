@@ -36,8 +36,8 @@ jobs:
       - name: Generated files are up to date
         run: |
           npm run generate
-          git diff --exit-code -- registry.json components/demo-index.tsx || {
-            echo "::error::registry.json or components/demo-index.tsx is out of date. Run 'npm run generate' and commit the result."
+          git diff --exit-code -- registry.json components/demo-index.tsx lib/search-index.json || {
+            echo "::error::registry.json, components/demo-index.tsx, or lib/search-index.json is out of date. Run 'npm run generate' and commit the result."
             exit 1
           }
 

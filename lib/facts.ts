@@ -60,7 +60,7 @@ export function getDocsFacts(): FactRow[] {
     { property: "Distribution model", value: "shadcn registry (source code copied directly to your app)" },
     { property: "Install command", value: installCommand("<name>") },
     { property: "Current version", value: CANONICAL_VERSION },
-    { property: "React support", value: "React 19+ (React 18 supported via standard JSX)" },
+    { property: "React support", value: "React 19+ (ref is a normal prop; React 18 is not supported)" },
     { property: "Styling engine", value: "Tailwind CSS v4 (shadcn color tokens & CSS variables)" },
     { property: "SSR & Server Components", value: CANONICAL_SSR_SUPPORT },
     { property: "License", value: CANONICAL_LICENSE },

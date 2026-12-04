@@ -23,6 +23,7 @@ import { toInstalledImport } from "@/lib/registry-imports"
 import { cn } from "@/lib/utils"
 
 import componentDates from "@/lib/component-dates.json"
+import { componentMetaDescription } from "@/lib/component-description"
 import { absoluteUrl, GITHUB_URL, SAME_AS_PROFILES, SITE_NAME, SITE_URL } from "@/lib/site"
 
 const DATES = componentDates as Record<string, string>
@@ -39,14 +40,7 @@ export async function generateMetadata({ params }: { params: Promise<{ name: str
   const { name } = await params
   const item = catalog.find((entry) => entry.name === name)
   if (!item) return {}
-  const rawMistake = (item.stops ?? item.headline ?? item.summary ?? item.description).replace(/[.!?]+$/, "").trim()
-  
-  // Format description: mistake + shadcn + MIT licensed, strictly <= 155 chars
-  let description = `Stops ${rawMistake.toLowerCase()}. Copy-paste shadcn React component, MIT licensed.`
-  if (description.length > 155) {
-    const maxMistake = 155 - "Stops … Copy-paste shadcn React component, MIT licensed.".length
-    description = `Stops ${rawMistake.slice(0, maxMistake).trim()}… Copy-paste shadcn React component, MIT licensed.`
-  }
+  const description = componentMetaDescription(item)
 
   // Format title: primary query first, under 48 chars so suffixed "%s | Bollard UI" is strictly <= 65 chars
   let title = `${item.title} Component`

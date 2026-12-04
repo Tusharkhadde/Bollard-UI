@@ -12,7 +12,7 @@ export type ImplementationContextInput = {
 
 /** Build a portable, privacy-safe handoff for an AI coding assistant. */
 export function buildImplementationContext(input: ImplementationContextInput) {
-  const install = `npx shadcn@4.21.0 add @bollard/${input.name}`
+  const install = `npx shadcn@latest add @bollard/${input.name}`
   return [
     `Implementation context: ${input.title} (${input.name})`,
     `Install: ${install}`,

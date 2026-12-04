@@ -67,8 +67,9 @@ export default function AgentSafetyPage() {
       </DocSection>
 
       <DocSection id="install" title="Install the review surface">
-        <RegistrySetup className="rounded-xl border bg-surface p-5" />
+        <p className="text-sm leading-relaxed text-muted-foreground">Requires React 19 and Tailwind CSS v4. The namespace resolves from the official shadcn registry index.</p>
         <InstallCommand name="agent-pack" className="mt-5" />
+        <RegistrySetup className="mt-5 rounded-xl border bg-surface p-5" />
         <p className="text-sm text-muted-foreground">The pack includes <code className={inlineCode}>agent-action-approve</code>, <code className={inlineCode}>ai-paste-guard</code> and <code className={inlineCode}>undo-toast</code>.</p>
       </DocSection>
 

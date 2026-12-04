@@ -39,6 +39,7 @@ export function HomeHero({ total }: { total: number }) {
               <MagneticCta className={cn(buttonOutline, "h-11 bg-background/70 px-5 backdrop-blur")} />
             </div>
             <InstallPill name="amount-input" surface="hero" className="mt-5" />
+            <p className="mt-2 text-xs text-muted-foreground">Requires React 19 and Tailwind CSS v4.</p>
           </div>
           <HeroDemo className="min-w-0" />
         </div>

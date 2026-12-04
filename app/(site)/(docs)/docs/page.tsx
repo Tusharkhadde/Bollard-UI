@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 
 const sections = [
   { id: "prerequisites", label: "Prerequisites" },
-  { id: "cli", label: "Configure and add" },
+  { id: "cli", label: "Add a component" },
   { id: "manual", label: "Add by hand" },
   { id: "usage", label: "Import and use" },
   { id: "headless-validation", label: "Headless validation" },
@@ -194,11 +194,13 @@ export default function GettingStartedPage() {
         <PackageCommand kind="shadcn" args="init" label="Copy init command" />
       </DocSection>
 
-      <DocSection id="cli" title="Configure and add with the CLI">
-        <RegistrySetup className="mb-5 rounded-xl border bg-surface p-5" />
-        <PackageCommand kind="add" args={url} label="Copy install command" />
+      <DocSection id="cli" title="Add a component">
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Requires React 19 and Tailwind CSS v4. <code className={inlineCode}>@bollard</code> is in the official shadcn registry index, so this works in a shadcn project without editing <code className={inlineCode}>components.json</code>.
+        </p>
+        <PackageCommand kind="add" args="@bollard/amount-input" label="Copy install command" />
         <Prose>
-          <p>After the one-time namespace setup, the CLI reads your <code className={inlineCode}>components.json</code>, then:</p>
+          <p>The CLI reads your <code className={inlineCode}>components.json</code> aliases, then:</p>
           <ol>
             <li>
               writes the component to your <code className={inlineCode}>ui</code> folder, for example{" "}
@@ -217,6 +219,7 @@ export default function GettingStartedPage() {
           </p>
         </Prose>
         <CodeBlock lineNumbers={false} files={[code("project", tree)]} />
+        <RegistrySetup className="rounded-xl border bg-surface p-5" />
       </DocSection>
 
       <DocSection id="manual" title="Add by hand">

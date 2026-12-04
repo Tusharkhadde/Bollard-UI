@@ -28,7 +28,7 @@ test("implementation context gives an agent install, actual targets, dependencie
 
   for (const expected of [
     "Implementation context: Amount Input (amount-input)",
-    "npx shadcn@4.21.0 add @bollard/amount-input",
+    "npx shadcn@latest add @bollard/amount-input",
     "@ui/amount-input.tsx",
     "@components/amount-input/amount-words.ts",
     "lucide-react, motion",

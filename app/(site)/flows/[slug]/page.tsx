@@ -77,163 +77,163 @@ const FLOW_FAQS: Record<string, { question: string; answer: string }[]> = {
   checkout: [
     {
       question: "How do I prevent double-clicks from charging customers twice in React?",
-      answer: "Use Safe Submit (`safe-submit`) to lock the submit button the instant it is clicked and generate an idempotency key header. Install with `npx shadcn@4.21.0 add @bollard/safe-submit`. Limitation: the payment gateway and backend must process the idempotency key to prevent network replays.",
+      answer: "Use Safe Submit (`safe-submit`) to lock the submit button the instant it is clicked and generate an idempotency key header. Install with `npx shadcn@latest add @bollard/safe-submit`. Limitation: the payment gateway and backend must process the idempotency key to prevent network replays.",
     },
     {
       question: "How do I catch extra zeros in currency input fields?",
-      answer: "Amount Input (`amount-input`) compares the entered number to a typical baseline and warns if the user entered 10x or 100x the expected magnitude. Install with `npx shadcn@4.21.0 add @bollard/amount-input`. Limitation: does not enforce bank balance or credit limits.",
+      answer: "Amount Input (`amount-input`) compares the entered number to a typical baseline and warns if the user entered 10x or 100x the expected magnitude. Install with `npx shadcn@latest add @bollard/amount-input`. Limitation: does not enforce bank balance or credit limits.",
     },
     {
       question: "How do I validate card expiration dates before payment submission?",
-      answer: "Card Expiry Input (`card-expiry-input`) auto-formats MM/YY and flags expired dates immediately. Install with `npx shadcn@4.21.0 add @bollard/card-expiry-input`. Limitation: does not verify bank card status or account validity.",
+      answer: "Card Expiry Input (`card-expiry-input`) auto-formats MM/YY and flags expired dates immediately. Install with `npx shadcn@latest add @bollard/card-expiry-input`. Limitation: does not verify bank card status or account validity.",
     },
     {
       question: "How do I show customers a clear readback of line items before checkout?",
-      answer: "Review Step (`review-step`) displays a final confirmation summary table before checkout. Install with `npx shadcn@4.21.0 add @bollard/review-step`. Limitation: prices and inventory must still be verified on the server.",
+      answer: "Review Step (`review-step`) displays a final confirmation summary table before checkout. Install with `npx shadcn@latest add @bollard/review-step`. Limitation: prices and inventory must still be verified on the server.",
     },
   ],
   "signup-login": [
     {
       question: "How do I detect email domain typos like gmial.com in React?",
-      answer: "Email Input (`email-input`) suggests known domain corrections like gmail.com without rewriting what the user typed. Install with `npx shadcn@4.21.0 add @bollard/email-input`. Limitation: format checking does not guarantee the mailbox is active or owned by the registrant.",
+      answer: "Email Input (`email-input`) suggests known domain corrections like gmail.com without rewriting what the user typed. Install with `npx shadcn@latest add @bollard/email-input`. Limitation: format checking does not guarantee the mailbox is active or owned by the registrant.",
     },
     {
       question: "How do I prevent OTP paste errors in authentication flows?",
-      answer: "OTP Paste Input (`otp-paste-input`) splits pasted verification codes across discrete inputs without dropping digits. Install with `npx shadcn@4.21.0 add @bollard/otp-paste-input`. Limitation: OTP generation and rate limiting must be managed by your auth provider.",
+      answer: "OTP Paste Input (`otp-paste-input`) splits pasted verification codes across discrete inputs without dropping digits. Install with `npx shadcn@latest add @bollard/otp-paste-input`. Limitation: OTP generation and rate limiting must be managed by your auth provider.",
     },
     {
       question: "How do I warn users about weak or compromised passwords?",
-      answer: "Password Policy Input (`password-policy-input`) checks password rules and mismatches locally. Install with `npx shadcn@4.21.0 add @bollard/password-policy-input`. Limitation: do not rely on client rules alone; enforce policy in the backend.",
+      answer: "Password Policy Input (`password-policy-input`) checks password rules and mismatches locally. Install with `npx shadcn@latest add @bollard/password-policy-input`. Limitation: do not rely on client rules alone; enforce policy in the backend.",
     },
     {
       question: "How do I handle international phone numbers and prefixes?",
-      answer: "Phone Input (`phone-input`) standardizes country dialing codes and E.164 formats. Install with `npx shadcn@4.21.0 add @bollard/phone-input`. Limitation: does not confirm line connectivity without SMS verification.",
+      answer: "Phone Input (`phone-input`) standardizes country dialing codes and E.164 formats. Install with `npx shadcn@latest add @bollard/phone-input`. Limitation: does not confirm line connectivity without SMS verification.",
     },
   ],
   "danger-zone": [
     {
       question: "Why are standard 'Are you sure?' confirm dialogs ineffective for destructive actions?",
-      answer: "Users develop confirmation fatigue and automatically click OK without reading the prompt text. Use Type to Confirm (`type-to-confirm`) to require typing the resource slug. Install with `npx shadcn@4.21.0 add @bollard/type-to-confirm`. Limitation: typed input is a UI guard, not permission authorization.",
+      answer: "Users develop confirmation fatigue and automatically click OK without reading the prompt text. Use Type to Confirm (`type-to-confirm`) to require typing the resource slug. Install with `npx shadcn@latest add @bollard/type-to-confirm`. Limitation: typed input is a UI guard, not permission authorization.",
     },
     {
       question: "How do I prevent stray clicks on high-risk admin buttons?",
-      answer: "Hold to Confirm (`hold-to-confirm`) requires pressing and holding the button for 2-3 seconds before triggering. Install with `npx shadcn@4.21.0 add @bollard/hold-to-confirm`. Limitation: long presses can be simulated by automated scripts.",
+      answer: "Hold to Confirm (`hold-to-confirm`) requires pressing and holding the button for 2-3 seconds before triggering. Install with `npx shadcn@latest add @bollard/hold-to-confirm`. Limitation: long presses can be simulated by automated scripts.",
     },
     {
       question: "How do I provide a safe undo window after deletion?",
-      answer: "Undo Toast (`undo-toast`) delays permanent deletion by 5 to 10 seconds, allowing users to cancel an accidental click. Install with `npx shadcn@4.21.0 add @bollard/undo-toast`. Limitation: requires soft-delete or staging queues on the backend.",
+      answer: "Undo Toast (`undo-toast`) delays permanent deletion by 5 to 10 seconds, allowing users to cancel an accidental click. Install with `npx shadcn@latest add @bollard/undo-toast`. Limitation: requires soft-delete or staging queues on the backend.",
     },
     {
       question: "How do I clearly display which resources will be affected by a destructive action?",
-      answer: "Account Deletion Readback (`account-deletion-readback`) itemizes deleted workspaces, members, and data before confirming. Install with `npx shadcn@4.21.0 add @bollard/account-deletion-readback`. Limitation: actual cascade deletion logic belongs in database transactions.",
+      answer: "Account Deletion Readback (`account-deletion-readback`) itemizes deleted workspaces, members, and data before confirming. Install with `npx shadcn@latest add @bollard/account-deletion-readback`. Limitation: actual cascade deletion logic belongs in database transactions.",
     },
   ],
   "account-settings": [
     {
       question: "How do I warn users when they navigate away from an unsaved form?",
-      answer: "Unsaved Changes Bar (`unsaved-changes-bar`) monitors dirty form state and shows a persistent warning bar before page unloads. Install with `npx shadcn@4.21.0 add @bollard/unsaved-changes-bar`. Limitation: browser tab crashes cannot be intercepted.",
+      answer: "Unsaved Changes Bar (`unsaved-changes-bar`) monitors dirty form state and shows a persistent warning bar before page unloads. Install with `npx shadcn@latest add @bollard/unsaved-changes-bar`. Limitation: browser tab crashes cannot be intercepted.",
     },
     {
       question: "How do I confirm email changes with re-authentication?",
-      answer: "Email Change Guard (`email-change-guard`) makes email updates explicit and reversible. Install with `npx shadcn@4.21.0 add @bollard/email-change-guard`. Limitation: ownership and session verification must be enforced on the backend.",
+      answer: "Email Change Guard (`email-change-guard`) makes email updates explicit and reversible. Install with `npx shadcn@latest add @bollard/email-change-guard`. Limitation: ownership and session verification must be enforced on the backend.",
     },
     {
       question: "How do I safely show active sessions and revoke devices?",
-      answer: "Session List (`session-list`) displays device type, IP, and location for active logins with instant revoke triggers. Install with `npx shadcn@4.21.0 add @bollard/session-list`. Limitation: session token revocation must be handled by your session store or Redis.",
+      answer: "Session List (`session-list`) displays device type, IP, and location for active logins with instant revoke triggers. Install with `npx shadcn@latest add @bollard/session-list`. Limitation: session token revocation must be handled by your session store or Redis.",
     },
     {
       question: "How do I prevent accidental timezone mismatches in user profiles?",
-      answer: "Timezone Picker (`timezone-picker`) detects browser and saved timezone choices for profile flows. Install with `npx shadcn@4.21.0 add @bollard/timezone-picker`. Limitation: users traveling between regions must explicitly confirm changes.",
+      answer: "Timezone Picker (`timezone-picker`) detects browser and saved timezone choices for profile flows. Install with `npx shadcn@latest add @bollard/timezone-picker`. Limitation: users traveling between regions must explicitly confirm changes.",
     },
   ],
   forms: [
     {
       question: "How do I prevent form drafts from being lost on accidental reload?",
-      answer: "Draft Restore (`draft-restore`) saves form values to local storage and offers a one-click restore prompt on return. Install with `npx shadcn@4.21.0 add @bollard/draft-restore`. Limitation: do not cache sensitive data like credit cards or SSNs in browser storage.",
+      answer: "Draft Restore (`draft-restore`) saves form values to local storage and offers a one-click restore prompt on return. Install with `npx shadcn@latest add @bollard/draft-restore`. Limitation: do not cache sensitive data like credit cards or SSNs in browser storage.",
     },
     {
       question: "How do I track form submission progress and highlight missing required fields?",
-      answer: "Form Progress (`form-progress`) indicates completion percentages and directs focus to incomplete fields on submit. Install with `npx shadcn@4.21.0 add @bollard/form-progress`. Limitation: complex business validation rules still require schema validation.",
+      answer: "Form Progress (`form-progress`) indicates completion percentages and directs focus to incomplete fields on submit. Install with `npx shadcn@latest add @bollard/form-progress`. Limitation: complex business validation rules still require schema validation.",
     },
     {
       question: "How do I handle hidden form fields submitting stale values?",
-      answer: "Hidden Field Guard (`hidden-field-guard`) checks hidden and conditional inputs to ensure clean payloads. Install with `npx shadcn@4.21.0 add @bollard/hidden-field-guard`. Limitation: always filter received payloads on the API layer.",
+      answer: "Hidden Field Guard (`hidden-field-guard`) checks hidden and conditional inputs to ensure clean payloads. Install with `npx shadcn@latest add @bollard/hidden-field-guard`. Limitation: always filter received payloads on the API layer.",
     },
     {
       question: "How do I prevent users from submitting a form before uploads finish?",
-      answer: "Upload Wait (`upload-wait`) disables submit buttons while background file uploads are actively processing. Install with `npx shadcn@4.21.0 add @bollard/upload-wait`. Limitation: failed uploads must provide a clear retry option.",
+      answer: "Upload Wait (`upload-wait`) disables submit buttons while background file uploads are actively processing. Install with `npx shadcn@latest add @bollard/upload-wait`. Limitation: failed uploads must provide a clear retry option.",
     },
   ],
   messaging: [
     {
       question: "How do I prevent accidental 'Reply All' emails to company-wide distribution lists?",
-      answer: "Reply All Guard (`reply-all-guard`) alerts when an email reply expands the recipient audience. Install with `npx shadcn@4.21.0 add @bollard/reply-all-guard`. Limitation: mail server routing rules enforce final delivery.",
+      answer: "Reply All Guard (`reply-all-guard`) alerts when an email reply expands the recipient audience. Install with `npx shadcn@latest add @bollard/reply-all-guard`. Limitation: mail server routing rules enforce final delivery.",
     },
     {
       question: "How do I catch accidentally pasted API keys or secrets before sending messages?",
-      answer: "Secret Paste Guard (`secret-paste-guard`) detects regex patterns matching AWS keys, GitHub tokens, and private keys. Install with `npx shadcn@4.21.0 add @bollard/secret-paste-guard`. Limitation: proprietary or custom token formats may require custom regex patterns.",
+      answer: "Secret Paste Guard (`secret-paste-guard`) detects regex patterns matching AWS keys, GitHub tokens, and private keys. Install with `npx shadcn@latest add @bollard/secret-paste-guard`. Limitation: proprietary or custom token formats may require custom regex patterns.",
     },
     {
       question: "How do I alert users when sending messages to external domains?",
-      answer: "External Link (`external-link`) flags links that leave the expected trusted scope. Install with `npx shadcn@4.21.0 add @bollard/external-link`. Limitation: email aliases must be resolved by your email server.",
+      answer: "External Link (`external-link`) flags links that leave the expected trusted scope. Install with `npx shadcn@latest add @bollard/external-link`. Limitation: email aliases must be resolved by your email server.",
     },
     {
       question: "How do I remind users about forgotten attachments mentioned in text?",
-      answer: "Attachment Nudge (`attachment-nudge`) reminds users when draft text mentions an attachment without a file. Install with `npx shadcn@4.21.0 add @bollard/attachment-nudge`. Limitation: it does not verify that an attached file contains the correct contents.",
+      answer: "Attachment Nudge (`attachment-nudge`) reminds users when draft text mentions an attachment without a file. Install with `npx shadcn@latest add @bollard/attachment-nudge`. Limitation: it does not verify that an attached file contains the correct contents.",
     },
   ],
   devtools: [
     {
       question: "How do I prevent executing dangerous database commands against production?",
-      answer: "Environment Badge (`environment-badge`) displays prominent visual banners and confirmation steps for production environments. Install with `npx shadcn@4.21.0 add @bollard/environment-badge`. Limitation: cloud IAM permissions and read-only database replicas are required for security.",
+      answer: "Environment Badge (`environment-badge`) displays prominent visual banners and confirmation steps for production environments. Install with `npx shadcn@latest add @bollard/environment-badge`. Limitation: cloud IAM permissions and read-only database replicas are required for security.",
     },
     {
       question: "How do I stop accidental git force-pushes in web developer portals?",
-      answer: "Force Push Confirm (`force-push-confirm`) requires explicit typing and reason entry before running force pushes. Install with `npx shadcn@4.21.0 add @bollard/force-push-confirm`. Limitation: Git branch protection rules must be configured in your Git provider.",
+      answer: "Force Push Confirm (`force-push-confirm`) requires explicit typing and reason entry before running force pushes. Install with `npx shadcn@latest add @bollard/force-push-confirm`. Limitation: Git branch protection rules must be configured in your Git provider.",
     },
     {
       question: "How do I prevent runaway database queries in internal SQL runners?",
-      answer: "SQL Guard (`sql-guard`) checks SQL statements for missing WHERE clauses and destructive patterns. Install with `npx shadcn@4.21.0 add @bollard/sql-guard`. Limitation: database statement timeouts must be configured on the database engine.",
+      answer: "SQL Guard (`sql-guard`) checks SQL statements for missing WHERE clauses and destructive patterns. Install with `npx shadcn@latest add @bollard/sql-guard`. Limitation: database statement timeouts must be configured on the database engine.",
     },
     {
       question: "How do I warn developers before pasting shell commands from untrusted sites?",
-      answer: "Curl Pipe Guard (`curl-pipe-guard`) detects shell pipelines that may execute downloaded code. Install with `npx shadcn@4.21.0 add @bollard/curl-pipe-guard`. Limitation: developers must review pasted script contents.",
+      answer: "Curl Pipe Guard (`curl-pipe-guard`) detects shell pipelines that may execute downloaded code. Install with `npx shadcn@latest add @bollard/curl-pipe-guard`. Limitation: developers must review pasted script contents.",
     },
   ],
   scheduling: [
     {
       question: "How do I prevent confusion between MM/DD and DD/MM date formats?",
-      answer: "Unambiguous Date (`unambiguous-date`) writes months out as words (e.g. '04 Apr 2026') to eliminate ambiguity. Install with `npx shadcn@4.21.0 add @bollard/unambiguous-date`. Limitation: canonical timestamps must still be formatted as ISO 8601 (YYYY-MM-DD).",
+      answer: "Unambiguous Date (`unambiguous-date`) writes months out as words (e.g. '04 Apr 2026') to eliminate ambiguity. Install with `npx shadcn@latest add @bollard/unambiguous-date`. Limitation: canonical timestamps must still be formatted as ISO 8601 (YYYY-MM-DD).",
     },
     {
       question: "How do I prevent scheduling meetings across conflicting timezones?",
-      answer: "Meeting Time Spread (`meeting-time-spread`) compares attendee timezones and flags poor meeting windows. Install with `npx shadcn@4.21.0 add @bollard/meeting-time-spread`. Limitation: calendar availability APIs must verify actual free/busy slots.",
+      answer: "Meeting Time Spread (`meeting-time-spread`) compares attendee timezones and flags poor meeting windows. Install with `npx shadcn@latest add @bollard/meeting-time-spread`. Limitation: calendar availability APIs must verify actual free/busy slots.",
     },
     {
       question: "How do I detect overlapping bookings in appointment forms?",
-      answer: "Event Overlap (`event-overlap`) flags double-booked time windows in real time. Install with `npx shadcn@4.21.0 add @bollard/event-overlap`. Limitation: backend booking APIs must use serializable database transactions to prevent race conditions.",
+      answer: "Event Overlap (`event-overlap`) flags double-booked time windows in real time. Install with `npx shadcn@latest add @bollard/event-overlap`. Limitation: backend booking APIs must use serializable database transactions to prevent race conditions.",
     },
     {
       question: "How do I validate recurring schedule frequencies?",
-      answer: "Recurring Charge Readback (`recurring-charge-readback`) displays the next charge schedule before saving. Install with `npx shadcn@4.21.0 add @bollard/recurring-charge-readback`. Limitation: recurrence end dates must be bounded on the server.",
+      answer: "Recurring Charge Readback (`recurring-charge-readback`) displays the next charge schedule before saving. Install with `npx shadcn@latest add @bollard/recurring-charge-readback`. Limitation: recurrence end dates must be bounded on the server.",
     },
   ],
   india: [
     {
       question: "How do I validate 12-digit Aadhaar numbers without violating UIDAI privacy rules?",
-      answer: "Aadhaar Input (`aadhaar-input`) groups 12 digits into 4-digit blocks, masks the first 8 digits, and validates the Verhoeff checksum. Install with `npx shadcn@4.21.0 add @bollard/aadhaar-input`. Limitation: client format checks do not verify identity; government OTP verification is required.",
+      answer: "Aadhaar Input (`aadhaar-input`) groups 12 digits into 4-digit blocks, masks the first 8 digits, and validates the Verhoeff checksum. Install with `npx shadcn@latest add @bollard/aadhaar-input`. Limitation: client format checks do not verify identity; government OTP verification is required.",
     },
     {
       question: "How do I validate Indian IFSC bank codes in React?",
-      answer: "IFSC Input (`ifsc-input`) ensures the 11-character format (4 letters, 0, 6 characters) and displays the resolved bank branch name. Install with `npx shadcn@4.21.0 add @bollard/ifsc-input`. Limitation: bank branch directories change; payment gateways must verify routing eligibility.",
+      answer: "IFSC Input (`ifsc-input`) ensures the 11-character format (4 letters, 0, 6 characters) and displays the resolved bank branch name. Install with `npx shadcn@latest add @bollard/ifsc-input`. Limitation: bank branch directories change; payment gateways must verify routing eligibility.",
     },
     {
       question: "How do I validate UPI IDs without falsely rejecting valid custom domains?",
-      answer: "UPI ID Input (`upi-id-input`) validates the username@bank format and looks up verified payee names before payment. Install with `npx shadcn@4.21.0 add @bollard/upi-id-input`. Limitation: NPCI handle lists change; never block a well-formed handle solely because it is unlisted in client code.",
+      answer: "UPI ID Input (`upi-id-input`) validates the username@bank format and looks up verified payee names before payment. Install with `npx shadcn@latest add @bollard/upi-id-input`. Limitation: NPCI handle lists change; never block a well-formed handle solely because it is unlisted in client code.",
     },
     {
       question: "How do I format currency amounts with Indian Lakh and Crore numbering?",
-      answer: "Amount Input (`amount-input`) formatted with `locale=\"en-IN\"` displays ₹5,00,000 correctly and catches misplaced extra zeros. Install with `npx shadcn@4.21.0 add @bollard/amount-input`. Limitation: server must validate transfer amounts in paise.",
+      answer: "Amount Input (`amount-input`) formatted with `locale=\"en-IN\"` displays ₹5,00,000 correctly and catches misplaced extra zeros. Install with `npx shadcn@latest add @bollard/amount-input`. Limitation: server must validate transfer amounts in paise.",
     },
   ],
 }
