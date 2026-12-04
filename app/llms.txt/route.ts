@@ -8,42 +8,42 @@ const STANDALONE_GUIDES = [
   {
     title: "Prevent Duplicate Form Submissions in React",
     path: "/guides/react-prevent-duplicate-form-submit",
-    install: "npx shadcn@4.21.0 add @bollard/safe-submit",
+    install: "npx shadcn@latest add @bollard/safe-submit",
   },
   {
     title: "React Form Validation for India: Aadhaar, IFSC, UPI & PIN codes",
     path: "/guides/react-india-form-validation",
-    install: "npx shadcn@4.21.0 add @bollard/aadhaar-input",
+    install: "npx shadcn@latest add @bollard/aadhaar-input",
   },
   {
     title: "React Type to Confirm Dialogs for Destructive Actions",
     path: "/guides/react-type-to-confirm-dialog",
-    install: "npx shadcn@4.21.0 add @bollard/type-to-confirm",
+    install: "npx shadcn@latest add @bollard/type-to-confirm",
   },
   {
     title: "Email Typo Detection in React: Suggest, Don't Edit",
     path: "/guides/react-email-typo-detection",
-    install: "npx shadcn@4.21.0 add @bollard/email-input",
+    install: "npx shadcn@latest add @bollard/email-input",
   },
   {
     title: "Human in the Loop AI Agent Approvals in React",
     path: "/guides/human-in-the-loop-ai-agent-approvals",
-    install: "npx shadcn@4.21.0 add @bollard/agent-action-approve",
+    install: "npx shadcn@latest add @bollard/agent-action-approve",
   },
   {
     title: "Bollard UI vs Zod Validation: Complementary Guardrails",
     path: "/guides/bollard-ui-vs-zod-validation",
-    install: "npx shadcn@4.21.0 add @bollard/amount-input",
+    install: "npx shadcn@latest add @bollard/amount-input",
   },
   {
     title: "Bollard UI vs React Hook Form: A Complementary Pair",
     path: "/guides/bollard-ui-vs-react-hook-form",
-    install: "npx shadcn@4.21.0 add @bollard/use-bollard-field",
+    install: "npx shadcn@latest add @bollard/use-bollard-field",
   },
   {
     title: "Bollard UI vs Modal Confirm Dialogs",
     path: "/guides/bollard-ui-vs-confirm-dialogs",
-    install: "npx shadcn@4.21.0 add @bollard/hold-to-confirm",
+    install: "npx shadcn@latest add @bollard/hold-to-confirm",
   },
 ]
 
@@ -64,7 +64,7 @@ export function GET() {
     `- [TypeScript compatibility](${REPO_URL}/blob/main/docs/registry-compatibility.md): ES2020 notes for BigInt-based items.`,
     "",
     "## Install",
-    "Use `npx shadcn@4.21.0 add @bollard/<component>`. The command copies source files into the user's project; URL installs at /r/<component>.json remain supported.",
+    "Use `npx shadcn@latest add @bollard/<component>`. The command copies source files into the user's project; URL installs at /r/<component>.json remain supported.",
     "",
     "## Common questions",
     "- What is Bollard UI? An open-source registry of 341 copy-paste React components for preventing mistakes in forms and critical actions, plus a headless validation hook for existing controls.",
@@ -96,7 +96,7 @@ export function GET() {
       const deps = item.dependencies.length
         ? ` Runtime dependencies: ${item.dependencies.join(", ")}.`
         : " Zero runtime dependencies."
-      return `- [${item.name}](${SITE_URL}/components/${item.name}.md) — ${item.category}; ${item.summary ?? item.description} Install: \`npx shadcn@4.21.0 add @bollard/${item.name}\`.${deps}${propText}`
+      return `- [${item.name}](${SITE_URL}/components/${item.name}.md) — ${item.category}; ${item.summary ?? item.description} Install: \`npx shadcn@latest add @bollard/${item.name}\`.${deps}${propText}`
     }),
     "",
     "## Registry & Sitemaps",

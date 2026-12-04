@@ -7,12 +7,6 @@ import { InstallPill } from "./install-pill"
 import { Reveal } from "./reveal"
 import { Section, SectionHeading } from "./section-heading"
 
-const config = `{
-  "registries": {
-    "@bollard": "https://bollard-ui.vercel.app/r/{name}.json"
-  }
-}`
-
 const usage = `import { AmountInput } from "@/components/ui/amount-input"
 
 export function RentField() {
@@ -29,7 +23,7 @@ export function RentField() {
 const steps = [
   {
     title: "Install the guard you need",
-    body: "Run one shadcn command. The CLI copies the source into your project.",
+    body: "Run one shadcn command. @bollard is on the official registry index, so you don't edit components.json. Requires React 19 and Tailwind CSS v4.",
     pill: true,
   },
   {
@@ -71,10 +65,7 @@ export function HowItWorks() {
         <Reveal delay={0.06} className="min-w-0">
           <CodeBlock
             className="shadow-[0_30px_70px_-45px_rgb(0_0_0/0.5)]"
-            files={[
-              { path: "rent-field.tsx", source: usage, lines: usage.split("\n").length, code: highlight(usage) },
-              { path: "components.json", source: config, lines: config.split("\n").length, code: highlight(config) },
-            ]}
+            files={[{ path: "rent-field.tsx", source: usage, lines: usage.split("\n").length, code: highlight(usage) }]}
           />
         </Reveal>
       </div>

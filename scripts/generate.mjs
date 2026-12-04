@@ -1,5 +1,6 @@
 // Builds registry.json and components/demo-index.tsx from registry/default/*/meta.json.
 // Run with `npm run generate` after adding or renaming a component.
+import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { extractProps } from "./props.mjs"
@@ -236,3 +237,6 @@ if (categoryWarnings.length) console.log("category warnings:\n  " + categoryWarn
 if (warnings.length) console.log("meta warnings:\n  " + warnings.join("\n  "))
 const missing = items.filter((item) => !withDemo.includes(item)).map((item) => item.name)
 if (missing.length) console.log("missing demos:", missing.join(", "))
+
+const searchIndex = spawnSync(process.execPath, ["scripts/write-search-index.mjs"], { cwd: root, stdio: "inherit" })
+if (searchIndex.status !== 0) process.exit(searchIndex.status ?? 1)

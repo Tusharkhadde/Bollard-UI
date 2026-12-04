@@ -111,7 +111,7 @@ function getComponentFaqs(item) {
   // Q2: Installation
   faqs.push({
     question: `How do I install ${item.name} with shadcn?`,
-    answer: `Run \`npx shadcn@4.21.0 add @bollard/${item.name}\`. Sources added: ${files.join(", ") || item.name}. Package requirements: ${deps.join(", ") || `zero dependencies for ${name}`}.`,
+    answer: `Run \`npx shadcn@latest add @bollard/${item.name}\`. Sources added: ${files.join(", ") || item.name}. Package requirements: ${deps.join(", ") || `zero dependencies for ${name}`}.`,
   })
 
   // Q3: Props or Hook usage

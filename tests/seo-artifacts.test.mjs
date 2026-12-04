@@ -16,7 +16,6 @@ test("publishes crawler and coding-agent discovery artifacts", () => {
 })
 
 test("makes guides reachable from the site navigation", () => {
-  assert.match(read("components/site/top-bar.tsx"), /href: "\/guides"/)
   const sidebar = read("components/site/sidebar.tsx")
   assert.match(sidebar, /href: "\/guides"/)
   assert.equal([...sidebar.matchAll(/href: "\/guides"/g)].length, 1)

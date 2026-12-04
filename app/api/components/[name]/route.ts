@@ -41,7 +41,7 @@ export async function GET(
     "## Installation",
     "",
     "```bash",
-    `npx shadcn@4.21.0 add @bollard/${item.name}`,
+    `npx shadcn@latest add @bollard/${item.name}`,
     "```",
     "",
     "## Metadata",

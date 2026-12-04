@@ -4,12 +4,47 @@ import { catalog } from "@/lib/catalog"
 import { GUIDES } from "@/lib/guides"
 import { FLOWS } from "@/lib/kits"
 import { ARTICLE_DATE_MODIFIED } from "@/lib/article-metadata"
+import { latestIso } from "@/lib/sitemap-dates"
 import { SITE_URL } from "@/lib/site"
 import { USE_CASES } from "@/lib/use-cases"
 import componentDates from "@/lib/component-dates.json"
 
 const FALLBACK_SITE_MODIFIED = new Date(`${ARTICLE_DATE_MODIFIED}T00:00:00Z`)
 const DATES = componentDates as Record<string, string>
+
+// Shared chrome the 30 Nov 2026 redesign changed on every URL.
+const SHELL_SOURCES = ["app/globals.css", "components/site/top-bar.tsx", "components/site/site-shell.tsx"]
+
+const PAGE_SOURCES: Record<string, string[]> = {
+  "/": ["app/(site)/page.tsx", "components/site/landing"],
+  "/components": ["app/(site)/components/page.tsx"],
+  "/flows": ["app/(site)/flows/page.tsx"],
+  "/docs": ["app/(site)/(docs)/docs/page.tsx"],
+  "/start-here": ["app/(site)/(docs)/start-here/page.tsx"],
+  "/about": ["app/(site)/(docs)/about/page.tsx"],
+  "/guides": ["app/(site)/(docs)/guides/page.tsx"],
+  "/playground": ["app/(site)/playground/page.tsx"],
+  "/agent-safety": ["app/(site)/(docs)/agent-safety/page.tsx"],
+  "/india": ["app/(site)/(docs)/india/page.tsx"],
+  "/changelog": ["app/(site)/(docs)/changelog/page.tsx"],
+  "/quality": ["app/(site)/(docs)/quality/page.tsx"],
+  "/security": ["app/(site)/(docs)/security/page.tsx"],
+  "/license": ["app/(site)/(docs)/license/page.tsx"],
+}
+
+function laterDate(isos: (string | undefined)[]) {
+  const iso = isos.filter((value): value is string => !!value).sort().at(-1)
+  return iso ? new Date(iso) : FALLBACK_SITE_MODIFIED
+}
+
+function contentDate(keys: string[], extra?: string) {
+  return laterDate([latestIso([...SHELL_SOURCES, ...keys]), extra])
+}
+
+function guideSources(slug: string) {
+  const dedicated = `app/(site)/(docs)/guides/${slug}/page.tsx`
+  return latestIso([dedicated]) ? [dedicated] : ["app/(site)/(docs)/guides/[slug]/page.tsx", "lib/guides.ts"]
+}
 
 // Distinct standalone long-form and comparison guides
 const SEO_GUIDES = [
@@ -63,7 +98,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   staticPages.forEach((p) => {
     addEntry({
       url: `${SITE_URL}${p.path}`,
-      lastModified: FALLBACK_SITE_MODIFIED,
+      lastModified: contentDate(PAGE_SOURCES[p.path] ?? []),
       changeFrequency: p.changeFrequency,
       priority: p.priority,
     })
@@ -73,7 +108,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   flowHubs.forEach((f) => {
     addEntry({
       url: `${SITE_URL}${f.path}`,
-      lastModified: FALLBACK_SITE_MODIFIED,
+      lastModified: contentDate(["app/(site)/flows/[slug]/page.tsx"]),
       changeFrequency: f.changeFrequency,
       priority: f.priority,
     })
@@ -83,7 +118,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   USE_CASES.forEach((useCase) => {
     addEntry({
       url: `${SITE_URL}/use-cases/${useCase.slug}`,
-      lastModified: FALLBACK_SITE_MODIFIED,
+      lastModified: contentDate(["app/(site)/use-cases/[slug]/page.tsx", "lib/use-cases.ts"]),
       changeFrequency: "monthly",
       priority: 0.8,
     })
@@ -93,7 +128,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   GUIDES.forEach((guide) => {
     addEntry({
       url: `${SITE_URL}/guides/${guide.slug}`,
-      lastModified: FALLBACK_SITE_MODIFIED,
+      lastModified: contentDate(guideSources(guide.slug)),
       changeFrequency: "monthly",
       priority: 0.75,
     })
@@ -102,16 +137,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
   SEO_GUIDES.forEach((slug) => {
     addEntry({
       url: `${SITE_URL}/guides/${slug}`,
-      lastModified: FALLBACK_SITE_MODIFIED,
+      lastModified: contentDate(guideSources(slug)),
       changeFrequency: "monthly",
       priority: 0.8,
     })
   })
 
-  // 5. All 341 components with git-derived real lastModified dates
+  // 5. Component pages: later of the component source and the page template.
   catalog.forEach((item) => {
-    const dateStr = DATES[item.name]
-    const itemDate = dateStr ? new Date(`${dateStr}T00:00:00Z`) : FALLBACK_SITE_MODIFIED
+    const recorded = DATES[item.name] ? `${DATES[item.name]}T00:00:00.000Z` : undefined
+    const itemDate = contentDate([`registry/default/${item.name}`, "app/(site)/components/[name]/page.tsx"], recorded)
     addEntry({
       url: `${SITE_URL}/components/${item.name}`,
       lastModified: itemDate,

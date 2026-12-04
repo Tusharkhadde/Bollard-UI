@@ -9,6 +9,7 @@ import { FIELDS, FLOWS, KITS, flowLabel, flowShort, kitFor, type Kit } from "@/l
 import type { SearchItem } from "@/lib/search"
 import { cn } from "@/lib/utils"
 import { trackInstallCopy } from "@/lib/analytics"
+import { installAllCommand, installCommand } from "@/lib/install"
 import { CopyButton } from "./copy-button"
 import { useSite, type CategorySummary } from "./site-shell"
 
@@ -60,7 +61,7 @@ export function Finder() {
   const hasQuery = finder.q.trim().length > 0
   const byName = React.useMemo(() => new Map(items.map((item) => [item.name, item])), [items])
   const toggleSelection = (name: string) => setSelectedNames((current) => current.includes(name) ? current.filter((item) => item !== name) : [...current, name])
-  const selectedCommand = `npx shadcn@4.21.0 add ${selectedNames.map((name) => `@bollard/${name}`).join(" ")}`
+  const selectedCommand = installAllCommand(selectedNames)
 
   const flowCounts = React.useMemo(() => new Map(FLOWS.map((f) => [f.id, items.filter((i) => i.flows?.includes(f.id)).length])), [items])
   const fieldCounts = React.useMemo(() => new Map(FIELDS.map((f) => [f.id, items.filter((i) => i.fields?.includes(f.id)).length])), [items])
@@ -517,7 +518,7 @@ export function IncidentCard({
         </span>
       </Link>
       <CopyButton
-        value={`npx shadcn@4.21.0 add @bollard/${item.name}`}
+        value={installCommand(item.name)}
         label={`Copy install command for ${item.title}`}
         onCopy={() => trackInstallCopy({ component: item.name, surface: "component-finder" })}
         className="absolute top-3 right-3 size-7 opacity-100 transition-opacity pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100"
@@ -567,7 +568,7 @@ function KitTile({ kit, byName, onOpen, wide = false }: { kit: Kit; byName: Map<
 
 function KitCard({ kit, byName }: { kit: Kit; byName: Map<string, SearchItem> }) {
   const members = kit.components.filter((name) => byName.has(name))
-  const command = `npx shadcn@4.21.0 add ${members.map((name) => `@bollard/${name}`).join(" ")}`
+  const command = installAllCommand(members)
   return (
     <section aria-labelledby="kit-heading" className="overflow-hidden rounded-xl border bg-surface" data-kit-card={kit.flow}>
       <div className="grid gap-5 p-5 sm:p-6 lg:grid-cols-[1fr_1.1fr] lg:gap-8">
@@ -599,7 +600,7 @@ function KitCard({ kit, byName }: { kit: Kit; byName: Map<string, SearchItem> })
               $
             </span>
             <code className="min-w-0 flex-1 truncate text-muted-foreground" title={command}>
-              npx shadcn@4.21.0 add <span className="text-foreground">{members.length} components</span>
+              npx shadcn@latest add <span className="text-foreground">{members.length} components</span>
             </code>
             <CopyButton value={command} label={`Copy install command for all ${members.length} components in the ${kit.title}`} onCopy={() => trackInstallCopy({ components: members, surface: "flow-kit" })} className="h-8 shrink-0 px-3 font-sans">
               Copy install-all

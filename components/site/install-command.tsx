@@ -12,7 +12,7 @@ const asIs = (value: string) => value
  * run; the namespace setup lives in the getting-started instructions.
  *
  * It always reads from "$ npx". When the box is narrow the line wraps between
- * "npx shadcn@4.21.0 add" and the registry name (hanging indent). Copy copies
+ * "npx shadcn@latest add" and the registry name (hanging indent). Copy copies
  * the same short command.
  */
 export function InstallCommand({

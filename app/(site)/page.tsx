@@ -17,8 +17,16 @@ import { JsonLd } from "@/components/site/json-ld"
 import { catalog } from "@/lib/catalog"
 import { HOME_FAQS } from "@/lib/home-faq"
 import { FLOWS, flowHref, kitFor } from "@/lib/kits"
-import { ARTICLE_DATE_MODIFIED } from "@/lib/article-metadata"
+import { latestIso } from "@/lib/sitemap-dates"
 import { GITHUB_URL, SAME_AS_PROFILES, DISAMBIGUATING_DESCRIPTION, SITE_URL } from "@/lib/site"
+
+const homeModified = latestIso(["app/(site)/page.tsx", "components/site/landing"]) ?? "2026-11-30T00:00:00.000Z"
+const ogImage = {
+  url: "/opengraph-image",
+  width: 1200,
+  height: 630,
+  alt: "Bollard UI: React components that catch costly mistakes before users make them",
+}
 
 const homeTitle = "Bollard UI: shadcn React Components for Safer Forms"
 const homeDescription =
@@ -30,8 +38,20 @@ export const metadata: Metadata = {
   },
   description: homeDescription,
   alternates: { canonical: "/" },
-  openGraph: { title: homeTitle, description: homeDescription, url: "/", locale: "en_US" },
-  twitter: { title: homeTitle, description: homeDescription },
+  openGraph: {
+    title: homeTitle,
+    description: homeDescription,
+    url: "/",
+    locale: "en_US",
+    type: "website",
+    images: [ogImage],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: homeTitle,
+    description: homeDescription,
+    images: [ogImage.url],
+  },
 }
 
 export default function Home() {
@@ -96,7 +116,7 @@ export default function Home() {
             isAccessibleForFree: true,
             author: { "@id": `${SITE_URL}/#publisher` },
             publisher: { "@id": `${SITE_URL}/#publisher` },
-            dateModified: `${ARTICLE_DATE_MODIFIED}T00:00:00Z`,
+            dateModified: homeModified,
           },
           {
             "@type": "FAQPage",
