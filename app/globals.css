@@ -323,3 +323,25 @@ html {
   .showcase-scroll { scroll-snap-type: x mandatory; }
 }
 @keyframes marquee { to { transform: translateX(-50%); } }
+
+/* Border-beam shimmer for install pills (transform/opacity only via background-position). */
+@keyframes beam {
+  from {
+    background-position: 220% 0;
+    opacity: 0.55;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    background-position: -220% 0;
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .group\/pill:hover::before {
+    animation: none !important;
+    opacity: 0.35;
+  }
+}
+

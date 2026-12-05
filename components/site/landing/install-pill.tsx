@@ -60,7 +60,7 @@ export function InstallPill({
       title={command}
       data-install-pill
       className={cn(
-        "group/pill relative inline-flex max-w-full min-w-0 items-center gap-2.5 rounded-full border bg-background/80 font-mono text-muted-foreground shadow-xs backdrop-blur outline-none transition-[border-color,background-color,color,box-shadow] hover:border-border-strong hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-card/70 before:pointer-events-none before:absolute before:-inset-px before:rounded-full before:bg-[linear-gradient(110deg,transparent_35%,rgb(251_191_36/.45)_50%,transparent_65%)] before:bg-[length:220%_100%] before:opacity-0 before:content-[''] hover:before:animate-[beam_3s_ease-in-out_infinite]",
+        "group/pill relative inline-flex max-w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-full border bg-background/80 font-mono text-muted-foreground shadow-xs backdrop-blur outline-none transition-[border-color,background-color,color,box-shadow] hover:border-amber-500/40 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-card/70 before:pointer-events-none before:absolute before:-inset-px before:rounded-full before:bg-[linear-gradient(110deg,transparent_35%,rgb(251_191_36/.55)_50%,transparent_65%)] before:bg-[length:220%_100%] before:opacity-0 before:content-[''] hover:before:animate-[beam_2.8s_ease-in-out_infinite] motion-reduce:hover:before:animate-none",
         size === "md" ? "h-10 gap-2 pr-1.5 pl-3.5 text-[12px] min-[400px]:gap-2.5 min-[400px]:pl-4 min-[400px]:text-[13px]" : "h-8 pr-1 pl-3 text-xs",
         className,
       )}
