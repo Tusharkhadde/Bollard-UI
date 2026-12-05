@@ -37,7 +37,7 @@
     "a11y": [
       "Included components announce warnings and outcomes."
     ],
-    "usage": "npx shadcn@4.21.0 add @bollard/devtools-pack",
+    "usage": "npx shadcn@latest add @bollard/devtools-pack",
     "runtimeDependencies": [],
     "zeroRuntimeDependencies": true
   },

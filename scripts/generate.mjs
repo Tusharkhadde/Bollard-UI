@@ -124,9 +124,8 @@ function docsOf(name, meta) {
 }
 
 function usageOf(name, files, meta) {
-  // Pack usage is registry metadata, whose published install example stays pinned.
-  // The landing page uses lib/install.ts for its visible @latest install commands.
-  if (name.endsWith("-pack")) return `npx shadcn@4.21.0 add @bollard/${name}`
+  // Packs publish the same @latest install form as the rest of the product surface.
+  if (name.endsWith("-pack")) return `npx shadcn@latest add @bollard/${name}`
   const entry = files.find((file) => file.endsWith(`${name}.tsx`)) ?? files.find((file) => meta.registryType === "registry:hook" && file.includes("use-bollard-field.ts"))
   if (!entry) return `See the examples at ${HOMEPAGE}/components/${name}`
   const source = fs.readFileSync(path.join(dir, name, entry), "utf8")

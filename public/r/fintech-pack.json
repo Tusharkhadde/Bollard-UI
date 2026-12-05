@@ -35,7 +35,7 @@
     "a11y": [
       "Included components provide accessible labels and status."
     ],
-    "usage": "npx shadcn@4.21.0 add @bollard/fintech-pack",
+    "usage": "npx shadcn@latest add @bollard/fintech-pack",
     "runtimeDependencies": [],
     "zeroRuntimeDependencies": true
   },

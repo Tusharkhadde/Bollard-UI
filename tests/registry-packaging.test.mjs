@@ -24,7 +24,7 @@ test("registry docs include an installable usage snippet and dependency guidance
   assert.equal(item.meta.zeroRuntimeDependencies, false)
   assert.equal(readItem("file-guard").meta.zeroRuntimeDependencies, false)
   assert.equal(readItem("slug-input").meta.zeroRuntimeDependencies, false)
-  assert.equal(readItem("agent-pack").meta.usage, "npx shadcn@4.21.0 add @bollard/agent-pack")
+  assert.equal(readItem("agent-pack").meta.usage, "npx shadcn@latest add @bollard/agent-pack")
 })
 
 test("cross-component imports point at the installed UI target", () => {

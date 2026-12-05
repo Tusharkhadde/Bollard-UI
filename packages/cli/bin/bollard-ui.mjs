@@ -15,7 +15,7 @@ for (let index = 0; index < args.length; index++) {
 try {
   if (command === "init") {
     const { file, config } = readConfig(cwd)
-    if (!config) throw new Error(`No components.json found in ${cwd}. Run npx shadcn@4.21.0 init first, then run npx bollard-ui init.`)
+    if (!config) throw new Error(`No components.json found in ${cwd}. Run npx shadcn@latest init first, then run npx bollard-ui init.`)
     const updated = withBollardRegistry(config)
     if (JSON.stringify(config.registries?.["@bollard"]) === JSON.stringify(REGISTRY_URL)) {
       console.log("Bollard registry is already configured.")
@@ -23,10 +23,10 @@ try {
       writeConfig(file, updated)
       console.log(`Added @bollard registry to ${path.relative(cwd, file)}.`)
     }
-    console.log("Install with: npx shadcn@4.21.0 add @bollard/amount-input")
+    console.log("Install with: npx shadcn@latest add @bollard/amount-input")
   } else if (command === "doctor") {
     const { config } = readConfig(cwd)
-    if (!config) throw new Error(`No components.json found in ${cwd}. Run npx shadcn@4.21.0 init first.`)
+    if (!config) throw new Error(`No components.json found in ${cwd}. Run npx shadcn@latest init first.`)
     if (config.registries?.["@bollard"] !== REGISTRY_URL) {
       if (config.registries?.["@bollard"]) throw new Error(`@bollard points to a different URL. Expected ${REGISTRY_URL}.`)
       throw new Error(`@bollard is not configured. Run npx bollard-ui init --cwd "${cwd}".`)
@@ -53,7 +53,7 @@ try {
           const result = spawnSync(bin, commandArgs, { cwd: temp, encoding: "utf8", shell: process.platform === "win32", stdio: "inherit" })
           if (result.error || result.status !== 0) throw new Error(`${label} failed${result.error ? `: ${result.error.message}` : ` (exit ${result.status})`}`)
         }
-        run(process.platform === "win32" ? "npx.cmd" : "npx", ["shadcn@4.21.0", "add", "@bollard/amount-input", "--yes"], "Smoke install")
+        run(process.platform === "win32" ? "npx.cmd" : "npx", ["shadcn@latest", "add", "@bollard/amount-input", "--yes"], "Smoke install")
         if (fs.existsSync(path.join(temp, "package.json"))) {
           const manifest = JSON.parse(fs.readFileSync(path.join(temp, "package.json"), "utf8"))
           if (manifest.scripts?.typecheck) run(process.platform === "win32" ? "npm.cmd" : "npm", ["run", "typecheck"], "Typecheck")

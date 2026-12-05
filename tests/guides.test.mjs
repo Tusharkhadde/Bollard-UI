@@ -3,12 +3,17 @@ import { test } from "node:test"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { transform } from "esbuild"
+import { build } from "esbuild"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const source = fs.readFileSync(path.join(root, "lib/guides.ts"), "utf8")
-const compiled = await transform(source, { loader: "ts", format: "esm", target: "node20" })
-const guides = await import(`data:text/javascript;base64,${Buffer.from(compiled.code).toString("base64")}`)
+const bundled = await build({
+  entryPoints: [path.join(root, "lib/guides.ts")],
+  bundle: true,
+  write: false,
+  format: "esm",
+  platform: "node",
+})
+const guides = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString("base64")}`)
 
 test("publishes five distinct developer-intent guides with actionable components", () => {
   assert.equal(guides.GUIDES.length, 5)

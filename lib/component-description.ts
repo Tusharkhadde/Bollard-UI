@@ -1,3 +1,4 @@
+import { installCommand } from "./install"
 import { flowLabel } from "./kits"
 
 const MAX = 160
@@ -44,7 +45,7 @@ function fit(text: string, max: number) {
 export function componentMetaDescription(item: ComponentDescriptionInput) {
   const mistake = cleanMistake(item.stops || item.catches?.[0] || item.summary || item.description) || "a costly form mistake"
   const where = audiencePhrase(item)
-  const install = `npx shadcn@latest add @bollard/${item.name}`
+  const install = installCommand(item.name)
 
   const withUse = (body: string) => `Stops ${body}. For ${where}. ${install}`
   const withoutUse = (body: string) => `Stops ${body}. ${install}`

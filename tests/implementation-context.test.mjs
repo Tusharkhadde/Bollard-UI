@@ -1,17 +1,20 @@
 import assert from "node:assert/strict"
-import fs from "node:fs"
 import path from "node:path"
-import { after, test } from "node:test"
-import { fileURLToPath, pathToFileURL } from "node:url"
-import { transform } from "esbuild"
+import { test } from "node:test"
+import { fileURLToPath } from "node:url"
+import { build } from "esbuild"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const bundle = path.join(path.dirname(fileURLToPath(import.meta.url)), `.implementation-context-${process.pid}.mjs`)
-const source = fs.readFileSync(path.join(root, "lib/implementation-context.ts"), "utf8")
-const compiled = await transform(source, { loader: "ts", format: "esm", target: "node20" })
-fs.writeFileSync(bundle, compiled.code)
-const { buildImplementationContext } = await import(`${pathToFileURL(bundle).href}?${Date.now()}`)
-after(async () => (await import("node:fs/promises")).rm(bundle, { force: true }))
+const bundled = await build({
+  entryPoints: [path.join(root, "lib/implementation-context.ts")],
+  bundle: true,
+  write: false,
+  format: "esm",
+  platform: "node",
+})
+const { buildImplementationContext } = await import(
+  `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString("base64")}`
+)
 
 test("implementation context gives an agent install, actual targets, dependencies, usage, and server boundary", () => {
   const context = buildImplementationContext({

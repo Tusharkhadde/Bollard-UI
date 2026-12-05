@@ -36,7 +36,7 @@
     "a11y": [
       "Included components use visible labels and keyboard-safe confirmation."
     ],
-    "usage": "npx shadcn@4.21.0 add @bollard/danger-zone-pack",
+    "usage": "npx shadcn@latest add @bollard/danger-zone-pack",
     "runtimeDependencies": [],
     "zeroRuntimeDependencies": true
   },

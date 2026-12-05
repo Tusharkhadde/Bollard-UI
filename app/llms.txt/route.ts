@@ -1,5 +1,6 @@
 import { catalog, readProps } from "@/lib/catalog"
 import { GUIDES } from "@/lib/guides"
+import { installCommand } from "@/lib/install"
 import { REPO_URL, SITE_URL } from "@/lib/site"
 
 export const revalidate = 3600
@@ -8,42 +9,42 @@ const STANDALONE_GUIDES = [
   {
     title: "Prevent Duplicate Form Submissions in React",
     path: "/guides/react-prevent-duplicate-form-submit",
-    install: "npx shadcn@latest add @bollard/safe-submit",
+    install: installCommand("safe-submit"),
   },
   {
     title: "React Form Validation for India: Aadhaar, IFSC, UPI & PIN codes",
     path: "/guides/react-india-form-validation",
-    install: "npx shadcn@latest add @bollard/aadhaar-input",
+    install: installCommand("aadhaar-input"),
   },
   {
     title: "React Type to Confirm Dialogs for Destructive Actions",
     path: "/guides/react-type-to-confirm-dialog",
-    install: "npx shadcn@latest add @bollard/type-to-confirm",
+    install: installCommand("type-to-confirm"),
   },
   {
     title: "Email Typo Detection in React: Suggest, Don't Edit",
     path: "/guides/react-email-typo-detection",
-    install: "npx shadcn@latest add @bollard/email-input",
+    install: installCommand("email-input"),
   },
   {
     title: "Human in the Loop AI Agent Approvals in React",
     path: "/guides/human-in-the-loop-ai-agent-approvals",
-    install: "npx shadcn@latest add @bollard/agent-action-approve",
+    install: installCommand("agent-action-approve"),
   },
   {
     title: "Bollard UI vs Zod Validation: Complementary Guardrails",
     path: "/guides/bollard-ui-vs-zod-validation",
-    install: "npx shadcn@latest add @bollard/amount-input",
+    install: installCommand("amount-input"),
   },
   {
     title: "Bollard UI vs React Hook Form: A Complementary Pair",
     path: "/guides/bollard-ui-vs-react-hook-form",
-    install: "npx shadcn@latest add @bollard/use-bollard-field",
+    install: installCommand("use-bollard-field"),
   },
   {
     title: "Bollard UI vs Modal Confirm Dialogs",
     path: "/guides/bollard-ui-vs-confirm-dialogs",
-    install: "npx shadcn@latest add @bollard/hold-to-confirm",
+    install: installCommand("hold-to-confirm"),
   },
 ]
 
@@ -96,7 +97,7 @@ export function GET() {
       const deps = item.dependencies.length
         ? ` Runtime dependencies: ${item.dependencies.join(", ")}.`
         : " Zero runtime dependencies."
-      return `- [${item.name}](${SITE_URL}/components/${item.name}.md) — ${item.category}; ${item.summary ?? item.description} Install: \`npx shadcn@latest add @bollard/${item.name}\`.${deps}${propText}`
+      return `- [${item.name}](${SITE_URL}/components/${item.name}.md) — ${item.category}; ${item.summary ?? item.description} Install: \`${installCommand(item.name)}\`.${deps}${propText}`
     }),
     "",
     "## Registry & Sitemaps",

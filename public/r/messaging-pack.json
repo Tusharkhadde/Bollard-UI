@@ -36,7 +36,7 @@
     "a11y": [
       "Included components offer visible send checks."
     ],
-    "usage": "npx shadcn@4.21.0 add @bollard/messaging-pack",
+    "usage": "npx shadcn@latest add @bollard/messaging-pack",
     "runtimeDependencies": [],
     "zeroRuntimeDependencies": true
   },

@@ -37,7 +37,7 @@
     "a11y": [
       "Included components explain dates in plain text."
     ],
-    "usage": "npx shadcn@4.21.0 add @bollard/scheduling-pack",
+    "usage": "npx shadcn@latest add @bollard/scheduling-pack",
     "runtimeDependencies": [],
     "zeroRuntimeDependencies": true
   },

@@ -36,7 +36,7 @@
     "a11y": [
       "Included components expose status in text."
     ],
-    "usage": "npx shadcn@4.21.0 add @bollard/account-settings-pack",
+    "usage": "npx shadcn@latest add @bollard/account-settings-pack",
     "runtimeDependencies": [],
     "zeroRuntimeDependencies": true
   },

@@ -37,7 +37,7 @@
     "a11y": [
       "Included components use labels and error announcements."
     ],
-    "usage": "npx shadcn@4.21.0 add @bollard/forms-pack",
+    "usage": "npx shadcn@latest add @bollard/forms-pack",
     "runtimeDependencies": [],
     "zeroRuntimeDependencies": true
   },

@@ -36,7 +36,7 @@
     "a11y": [
       "Included controls provide visible and announced feedback."
     ],
-    "usage": "npx shadcn@4.21.0 add @bollard/checkout-pack",
+    "usage": "npx shadcn@latest add @bollard/checkout-pack",
     "runtimeDependencies": [],
     "zeroRuntimeDependencies": true
   },

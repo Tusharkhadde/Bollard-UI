@@ -2,6 +2,7 @@
 // scripts/verify-seo-aeo.mjs for the uniqueness check. If you change question
 // templates, category branches, or answer structure, update both files.
 import { type CatalogEntry, readProps } from "./catalog"
+import { installCommand } from "./install"
 
 export type ComponentFaq = {
   question: string
@@ -79,7 +80,7 @@ export function getComponentFaqs(item: CatalogEntry): ComponentFaq[] {
   // Q2: Installation
   faqs.push({
     question: `How do I install ${item.name} with shadcn?`,
-    answer: `Run \`npx shadcn@latest add @bollard/${item.name}\`. Sources added: ${files.join(", ") || item.name}. Package requirements: ${deps.join(", ") || `zero dependencies for ${name}`}.`,
+    answer: `Run \`${installCommand(item.name)}\`. Sources added: ${files.join(", ") || item.name}. Package requirements: ${deps.join(", ") || `zero dependencies for ${name}`}.`,
   })
 
   // Q3: Props or Hook usage

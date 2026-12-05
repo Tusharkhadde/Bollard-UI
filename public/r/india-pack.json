@@ -39,7 +39,7 @@
     "a11y": [
       "Included inputs have labels and announced validation feedback."
     ],
-    "usage": "npx shadcn@4.21.0 add @bollard/india-pack",
+    "usage": "npx shadcn@latest add @bollard/india-pack",
     "runtimeDependencies": [],
     "zeroRuntimeDependencies": true
   },

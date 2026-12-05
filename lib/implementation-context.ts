@@ -1,3 +1,5 @@
+import { installCommand } from "./install"
+
 export type ImplementationContextInput = {
   name: string
   title: string
@@ -12,7 +14,7 @@ export type ImplementationContextInput = {
 
 /** Build a portable, privacy-safe handoff for an AI coding assistant. */
 export function buildImplementationContext(input: ImplementationContextInput) {
-  const install = `npx shadcn@latest add @bollard/${input.name}`
+  const install = installCommand(input.name)
   return [
     `Implementation context: ${input.title} (${input.name})`,
     `Install: ${install}`,

@@ -39,7 +39,7 @@
     "a11y": [
       "Included fields announce validation feedback."
     ],
-    "usage": "npx shadcn@4.21.0 add @bollard/signup-login-pack",
+    "usage": "npx shadcn@latest add @bollard/signup-login-pack",
     "runtimeDependencies": [],
     "zeroRuntimeDependencies": true
   },

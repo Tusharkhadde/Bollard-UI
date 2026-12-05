@@ -1,3 +1,5 @@
+import { installCommand } from "./install"
+
 export interface Guide {
   slug: string
   title: string
@@ -13,7 +15,7 @@ export interface Guide {
 
 const defineGuide = (guide: Omit<Guide, "installCommand">): Guide => ({
   ...guide,
-  installCommand: `npx shadcn@latest add @bollard/${guide.component}`,
+  installCommand: installCommand(guide.component),
 })
 
 /** Search-intent pages that connect common implementation problems to a runnable guard rail. */

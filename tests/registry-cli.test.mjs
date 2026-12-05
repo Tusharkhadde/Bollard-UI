@@ -44,7 +44,7 @@ test("init refuses to replace a conflicting namespace", () => {
 test("init gives a shadcn setup hint when components.json is absent", () => {
   const result = run("init", fixture())
   assert.equal(result.status, 1)
-  assert.match(result.stderr, /shadcn@4\.21\.0 init/)
+  assert.match(result.stderr, /shadcn@latest init/)
 })
 
 test("doctor distinguishes missing, valid, conflicting, and malformed configuration", () => {

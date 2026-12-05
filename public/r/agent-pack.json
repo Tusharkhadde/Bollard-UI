@@ -36,7 +36,7 @@
     "a11y": [
       "Included components announce decisions and expose keyboard controls."
     ],
-    "usage": "npx shadcn@4.21.0 add @bollard/agent-pack",
+    "usage": "npx shadcn@latest add @bollard/agent-pack",
     "runtimeDependencies": [],
     "zeroRuntimeDependencies": true
   },
