@@ -86,7 +86,11 @@ export function ShowcaseRail() {
 
   return (
     <Section id="showcase" labelledBy="showcase-heading" className="bg-surface/30">
-      <Reveal><SectionHeading id="showcase-heading" eyebrow="The library" title="A guard for the moment that matters.">Swipe through real components from the registry.</SectionHeading></Reveal>
+      <Reveal>
+        <SectionHeading id="showcase-heading" eyebrow="The library" title="More guards that look this good.">
+          Horizontally scrollable live components — each one is real, copyable, and screenshot-ready.
+        </SectionHeading>
+      </Reveal>
       <div className="mt-5 flex justify-end gap-2">
         <button type="button" aria-label="Previous showcase cards" onClick={() => scroll(-1)} className="grid size-11 place-items-center rounded-full border bg-card"><ChevronLeft /></button>
         <button type="button" aria-label="Next showcase cards" onClick={() => scroll(1)} className="grid size-11 place-items-center rounded-full border bg-card"><ChevronRight /></button>
