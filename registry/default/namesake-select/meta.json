@@ -17,13 +17,15 @@
   "a11y": [
     "Combobox with a visible label, aria-expanded and arrow-key/Enter navigation",
     "Focus moves into the verification card and back to the input",
-    "Animations are skipped under reduced motion"
+    "Popover transition is skipped under reduced motion"
   ],
   "server": "Re-check the selected record ID on the server before acting on it (orders, payments, records).",
   "dependencies": [
     "@floating-ui/react",
-    "lucide-react",
-    "motion"
+    "lucide-react"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Right name picked for wrong person",
   "mistakes": [

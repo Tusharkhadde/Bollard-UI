@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, Folder, FolderInput, Hand, LoaderCircle, TriangleAlert, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface MoveItems {
   count: number
@@ -202,6 +203,7 @@ export function DropConfirm({
     <div
       ref={rootRef}
       data-slot="drop-confirm"
+      data-ui-state={mapFieldState({ pending: status.type === "pending", warning: Boolean(drag) || status.type === "confirm", failed: Boolean(drag?.armed) || status.type === "confirm", passed: status.type === "moved" })}
       data-state={drag ? (drag.armed ? "armed" : "settling") : status.type}
       role="group"
       aria-label={destination}
@@ -249,6 +251,7 @@ export function DropConfirm({
         )}
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium break-words">{drag ? fill(dragText, values) : destination}</p>
+          <BlastRadiusChip tone={drag?.armed || status.type === "confirm" ? "failed" : "warning"} label={destination} className="mt-1" />
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             {drag && !drag.armed && <Hand aria-hidden className="size-3.5" />}
             {drag ? (drag.armed ? armedText : settlingText) : space}

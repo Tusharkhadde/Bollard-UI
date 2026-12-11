@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, Hourglass, RotateCcw } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, IrreversibilityMeter, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -190,6 +191,7 @@ export function DoNotClose({
   const title = { idle: "", active: activeTitle, done: doneTitle, error: errorTitle.replace("{label}", label) }[status]
   const tone = tones[status === "done" ? "success" : status === "error" ? "danger" : "warning"]
   const Icon = status === "done" ? CircleCheck : status === "error" ? CircleAlert : Hourglass
+  const uiState = mapFieldState({ failed: status === "error", warning: status === "active", passed: status === "done" })
 
   return (
     <>
@@ -201,6 +203,7 @@ export function DoNotClose({
         <div
           data-slot="do-not-close"
           data-state={status}
+          data-ui-state={uiState}
           className={cn("overflow-hidden rounded-lg border", tone.surface, className)}
           {...props}
         >
@@ -218,6 +221,13 @@ export function DoNotClose({
                 )}
               </p>
             </div>
+            <div data-slot="do-not-close-radius" className="flex basis-full flex-wrap gap-1.5">
+              <BlastRadiusChip tone="neutral" label="People · you" />
+              <BlastRadiusChip tone={status === "error" ? "failed" : status === "done" ? "passed" : "warning"} label={status === "done" ? "Money · this step finished" : "Money · closing can drop this step"} />
+              <BlastRadiusChip tone="neutral" label="Env · this tab" />
+              <BlastRadiusChip tone={status === "active" ? "warning" : status === "error" ? "failed" : "passed"} label={`Time · ${timeLeft ?? status}`} />
+            </div>
+            {status === "active" && <IrreversibilityMeter className="mt-1 basis-full" value={percent === undefined ? 0.55 : Math.max(0.1, 1 - percent / 100)} label="Closing now is hard to undo" />}
             {status === "error" && onRetry && (
               <button type="button" onClick={onRetry} className={cn(action, tone.solid)}>
                 <RotateCcw aria-hidden className="size-4" />

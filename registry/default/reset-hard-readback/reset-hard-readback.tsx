@@ -3,9 +3,10 @@
 // Bollard UI — reset-hard-readback · MIT licence · https://bollard-ui.vercel.app/components/reset-hard-readback
 
 import * as React from "react"
-import { Archive, CircleCheck, FileWarning, GitCommitHorizontal, History, Info, Loader2, TriangleAlert } from "lucide-react"
+import { Archive, FileWarning, GitCommitHorizontal, History, Loader2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldHazardStatus, FieldNotice, IrreversibilityMeter } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { stashFirstCommand, whatWillBeLost, type Commit, type LostFile, type StashEntry } from "./git-loss"
 
 export { parseGitCommand, parseLog, parseNumstat, parsePorcelain, stashFirstCommand, unquotePath, whatWillBeLost, type Commit, type GitOp, type GitStatus, type LossReport, type LostFile, type LostReason, type ParsedGitCommand, type StashEntry, type StatusEntry } from "./git-loss"
@@ -56,6 +57,11 @@ export const RESET_HARD_MESSAGES = {
   discard: "Discard and run",
   running: "Running…",
   listLabel: "What will be lost",
+  chipFiles: "Uncommitted: {files}",
+  chipCommits: "Branch moves past: {commits}",
+  chipUnpushed: "Not pushed: {unpushed}",
+  chipStash: "Stash: {stashes}",
+  recoverability: "How hard to get back",
 }
 export type ResetHardMessages = typeof RESET_HARD_MESSAGES
 
@@ -171,7 +177,7 @@ export function ResetHardReadback({ command, status, numstat, commits, unpushed,
   const fileRow = (f: LostFile) => (
     <li key={f.reason + f.path} data-reason={f.reason} className={cn("flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 px-2.5 py-1.5", f.precious && "bg-amber-500/5")}>
       <span className="min-w-0 flex-1 basis-48 font-mono [overflow-wrap:anywhere]">{f.path}</span>
-      {f.precious && <span className="rounded border border-amber-500/40 px-1 text-[11px] font-medium text-amber-800 dark:text-amber-300">{t.precious}</span>}
+      {f.precious && <BlastRadiusChip tone="warning" label={t.precious} />}
       {f.reason !== "untracked" && f.reason !== "ignored" && <span className="text-muted-foreground">{t[f.reason]}</span>}
       {f.added !== null || f.removed !== null ? (
         <span className="font-mono tabular-nums">
@@ -189,9 +195,10 @@ export function ResetHardReadback({ command, status, numstat, commits, unpushed,
     report.kept.excluded > 0 && fill(t.keptExcluded, { count: report.kept.excluded }),
     report.kept.submodules > 0 && fill(t.keptSubmodules, { count: report.kept.submodules }),
   ].filter(Boolean) as string[]
-  const tone = !cmd || report.harmless ? "border-border bg-muted/40 text-muted-foreground" : !destructive ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-800 dark:text-emerald-300" : "border-red-500/30 bg-red-500/5 text-red-800 dark:text-red-300"
+  const headState = !cmd || report.harmless ? "idle" : report.missingStash ? "warning" : !destructive ? "passed" : "failed"
   const headline = !cmd ? t.unknown : report.missingStash ? fill(t.missingStash, { ref: cmd.stashRef }) : report.harmless ? t[report.harmless] : stashed ? [t.stashed, summary].filter(Boolean).join(" ") : atRisk ? summary : t.nothing
-  const HeadIcon = !cmd || report.harmless ? Info : !destructive ? CircleCheck : TriangleAlert
+  const filesAtRisk = report.files.length > 0 && !stashed
+  const loss = !destructive ? 0 : filesAtRisk ? 1 : report.stashes.length ? 0.75 : report.detached ? 0.6 : 0.3
 
   return (
     <div data-slot="reset-hard-readback" data-state={stashed ? "stashed" : atRisk ? "at-risk" : "safe"} className={cn("w-full max-w-lg min-w-0 overflow-hidden rounded-xl border bg-background text-sm", className)} {...props}>
@@ -201,12 +208,19 @@ export function ResetHardReadback({ command, status, numstat, commits, unpushed,
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-4 py-3" aria-label={t.listLabel} role="group">
-        <p className={cn("flex gap-2 rounded-md border p-3 font-medium", tone)}>
-          <HeadIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <span className="min-w-0">
-            {headline}
-          </span>
-        </p>
+        <FieldHazardStatus state={headState} title={headline}>
+          {destructive && (
+            <div className="mt-1.5 grid gap-2">
+              <div className="flex flex-wrap gap-1">
+                {filesAtRisk && <BlastRadiusChip tone="failed" label={fill(t.chipFiles, { files: plural(report.files.length, "file", "files") })} />}
+                {report.commits.length > 0 && <BlastRadiusChip tone="warning" label={fill(t.chipCommits, { commits: plural(report.commits.length, "commit", "commits") })} />}
+                {report.unpushed > 0 && <BlastRadiusChip tone="failed" label={fill(t.chipUnpushed, { unpushed: report.unpushed })} />}
+                {report.stashes.length > 0 && <BlastRadiusChip tone="failed" label={fill(t.chipStash, { stashes: report.stashes.length })} />}
+              </div>
+              <IrreversibilityMeter value={loss} label={t.recoverability} />
+            </div>
+          )}
+        </FieldHazardStatus>
 
         {section("files", t.filesHeading, tracked.map(fileRow), <FileWarning aria-hidden className="size-3.5" />)}
         {section("untracked", t.untrackedHeading, untracked.map(fileRow), <FileWarning aria-hidden className="size-3.5" />)}
@@ -218,10 +232,11 @@ export function ResetHardReadback({ command, status, numstat, commits, unpushed,
           <li key={c.sha + i} className="flex min-w-0 items-baseline gap-2 px-2.5 py-1.5">
             <code className="shrink-0 font-mono text-muted-foreground">{c.sha.slice(0, 7)}</code>
             <span className="min-w-0 flex-1 truncate" title={c.subject}>{c.subject}</span>
-            {report.unpushedShas.includes(c.sha) && <span className="shrink-0 rounded border border-red-500/30 px-1 text-[11px] font-medium text-red-700 dark:text-red-300">{t.notPushed}</span>}
+            {report.unpushedShas.includes(c.sha) && <BlastRadiusChip tone="failed" label={t.notPushed} className="shrink-0" />}
           </li>
         )), <GitCommitHorizontal aria-hidden className="size-3.5" />)}
-        {report.commits.length > 0 && <p className="-mt-1.5 text-xs text-muted-foreground">{report.detached && <strong className="font-medium text-red-700 dark:text-red-300">{t.detached} </strong>}{t.commitsRecover}</p>}
+        {report.commits.length > 0 && report.detached && <FieldNotice state="failed" className="-mt-1.5">{t.detached}</FieldNotice>}
+        {report.commits.length > 0 && <p className="-mt-1.5 text-xs text-muted-foreground">{t.commitsRecover}</p>}
         {section("stash", t.stashHeading, report.stashes.map((s) => {
           const added = s.files?.reduce((n, f) => n + (f.added ?? 0), 0) ?? 0
           const removed = s.files?.reduce((n, f) => n + (f.removed ?? 0), 0) ?? 0
@@ -238,8 +253,8 @@ export function ResetHardReadback({ command, status, numstat, commits, unpushed,
         }), <Archive aria-hidden className="size-3.5" />)}
 
         {kept.length > 0 && (
-          <ul className="grid gap-1 text-xs text-muted-foreground">
-            {kept.map((k) => <li key={k} className="flex gap-1.5"><CircleCheck aria-hidden className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />{k}</li>)}
+          <ul className="grid gap-0.5">
+            {kept.map((k) => <li key={k}><FieldNotice state="passed">{k}</FieldNotice></li>)}
           </ul>
         )}
       </div>
@@ -248,7 +263,7 @@ export function ResetHardReadback({ command, status, numstat, commits, unpushed,
       <div className="flex flex-wrap justify-end gap-2 border-t px-4 py-3">
         {onCancel && <button type="button" onClick={onCancel} className={cn(button, "border bg-background hover:bg-accent")}>{t.cancel}</button>}
         {canStash && (
-          <button type="button" onClick={() => act("stash")} disabled={!!pending} aria-busy={pending === "stash" || undefined} title={stashCmd} className={cn(button, "border bg-background hover:bg-accent")}>
+          <button type="button" onClick={() => act("stash")} disabled={!!pending} aria-busy={pending === "stash" || undefined} title={stashCmd} className={cn(button, "bg-primary text-primary-foreground hover:bg-primary/90")}>
             {pending === "stash" ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Archive aria-hidden className="size-4" />}
             {pending === "stash" ? t.stashing : t.stashFirst}
           </button>

@@ -21,7 +21,7 @@
     "Icons are aria-hidden",
     "NIST check ring is role=meter with valuetext counting clear checks, never labelled as password strength",
     "Dense NIST checklist opens in a keyboard-dismissible dialog popover that flips/shifts away from the field",
-    "Hazard stripes appear only for warning/failed; status is also conveyed with icon and text",
+    "A solid correction rail marks warning and failed; status is also conveyed with icon and text",
     "Supports prefers-reduced-motion, contrast-more, and forced-colors borders"
   ],
   "server": "Enforce length, blocklist and attempt limits in your authentication service.",
@@ -37,8 +37,10 @@
   },
   "dependencies": [
     "@floating-ui/react",
-    "lucide-react",
-    "motion"
+    "lucide-react"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Helps catch password rules that weaken accounts",
   "mistakes": [

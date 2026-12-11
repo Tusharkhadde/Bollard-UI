@@ -3,9 +3,10 @@
 // Bollard UI — code-input · MIT licence · https://bollard-ui.vercel.app/components/code-input
 
 import * as React from "react"
-import { Braces, Check, CircleAlert, ShieldAlert, TriangleAlert, WandSparkles } from "lucide-react"
+import { Braces, CircleAlert, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 interface Rule {
   name: string
@@ -138,10 +139,8 @@ export interface CodeInputProps
   messages?: Partial<typeof CODE_INPUT_MESSAGES>
 }
 
-const fieldClass =
-  "min-h-9 w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-base leading-relaxed shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-[13px] dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400 data-danger:border-red-500 dark:data-danger:border-red-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "h-auto min-h-9 resize-y py-2 font-mono leading-relaxed md:text-[13px]")
+const fixClass = fieldFixClass
 
 /** One source line with each bad character highlighted. */
 function MarkedLine({ number, content, issues, removed }: { number: number; content: string; issues: CodeIssue[]; removed: string }) {
@@ -207,10 +206,10 @@ export function CodeInput({
   const problemLines = [...new Set(issues.map((issue) => issue.line))]
   const danger = issues.some((issue) => issue.danger)
   const names = [...new Set(issues.map((issue) => issue.name))].join(", ")
-  const tone = danger ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400"
+  const uiState = mapFieldState({ failed: danger, warning: issues.length > 0 || !!parseError, passed: json && !parseError && !!text.trim() })
 
   return (
-    <div data-slot="code-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="code-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="flex w-fit items-center gap-1.5 text-sm font-medium">
         {json && <Braces aria-hidden className="size-4 text-muted-foreground" />}
         {label}
@@ -230,6 +229,7 @@ export function CodeInput({
         aria-describedby={`${inputId}-hint`}
         data-warning={issues.length || parseError ? "" : undefined}
         data-danger={danger ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         onChange={(event) => update(event.target.value)}
         className={fieldClass}
         {...props}
@@ -237,21 +237,18 @@ export function CodeInput({
       <div id={`${inputId}-hint`} aria-live="polite" className="grid min-h-6 gap-1.5 text-xs">
         {issues.length > 0 && (
           <>
-            <p className={cn("flex gap-1.5", tone)}>
-              <span className="flex h-6 shrink-0 items-center">
-                {danger ? <ShieldAlert aria-hidden className="size-3.5" /> : <TriangleAlert aria-hidden className="size-3.5" />}
-              </span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                <span className="py-1">
-                  {t.found(issues.length, names)}
-                  {danger && ` ${t.danger}`}
-                </span>
+            <FieldNotice
+              state={danger ? "failed" : "warning"}
+              action={
                 <button type="button" onClick={() => update(fixCodeIssues(text, issues))} className={fixClass}>
                   <WandSparkles aria-hidden className="size-3.5" />
                   {t.fix(issues.length)}
                 </button>
-              </span>
-            </p>
+              }
+            >
+              {t.found(issues.length, names)}
+              {danger && ` ${t.danger}`}
+            </FieldNotice>
             <div className="max-h-28 overflow-auto rounded-md border bg-muted/40 py-0.5 font-mono text-[12px] text-foreground">
               {problemLines.map((line) => (
                 <MarkedLine key={line} number={line} content={lines[line - 1]} issues={issues.filter((issue) => issue.line === line)} removed={t.removed} />
@@ -260,20 +257,12 @@ export function CodeInput({
           </>
         )}
         {parseError && (
-          <p className="flex gap-1.5 py-1 text-amber-700 dark:text-amber-400">
-            <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-            <span>
-              {t.invalidJson(parseError.line, parseError.column)}
-              {issues.length > 0 ? t.likelyCause : `: ${parseError.message}`}
-            </span>
-          </p>
+          <FieldNotice state="warning" icon={<CircleAlert />}>
+            {t.invalidJson(parseError.line, parseError.column)}
+            {issues.length > 0 ? t.likelyCause : `: ${parseError.message}`}
+          </FieldNotice>
         )}
-        {json && !parseError && text.trim() && (
-          <p className="flex items-center gap-1.5 py-1 text-emerald-700 dark:text-emerald-400">
-            <Check aria-hidden className="size-3.5" />
-            {t.validJson}
-          </p>
-        )}
+        {json && !parseError && text.trim() && <FieldNotice state="passed">{t.validJson}</FieldNotice>}
         {!issues.length && !parseError && !(json && text.trim()) && hint && <p className="py-1 text-muted-foreground">{hint}</p>}
       </div>
     </div>

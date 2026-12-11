@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, CircleAlert, LoaderCircle, Moon, Send, TrendingUp, UserX, Wallet } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type BulkChannel = "sms" | "whatsapp" | "email"
 
@@ -241,8 +242,18 @@ export function BulkSendGuard({
     }
   }
 
+  const uiState = mapFieldState({ warning: true })
   return (
-    <section data-slot="bulk-send-guard" data-state={step} aria-labelledby={`${id}-reach`} className={cn("grid w-full min-w-0 max-w-sm gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+    <section data-slot="bulk-send-guard" data-ui-state={uiState} data-state={step} aria-labelledby={`${id}-reach`} className={cn("grid w-full min-w-0 max-w-sm gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+      <div data-slot="bulk-send-guard-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · every recipient" />
+          <BlastRadiusChip tone="neutral" label="Money · the cost of the send" />
+          <BlastRadiusChip tone="warning" label="Env · this campaign" />
+          <BlastRadiusChip tone="warning" label="Time · when it goes out" />
+        </div>
+        <ConsequenceSentence state="warning">One send reaches the whole list.</ConsequenceSentence>
+      </div>
       <p id={`${id}-reach`} className="flex flex-wrap items-baseline gap-x-1.5">
         <span className="text-muted-foreground">{t.reaches}</span>
         <span className="text-2xl font-semibold tabular-nums">{now ? num(reach) : "…"}</span>

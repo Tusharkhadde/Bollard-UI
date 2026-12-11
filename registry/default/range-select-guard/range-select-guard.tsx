@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, ChevronLeft, ChevronRight, EyeOff, TextSelect } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface RangeRow {
   id: string
@@ -161,9 +162,9 @@ export function RangeSelectGuard({
   const total = selected.size
 
   return (
-    <div data-slot="range-select-guard" className={cn("w-full max-w-md overflow-hidden rounded-lg border bg-card text-card-foreground shadow-xs", className)} {...props}>
+    <div data-slot="range-select-guard" data-ui-state={mapFieldState({ warning: Boolean(gesture && (gesture.skipped || gesture.offPage.length)) })} className={cn("w-full max-w-md overflow-hidden rounded-lg border bg-card text-card-foreground shadow-xs", className)} {...props}>
       <div className="flex items-center gap-2 border-b px-3 py-2 text-xs">
-        <span className="font-medium whitespace-nowrap tabular-nums">{total} selected</span>
+        <BlastRadiusChip tone={gesture && (gesture.skipped || gesture.offPage.length) ? "warning" : "neutral"} label={`${total} selected`} className="tabular-nums" />
         <span className="min-w-0 truncate text-muted-foreground max-[420px]:hidden">of {visible.length} shown</span>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <button type="button" aria-label="Previous page" disabled={page === 0} onClick={() => goTo(page - 1)} className={cn(small, "size-7 px-0 hover:bg-accent")}><ChevronLeft aria-hidden className="size-4" /></button>

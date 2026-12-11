@@ -24,6 +24,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Email sent to the wrong address",
   "mistakes": [
     "typo in email domain",

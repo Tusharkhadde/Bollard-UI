@@ -41,6 +41,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Picked the costlier tax regime",
   "mistakes": [
     "old vs new tax regime",

@@ -6,6 +6,14 @@ import * as React from "react"
 import { ScanFace, Scissors, Smartphone, Type } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkCrop, clampRect, cropAround, DEFAULT_PRESETS, fitAspect, intersects, safeArea, type CropPreset, type CropProblem, type DetectedBox, type Rect } from "./crop-check"
 
 export { checkCrop, cropAround, DEFAULT_PRESETS, fitAspect, intersects, safeArea, type CropPreset, type CropProblem, type DetectedBox, type Rect } from "./crop-check"
@@ -79,8 +87,7 @@ export interface CropGuardProps extends Omit<React.ComponentProps<"div">, "child
   cropAreaLabel?: string
 }
 
-const fix =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fix = fieldFixClass
 
 /**
  * An image cropper that won't let you post a crop that slices a face or a
@@ -210,8 +217,24 @@ export function CropGuard({
   const shownH = previewW / active.aspect
   const flagged = new Set(problems.filter((p) => p.kind !== "tiny").map((p) => p.box))
 
-  return (
-    <div data-slot="crop-guard" className={cn("grid w-full max-w-md gap-3", className)} {...props}>
+    const uiState = mapFieldState({ pending: false, failed: false, warning: (Array.isArray(flagged) ? flagged.length > 0 : typeof flagged === "number" ? flagged > 0 : !!flagged), passed: false })
+return (
+    <div data-ui-state={uiState} data-slot="crop-guard" className={cn("grid w-full max-w-md gap-3", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div
         role="radiogroup"
         aria-label={shapesLabel}

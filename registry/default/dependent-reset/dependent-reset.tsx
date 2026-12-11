@@ -6,6 +6,14 @@ import * as React from "react"
 import { ListRestart, Undo2, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 type Values = Record<string, unknown>
 
@@ -199,8 +207,24 @@ export function DependentResetNotice<T extends Values>({
 }: DependentResetNoticeProps<T>) {
   const count = notice?.fields.length ?? 0
   const muted = "text-amber-900/75 dark:text-amber-100/75"
-  return (
-    <div data-slot="dependent-reset" role="status" aria-live="polite" className={cn("empty:hidden", className)} {...props}>
+    const uiState = mapFieldState({ warning: count > 0 })
+return (
+    <div data-ui-state={uiState} data-slot="dependent-reset" role="status" aria-live="polite" className={cn("empty:hidden", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       {notice && (
         <div
           key={notice.id}

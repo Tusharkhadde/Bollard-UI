@@ -3,36 +3,33 @@
 // Bollard UI — name-input · MIT licence · https://bollard-ui.vercel.app/components/name-input
 
 import * as React from "react"
-import { ArrowLeftRight, TriangleAlert, X } from "lucide-react"
+import { ArrowLeftRight, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { findNameIssue, looksSwapped } from "@/registry/default/name-input/name-case"
 
 export * from "@/registry/default/name-input/name-case"
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 min-w-0 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = fieldControlClass
+const fixClass = cn(fieldFixClass, "min-w-0")
 const keepClass =
-  "grid size-6 shrink-0 place-items-center rounded-md transition-colors hover:bg-amber-500/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  "grid size-7 shrink-0 place-items-center rounded-md transition-colors hover:bg-amber-500/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
-/** One amber warning line with an optional one-tap fix and a "keep it" button. */
-function Warning({ message, fixLabel, onFix, onKeep, keepLabel, icon: Icon = TriangleAlert }: {
+/** One warning row with an optional one-tap fix and a "keep it" button. */
+function Warning({ message, fixLabel, onFix, onKeep, keepLabel, icon: Icon }: {
   message: string
   fixLabel?: React.ReactNode
   onFix?: () => void
   onKeep: () => void
   keepLabel: string
-  icon?: typeof TriangleAlert
+  icon?: typeof ArrowLeftRight
 }) {
   return (
-    <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-      <span className="flex h-6 shrink-0 items-center">
-        <Icon aria-hidden className="size-3.5" />
-      </span>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-        <span className="py-1">{message}</span>
+    <FieldNotice
+      state="warning"
+      icon={Icon && <Icon />}
+      action={
         <span className="flex min-w-0 items-center gap-1">
           {onFix && (
             <button type="button" onClick={onFix} className={fixClass}>
@@ -43,8 +40,10 @@ function Warning({ message, fixLabel, onFix, onKeep, keepLabel, icon: Icon = Tri
             <X aria-hidden className="size-3.5" />
           </button>
         </span>
-      </span>
-    </p>
+      }
+    >
+      {message}
+    </FieldNotice>
   )
 }
 
@@ -134,7 +133,7 @@ export function NameInput({
         : issue.detail === "caps" ? capsMessage : lowerMessage
 
   return (
-    <div data-slot="name-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="name-input" data-ui-state={issue ? "warning" : "idle"} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
@@ -153,6 +152,7 @@ export function NameInput({
         }}
         aria-describedby={`${inputId}-hint`}
         data-warning={issue ? "" : undefined}
+        data-state={issue ? "warning" : undefined}
         className={fieldClass}
         {...props}
       />
@@ -249,7 +249,7 @@ export function NameFields({
   const split = ready && !names.last.trim() && words.length === 2 && /^\p{Lu}/u.test(words[1]) ? words[1] : ""
 
   return (
-    <fieldset data-slot="name-fields" className={cn("@container grid w-full min-w-0 max-w-sm gap-1.5", className)} {...props}>
+    <fieldset data-slot="name-fields" data-ui-state={swapped || split ? "warning" : "idle"} className={cn("@container grid w-full min-w-0 max-w-sm gap-1.5", className)} {...props}>
       <div className="grid gap-x-3 @xs:grid-cols-2">
         <NameInput label={firstLabel} autoComplete="given-name" value={names.first} onValueChange={(first) => update({ ...names, first })} />
         <NameInput label={lastLabel} surname value={names.last} onValueChange={(last) => update({ ...names, last })} />

@@ -23,6 +23,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Hook hidden behind \"…more\"",
   "mistakes": [
     "linkedin see more cut",

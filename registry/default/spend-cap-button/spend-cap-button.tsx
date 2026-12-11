@@ -5,9 +5,22 @@
 import * as React from "react"
 import NumberFlow from "@number-flow/react"
 import { Ban, Check, LoaderCircle, Repeat } from "lucide-react"
-import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
+
+const KEYFRAMES =
+  "@keyframes cui-spend-cap-button-shake{0%,100%{transform:none}25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}" +
+  "@keyframes cui-spend-cap-button-in{from{opacity:0;transform:translateY(-4px)}}"
+const bar = "h-full transition-[width] duration-300 ease-out motion-reduce:transition-none"
+
+/** Restarts the CSS shake even when it is already running. */
+function shake(el: HTMLElement | null) {
+  if (!el) return
+  el.removeAttribute("data-shake")
+  void el.offsetWidth
+  el.setAttribute("data-shake", "")
+}
 
 export interface SpendPurchase {
   /** The item bought; matched against `itemId`. */
@@ -100,7 +113,7 @@ export interface SpendCapButtonProps extends Omit<React.ComponentProps<"div">, "
  * visibly turns into spent money and the amounts roll to their new values,
  * so the user sees exactly what the purchase cost each cap. A blocked press
  * shakes instead of doing nothing. Reduced motion keeps the numbers, drops
- * the rolling, springs and shake.
+ * the rolling, bar easing and shake.
  */
 export function SpendCapButton({
   amount,
@@ -130,7 +143,6 @@ export function SpendCapButton({
   const armedAt = React.useRef(0)
   const buttonRef = React.useRef<HTMLButtonElement>(null)
   const hintId = React.useId()
-  const reduce = useReducedMotion()
   const money = (n: number) => new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: n % 1 ? 2 : 0 }).format(n)
 
   React.useEffect(() => {
@@ -153,7 +165,6 @@ export function SpendCapButton({
       format={{ style: "currency", currency, maximumFractionDigits: n % 1 ? 2 : 0 }}
     />
   )
-  const bar = reduce ? { duration: 0 } : ({ type: "spring", stiffness: 260, damping: 30 } as const)
 
   const duplicate = now === undefined ? undefined : findDuplicate([...purchases, ...mine], itemId, now, duplicateWindow)
   const breach = findBreach(caps, amount)
@@ -168,7 +179,7 @@ export function SpendCapButton({
   const click = async () => {
     if (phase === "pending" || phase === "done") return
     if (breach) {
-      if (!reduce && buttonRef.current) animate(buttonRef.current, { x: [0, -5, 5, -3, 0] }, { duration: 0.3 })
+      shake(buttonRef.current)
       return
     }
     if (duplicate && phase === "idle") {
@@ -202,8 +213,9 @@ export function SpendCapButton({
         aria-disabled={breach ? true : undefined}
         aria-busy={phase === "pending" || undefined}
         aria-describedby={hintId}
+        onAnimationEnd={(event) => event.currentTarget.removeAttribute("data-shake")}
         className={cn(
-          "inline-flex h-9 w-full items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap shadow-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          "inline-flex h-9 w-full items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap shadow-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-safe:data-[shake]:animate-[cui-spend-cap-button-shake_300ms_ease-out]",
           breach
             ? "cursor-not-allowed bg-muted text-muted-foreground"
             : phase === "armed"
@@ -216,41 +228,29 @@ export function SpendCapButton({
       </button>
 
       <div id={hintId} aria-live="polite" className="space-y-1 empty:hidden">
-        <AnimatePresence initial={false} mode="popLayout">
         {breach ? (
-          <motion.p
-            key="breach"
-            initial={reduce ? false : { opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            role="alert"
-            className="flex gap-1.5 text-xs font-medium text-red-700 dark:text-red-400"
-          >
-            <Ban aria-hidden className="mt-px size-3.5 shrink-0" />
-            {fill(blockedText, values)}
-          </motion.p>
+          <div key="breach" role="alert" className="motion-safe:animate-[cui-spend-cap-button-in_200ms_ease-out]">
+            <FieldNotice state="failed" icon={<Ban />} className="font-medium">
+              {fill(blockedText, values)}
+            </FieldNotice>
+          </div>
         ) : duplicate && phase !== "done" && phase !== "pending" ? (
-          <motion.p
-            key="duplicate"
-            initial={reduce ? false : { opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="flex flex-wrap items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400"
-          >
-            <Repeat aria-hidden className="size-3.5 shrink-0" />
-            {fill(duplicateText, values)}
-            {duplicate.orderId && onViewOrder && (
-              <button
-                type="button"
-                onClick={() => onViewOrder(duplicate.orderId!)}
-                className="inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
-              >
-                {viewOrderLabel}
-              </button>
-            )}
-          </motion.p>
+          <div key="duplicate" className="motion-safe:animate-[cui-spend-cap-button-in_200ms_ease-out]">
+            <FieldNotice
+              state="warning"
+              icon={<Repeat />}
+              action={
+                duplicate.orderId && onViewOrder && (
+                  <button type="button" onClick={() => onViewOrder(duplicate.orderId!)} className={fieldFixClass}>
+                    {viewOrderLabel}
+                  </button>
+                )
+              }
+            >
+              {fill(duplicateText, values)}
+            </FieldNotice>
+          </div>
         ) : null}
-        </AnimatePresence>
       </div>
 
       {caps.map((cap) => {
@@ -259,8 +259,8 @@ export function SpendCapButton({
         const left = Math.max(0, cap.limit - cap.spent)
         return (
           <div key={cap.label} className="space-y-1 text-xs">
-            <div className="flex justify-between gap-2">
-              <span className="text-muted-foreground">{cap.label}</span>
+            <div className="flex items-center justify-between gap-2">
+              <BlastRadiusChip tone={over ? "failed" : "neutral"} label={cap.label} />
               <span
                 aria-label={fill(over ? capOverText : capText, { left: money(left), after: money(left - amount), over: money(amount - left) })}
                 role="img"
@@ -278,20 +278,20 @@ export function SpendCapButton({
               aria-valuetext={`${money(cap.spent)} of ${money(cap.limit)} spent`}
               className="flex h-1.5 overflow-hidden rounded-full bg-muted"
             >
-              <motion.span className="h-full bg-foreground/50" initial={false} animate={{ width: pct(cap.spent) }} transition={bar} />
-              <motion.span
+              <span className={cn(bar, "bg-foreground/50")} style={{ width: pct(cap.spent) }} />
+              <span
                 className={cn(
-                  "h-full bg-[repeating-linear-gradient(135deg,currentColor_0_2px,transparent_2px_4px)]",
+                  bar,
+                  "bg-[repeating-linear-gradient(135deg,currentColor_0_2px,transparent_2px_4px)]",
                   over ? "text-red-500" : "text-amber-500",
                 )}
-                initial={false}
-                animate={{ width: pct(Math.min(amount, left)) }}
-                transition={bar}
+                style={{ width: pct(Math.min(amount, left)) }}
               />
             </div>
           </div>
         )
       })}
+      <style>{KEYFRAMES}</style>
     </div>
   )
 }

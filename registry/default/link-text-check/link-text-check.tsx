@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleCheck, Link2, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkLinks, GENERIC_LINK_TEXT, linksFromElement, linksFromMarkdown, normalizeHref, type LinkItem } from "./link-rules"
 
 export { accessibleLinkName, checkLinks, describeHref, GENERIC_LINK_TEXT, isUrlText, linksFromElement, linksFromMarkdown, normalizeHref } from "./link-rules"
@@ -18,8 +26,7 @@ export const LINK_TEXT_MESSAGES = {
   sameText: (count: number) => `Same text as ${count === 1 ? "a link" : `${count} links`} going somewhere else:`,
 }
 
-const fixClass =
-  "inline-flex min-h-6 max-w-full items-center rounded-md py-0.5 text-left border border-amber-500/40 px-2 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 const tabClass =
   "h-7 rounded px-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-background aria-pressed:shadow-xs aria-[pressed=false]:text-muted-foreground dark:aria-pressed:bg-input/50"
 
@@ -128,8 +135,24 @@ export function LinkTextCheck({
   const message = (link: LinkItem, check: (typeof checks)[number]) =>
     check.issue === "generic" ? t.generic(link.text.trim()) : check.issue === "url" ? t.url : check.issue === "empty" ? t.empty : t.sameText(check.others?.length ?? 1)
 
-  return (
-    <section data-slot="link-text-check" data-state={flagged.length ? "issues" : "ok"} aria-label={title} className={cn("w-full max-w-md rounded-lg border p-3 text-sm", className)} {...props}>
+    const uiState = mapFieldState({ pending: false, failed: false, warning: (Array.isArray(flagged) ? flagged.length > 0 : typeof flagged === "number" ? flagged > 0 : !!flagged), passed: false })
+return (
+    <section data-ui-state={uiState} data-slot="link-text-check" data-state={flagged.length ? "issues" : "ok"} aria-label={title} className={cn("w-full max-w-md rounded-lg border p-3 text-sm", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 font-medium">
           <Link2 aria-hidden className="size-4 text-muted-foreground" />

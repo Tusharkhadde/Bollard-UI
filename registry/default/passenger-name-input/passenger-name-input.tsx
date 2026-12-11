@@ -3,9 +3,17 @@
 // Bollard UI — passenger-name-input · MIT licence · https://bollard-ui.vercel.app/components/passenger-name-input
 
 import * as React from "react"
-import { ArrowLeftRight, Ticket, TriangleAlert, X } from "lucide-react"
+import { ArrowLeftRight, Ticket, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkPassengerName, PASSENGER_TITLES, printedName, type IdName, type PassengerIssue, type PassengerName } from "./passenger-name"
 
 export { checkPassengerName, NICKNAMES, PASSENGER_TITLES, printedName, toTicket, type IdName, type PassengerIssue, type PassengerName, type PassengerNameOptions } from "./passenger-name"
@@ -25,6 +33,10 @@ export const PASSENGER_NAME_MESSAGES = {
   keep: "Keep it as typed",
   summary: "{count} to check on this name.",
   summaryOne: "1 thing to check on this name.",
+  /** Heading over the ID name in the ticket-vs-ID readback. */
+  onId: "On your ID",
+  /** Chip shown while the ticket line differs from the ID. */
+  idMismatch: "Ticket ≠ ID",
   issues: {
     swapped: "First and last name look swapped. Airlines treat this as a name change.",
     title: "“{word}” is a title, not part of the name on your ID.",
@@ -46,10 +58,8 @@ export type PassengerNameMessages = typeof PASSENGER_NAME_MESSAGES
 const fill = (template: string, values: Record<string, unknown>) => template.replace(/\{(\w+)\}/g, (m, k: string) => (values[k] === undefined ? m : String(values[k])))
 const issueKey = (i: PassengerIssue) => `${i.kind}:${"word" in i ? i.word : "typed" in i ? i.typed : "missing" in i ? i.missing : "extra" in i ? i.extra : ""}`
 
-const field =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 max-w-full min-w-0 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none dark:text-amber-200"
+const field = fieldControlClass
+const fixClass = cn(fieldFixClass, "max-w-full min-w-0 disabled:pointer-events-none disabled:opacity-60")
 
 export interface PassengerNameInputProps extends Omit<React.ComponentProps<"fieldset">, "defaultValue" | "onChange"> {
   /** Controlled name. */
@@ -148,6 +158,10 @@ export function PassengerNameInput({
   }
   const settle = () => setSettled(key)
   const warn = issues.length > 0
+  const idLine = idName && (idName.given || idName.surname) ? printedName({ title: "", given: idName.given, surname: idName.surname }, options) : ""
+  const idDiffers = Boolean(idLine && printed && printedName({ ...name, title: "" }, options) !== idLine)
+  const uiState = mapFieldState({ warning: warn && !stale, passed: Boolean(!warn && !stale && printed && idLine && !idDiffers) })
+  const inputState = warn && !stale ? "warning" : undefined
   const ids = { given: `${id}-given`, surname: `${id}-surname`, title: `${id}-title`, issues: `${id}-issues`, hint: `${id}-hint` }
 
   const fixButtons = (issue: PassengerIssue) => {
@@ -171,6 +185,7 @@ export function PassengerNameInput({
     <fieldset
       ref={rootRef}
       data-slot="passenger-name-input"
+      data-ui-state={uiState}
       aria-describedby={[describedBy, ids.hint, warn ? ids.issues : ""].filter(Boolean).join(" ")}
       className={cn("@container grid w-full max-w-md min-w-0 gap-3", className)}
       {...props}
@@ -198,6 +213,7 @@ export function PassengerNameInput({
             onBlur={settle}
             aria-describedby={warn ? ids.issues : undefined}
             data-warning={warn ? "" : undefined}
+            data-state={inputState}
             className={field}
           />
         </div>
@@ -214,6 +230,7 @@ export function PassengerNameInput({
             onBlur={settle}
             aria-describedby={warn ? ids.issues : undefined}
             data-warning={warn ? "" : undefined}
+            data-state={inputState}
             className={field}
           />
         </div>
@@ -224,38 +241,59 @@ export function PassengerNameInput({
       </label>
 
       {/* Always rendered so the first keystroke doesn't push the form down. */}
-      <div className="grid gap-1 rounded-md border border-dashed bg-muted/40 px-3 py-2">
-          <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5"><Ticket aria-hidden className="size-3.5" />{t.printsAs}</span>
-            <span className={cn("tabular-nums", printed.length > maxLength && "font-medium text-amber-700 dark:text-amber-400")}>{fill(t.count, { length: printed.length, max: maxLength })}</span>
-          </span>
-          <output htmlFor={`${ids.title} ${ids.given} ${ids.surname}`} className={cn("font-mono text-sm font-semibold tracking-wide break-all", !printed && "font-normal text-muted-foreground")}>{printed || t.printsAsEmpty}</output>
-        </div>
+      <div
+        data-ticket-line={idDiffers ? "differs" : idLine && printed ? "matches" : ""}
+        className="relative grid gap-1 overflow-hidden rounded-lg border border-dashed bg-muted/40 px-3 py-2 before:absolute before:inset-y-0 before:left-0 before:w-0.5 data-[ticket-line=differs]:before:bg-amber-500 data-[ticket-line=matches]:before:bg-emerald-500"
+      >
+        <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5"><Ticket aria-hidden className="size-3.5" />{t.printsAs}</span>
+          {printed.length > maxLength ? (
+            <BlastRadiusChip label={fill(t.count, { length: printed.length, max: maxLength })} />
+          ) : (
+            <span className="tabular-nums">{fill(t.count, { length: printed.length, max: maxLength })}</span>
+          )}
+        </span>
+        <output htmlFor={`${ids.title} ${ids.given} ${ids.surname}`} className={cn("font-mono text-sm font-semibold tracking-wide break-all", !printed && "font-normal text-muted-foreground")}>{printed || t.printsAsEmpty}</output>
+        {idLine && printed && idDiffers && (
+          <div className="mt-1 grid gap-1.5">
+            <RadiusDiff
+              leftLabel={t.onId}
+              rightLabel={t.printsAs}
+              left={<span className="font-mono">{idLine}</span>}
+              right={<span className="font-mono font-medium">{printed}</span>}
+            />
+            <BlastRadiusChip label={t.idMismatch} className="w-fit" />
+          </div>
+        )}
+      </div>
 
       {warn && (
-        <ul id={ids.issues} data-stale={stale ? "" : undefined} className="grid gap-1.5 text-xs transition-opacity data-stale:opacity-60">
+        <ul id={ids.issues} data-stale={stale ? "" : undefined} className="grid gap-0.5 transition-opacity data-stale:opacity-60 motion-reduce:transition-none">
           {issues.map((issue) => (
-            <li key={issueKey(issue)} className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-              <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="py-1">{fill(t.issues[issue.kind], { ...issue, a: issue.kind === "diacritics" ? issue.options[0] : "", b: issue.kind === "diacritics" ? issue.options[1] : "" })}</span>
-                <span className="flex min-w-0 flex-wrap items-center gap-1">
-                  {fixButtons(issue)}
-                  <button
-                    type="button"
-                    aria-label={t.keep}
-                    title={t.keep}
-                    disabled={stale}
-                    onClick={() => {
-                      setKept((k) => [...k, issueKey(issue)])
-                      refocus.current = true
-                    }}
-                    className="grid size-6 shrink-0 place-items-center rounded-md transition-colors outline-none hover:bg-amber-500/10 disabled:pointer-events-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                  >
-                    <X aria-hidden className="size-3.5" />
-                  </button>
-                </span>
-              </span>
+            <li key={issueKey(issue)}>
+              <FieldNotice
+                state="warning"
+                action={
+                  <span className="flex min-w-0 flex-wrap items-center gap-1">
+                    {fixButtons(issue)}
+                    <button
+                      type="button"
+                      aria-label={t.keep}
+                      title={t.keep}
+                      disabled={stale}
+                      onClick={() => {
+                        setKept((k) => [...k, issueKey(issue)])
+                        refocus.current = true
+                      }}
+                      className="grid size-7 shrink-0 place-items-center rounded-md transition-colors outline-none hover:bg-amber-500/10 disabled:pointer-events-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    >
+                      <X aria-hidden className="size-3.5" />
+                    </button>
+                  </span>
+                }
+              >
+                {fill(t.issues[issue.kind], { ...issue, a: issue.kind === "diacritics" ? issue.options[0] : "", b: issue.kind === "diacritics" ? issue.options[1] : "" })}
+              </FieldNotice>
             </li>
           ))}
         </ul>

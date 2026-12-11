@@ -3,9 +3,10 @@
 // Bollard UI — coupon-input · MIT licence · https://bollard-ui.vercel.app/components/coupon-input
 
 import * as React from "react"
-import { CircleAlert, Loader2, TicketPercent, X } from "lucide-react"
+import { Loader2, TicketPercent, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { cleanCoupon, confusablePositions, CONFUSABLE_GROUPS, matchConfusable, type CouponResult } from "@/registry/default/coupon-input/coupon"
 
 export * from "@/registry/default/coupon-input/coupon"
@@ -70,12 +71,10 @@ export interface CouponInputProps extends Omit<React.ComponentProps<"div">, "def
   messages?: Partial<typeof COUPON_INPUT_MESSAGES>
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base tracking-wider slashed-zero shadow-xs transition-[color,box-shadow] outline-none placeholder:font-sans placeholder:tracking-normal placeholder:normal-case placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 aria-invalid:border-amber-500 dark:aria-invalid:border-amber-400"
+const fieldClass = cn(fieldControlClass, "font-mono tracking-wider slashed-zero placeholder:font-sans placeholder:tracking-normal placeholder:normal-case")
 const buttonClass =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border px-4 text-sm font-medium shadow-xs transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 dark:bg-input/30"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-4 text-sm font-medium shadow-xs transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 dark:bg-input/30"
+const fixClass = fieldFixClass
 
 /** The code in a monospace face with every look-alike character underlined. */
 function MarkedCode({ code }: { code: string }) {
@@ -221,8 +220,10 @@ export function CouponInput({
     }
   }
 
+  const uiState = mapFieldState({ pending: busy, failed: result === "failed", warning: !!reason || !!downgrade, passed: !!applied })
+
   return (
-    <div data-slot="coupon-input" className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
+    <div data-slot="coupon-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
       <label htmlFor={id} className="w-fit text-sm font-medium">{m.label}</label>
 
       {applied && (
@@ -267,6 +268,7 @@ export function CouponInput({
           placeholder={applied ? m.placeholderApplied : m.placeholder}
           aria-invalid={!!reason || undefined}
           aria-describedby={`${id}-status`}
+          data-state={reason || downgrade ? "warning" : undefined}
           className={cn(fieldClass, !caseSensitive && "uppercase")}
         />
         <button type="button" onClick={() => apply()} disabled={!text || busy} aria-busy={busy || undefined} className={buttonClass}>
@@ -278,26 +280,30 @@ export function CouponInput({
       <div id={`${id}-status`} aria-live="polite" className="text-xs empty:hidden">
         {note && !reason && <p className="py-1 text-muted-foreground">{note}</p>}
         {result === "failed" && (
-          <p className="flex items-center gap-2 text-destructive">
-            <CircleAlert aria-hidden className="size-3.5 shrink-0" />
-            <span>{m.failed}</span>
-            <button type="button" onClick={() => apply()} className="font-medium underline underline-offset-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{m.retry}</button>
-          </p>
+          <FieldNotice state="failed" action={<button type="button" onClick={() => apply()} className={cn(fixClass, "border-red-500/40 text-red-900 hover:bg-red-500/10 dark:text-red-200")}>{m.retry}</button>}>
+            {m.failed}
+          </FieldNotice>
         )}
-        {reason && (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><CircleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-1 items-center py-1">{reason}</span>
-          </p>
-        )}
+        {reason && <FieldNotice state="warning">{reason}</FieldNotice>}
         {downgrade && applied && (
-          <div className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><CircleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{m.worse(money(downgrade.saving), money(applied.saving), applied.code)}</span>
-              <button type="button" className={fixClass} onClick={() => { setResult(null); setText(""); inputRef.current?.focus() }}>{m.keep(applied.code)}</button>
-              <button type="button" className={fixClass} onClick={() => { commit(downgrade); setResult(null); setText(""); refocus() }}>{m.switchAnyway}</button>
-            </span>
+          <div className="grid gap-1.5">
+            <FieldNotice
+              state="warning"
+              action={
+                <span className="flex flex-wrap gap-1.5">
+                  <button type="button" className={fixClass} onClick={() => { setResult(null); setText(""); inputRef.current?.focus() }}>{m.keep(applied.code)}</button>
+                  <button type="button" className={fixClass} onClick={() => { commit(downgrade); setResult(null); setText(""); refocus() }}>{m.switchAnyway}</button>
+                </span>
+              }
+            >
+              {m.worse(money(downgrade.saving), money(applied.saving), applied.code)}
+            </FieldNotice>
+            <RadiusDiff
+              leftLabel={applied.code}
+              rightLabel={downgrade.code}
+              left={<span className="font-medium tabular-nums">{m.saving(money(applied.saving))}</span>}
+              right={<span className="tabular-nums text-muted-foreground">{m.saving(money(downgrade.saving))}</span>}
+            />
           </div>
         )}
       </div>

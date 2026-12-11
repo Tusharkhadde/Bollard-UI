@@ -3,9 +3,10 @@
 // Bollard UI — migration-preview · MIT licence · https://bollard-ui.vercel.app/components/migration-preview
 
 import * as React from "react"
-import { CircleAlert, CircleCheck, Info, Lock, TriangleAlert, Undo2, WandSparkles } from "lucide-react"
+import { Info, Undo2, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldHazardStatus, FieldNotice, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { replaceStep, reviewMigration, type MigrationContext, type MigrationRisk, type MigrationStep } from "@/registry/default/migration-preview/review-migration"
 
 export { replaceStep, reviewMigration, splitStatements, type MigrationContext, type MigrationLock, type MigrationRisk, type MigrationRiskKind, type MigrationStep } from "@/registry/default/migration-preview/review-migration"
@@ -56,19 +57,14 @@ const DEFAULT_MESSAGES = {
   "fix-lock-timeout": "Add lock_timeout",
   "fix-reindex-blocking": "Use CONCURRENTLY",
   undo: "Undo fix",
+  lockWall: "Lock time per step",
 }
 export type MigrationPreviewMessages = typeof DEFAULT_MESSAGES
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-const tones = { danger: "text-red-700 dark:text-red-400", warning: "text-amber-700 dark:text-amber-400", info: "text-muted-foreground" }
-const icons = { danger: CircleAlert, warning: TriangleAlert, info: Info }
 const rank = { danger: 3, warning: 2, info: 1 }
-const fixClass = (danger: boolean) =>
-  cn(
-    "inline-flex min-h-6 max-w-full items-center gap-1 rounded-md border px-2 text-left font-medium [overflow-wrap:anywhere] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    danger ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
-  )
-const badge = "inline-flex h-5 items-center gap-1 rounded-sm border px-1.5 text-[11px] font-medium whitespace-nowrap"
+/** Relative lock weight of a step for the lock wall: nothing, a brief lock, or a lock held while every row is touched. */
+const lockWeight = (step: MigrationStep) => (step.lock === "none" ? 0.25 : !step.slow ? 1 : step.rows ? Math.max(3, Math.log10(step.rows + 1)) : 4)
 
 /** Announces `text` only after changes settle, so screen readers don't chatter. */
 function useSettled(text: string, delay = 900) {
@@ -162,15 +158,39 @@ export function MigrationPreview({
 
   return (
     <section data-slot="migration-preview" aria-labelledby={`${baseId}-title`} className={cn("grid w-full grid-cols-[minmax(0,1fr)] max-w-xl min-w-0 gap-2 text-sm", className)} {...props}>
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <header className="grid gap-1.5">
         <h3 id={`${baseId}-title`} className="font-medium">
           {t.label}
         </h3>
         {steps.length > 0 && (
-          <p className={cn("flex items-center gap-1.5 text-xs", risky ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
-            {risky ? <TriangleAlert aria-hidden className="size-3.5 text-amber-600 dark:text-amber-400" /> : <CircleCheck aria-hidden className="size-3.5" />}
-            {risky ? summary : t.clean}
-          </p>
+          <FieldHazardStatus state={irreversible ? "failed" : risky ? "warning" : "passed"} title={risky ? summary : t.clean}>
+            {risky && (
+              <div className="mt-1.5 grid gap-1.5">
+                <div className="flex flex-wrap gap-1">
+                  {irreversible > 0 && <BlastRadiusChip tone="failed" label={fill(t.irreversible, { count: irreversible })} />}
+                  {locking > 0 && <BlastRadiusChip tone="warning" label={locking === 1 ? t.locking_one : fill(t.locking, { count: locking })} />}
+                </div>
+                <div className="grid gap-0.5">
+                  <span className="text-[11px] text-muted-foreground">{t.lockWall}</span>
+                  <div aria-hidden className="flex h-2 gap-0.5 overflow-hidden rounded-full">
+                    {steps.map((step) => {
+                      const top = step.risks.reduce((max, risk) => Math.max(max, rank[risk.severity]), 0)
+                      return (
+                        <span
+                          key={`${step.index}-${step.start}`}
+                          style={{ flexGrow: lockWeight(step) }}
+                          className={cn(
+                            "basis-0",
+                            step.irreversible || top === 3 ? "bg-red-500" : top === 2 ? "bg-amber-500" : step.lock === "none" ? "bg-muted-foreground/25" : "bg-emerald-500",
+                          )}
+                        />
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </FieldHazardStatus>
         )}
       </header>
       <span role="status" className="sr-only">
@@ -193,41 +213,42 @@ export function MigrationPreview({
                 </div>
                 {(step.lock !== "none" || step.irreversible || step.rows !== undefined) && (
                   <div className="flex flex-wrap gap-1.5 pl-7">
-                    {step.irreversible && (
-                      <span className={cn(badge, "border-red-500/40 text-red-700 dark:text-red-300")}>
-                        <Undo2 aria-hidden className="size-3" />
-                        {t.cantUndo}
-                      </span>
-                    )}
+                    {step.irreversible && <BlastRadiusChip tone="failed" label={t.cantUndo} />}
                     {step.lock !== "none" && (
-                      <span className={cn(badge, step.slow && (step.rows === undefined || step.risks.some((risk) => risk.severity === "warning")) ? "border-amber-500/40 text-amber-800 dark:text-amber-300" : "text-muted-foreground")}>
-                        <Lock aria-hidden className="size-3" />
-                        {t[step.lock === "writes" ? "lock-writes" : "lock-reads-writes"]}
-                        {step.slow ? ` · ${t.slow}` : ` ${t.brief}`}
-                      </span>
+                      <BlastRadiusChip
+                        tone={step.slow && (step.rows === undefined || step.risks.some((risk) => risk.severity === "warning")) ? "warning" : "neutral"}
+                        label={`${t[step.lock === "writes" ? "lock-writes" : "lock-reads-writes"]}${step.slow ? ` · ${t.slow}` : ` ${t.brief}`}`}
+                      />
                     )}
-                    {step.table && step.rows !== undefined && <span className={cn(badge, "font-mono font-normal text-muted-foreground")}>{`${step.table} · ${fill(t.rows, { rows: number.format(step.rows) })}`}</span>}
+                    {step.table && step.rows !== undefined && <BlastRadiusChip tone="neutral" label={`${step.table} · ${fill(t.rows, { rows: number.format(step.rows) })}`} className="font-mono font-normal" />}
                   </div>
                 )}
                 {step.risks.length > 0 && (
-                  <ul className="grid gap-1 pl-7 text-xs">
+                  <ul className="grid gap-0.5 pl-7">
                     {step.risks.map((risk) => {
-                      const Icon = icons[risk.severity]
                       const fixLabel = (t as Record<string, string>)[`fix-${risk.kind}`]
+                      const text = fill(t[risk.kind], { detail: risk.detail ?? "" })
+                      const fix = risk.fix !== undefined && fixLabel && (
+                        <button type="button" data-fix="" onClick={(event) => applyFix(step, risk, event.currentTarget)} className={cn(fieldFixClass, "h-auto min-h-7 max-w-full text-left [overflow-wrap:anywhere]")}>
+                          <WandSparkles aria-hidden className="size-3.5" />
+                          {fixLabel}
+                        </button>
+                      )
                       return (
-                        <li key={risk.kind} className={cn("flex gap-1.5", tones[risk.severity])}>
-                          <span className="flex h-6 shrink-0 items-center">
-                            <Icon aria-hidden className="size-3.5" />
-                          </span>
-                          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="py-1 [overflow-wrap:anywhere]">{fill(t[risk.kind], { detail: risk.detail ?? "" })}</span>
-                            {risk.fix !== undefined && fixLabel && (
-                              <button type="button" data-fix="" onClick={(event) => applyFix(step, risk, event.currentTarget)} className={fixClass(risk.severity === "danger")}>
-                                <WandSparkles aria-hidden className="size-3.5" />
-                                {fixLabel}
-                              </button>
-                            )}
-                          </span>
+                        <li key={risk.kind} className="min-w-0">
+                          {risk.severity === "info" ? (
+                            <p className="flex gap-2.5 py-1 text-xs text-muted-foreground">
+                              <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                <span className="[overflow-wrap:anywhere]">{text}</span>
+                                {fix}
+                              </span>
+                            </p>
+                          ) : (
+                            <FieldNotice state={risk.severity === "danger" ? "failed" : "warning"} action={fix || undefined}>
+                              {text}
+                            </FieldNotice>
+                          )}
                         </li>
                       )
                     })}

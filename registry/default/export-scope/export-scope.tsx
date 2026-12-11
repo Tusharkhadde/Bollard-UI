@@ -6,6 +6,7 @@ import * as React from "react"
 import { CalendarRange, Columns3, Download, FileDown, Filter, Rows3, ShieldAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface ExportColumn {
   key: string
@@ -216,8 +217,18 @@ export function ExportScope({
   const hidden = summary.hiddenColumns
   const piiAll = scope.columns.filter((c) => c.pii)
 
+  const uiState = mapFieldState({ warning: hidden.length > 0 || piiAll.length > 0, passed: hidden.length === 0 && piiAll.length === 0 })
   return (
-    <div data-slot="export-scope" className={cn("grid w-full max-w-md gap-3 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
+    <div data-slot="export-scope" data-ui-state={uiState} className={cn("grid w-full max-w-md gap-3 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
+      <div data-slot="export-scope-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the rows and columns in the file" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · this export" />
+          <BlastRadiusChip tone="warning" label="Time · this download" />
+        </div>
+        <ConsequenceSentence state="warning">The file includes more than the rows on screen.</ConsequenceSentence>
+      </div>
       <style>{"@keyframes cui-export-scope-flash{from{background-color:rgb(245 158 11 / 0.3)}}"}</style>
       <div className="flex items-center gap-2">
         <FileDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />

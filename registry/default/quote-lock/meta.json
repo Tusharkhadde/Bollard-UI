@@ -22,8 +22,10 @@
   "server": "Honour only server-side quote IDs within their validity and reject a confirm against an expired or replaced quote; make confirm idempotent.",
   "dependencies": [
     "lucide-react",
-    "@number-flow/react",
-    "motion"
+    "@number-flow/react"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Helps prevent paying a re-quoted price nobody saw",
   "mistakes": [

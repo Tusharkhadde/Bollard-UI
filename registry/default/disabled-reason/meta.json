@@ -19,8 +19,7 @@
   ],
   "dependencies": [
     "lucide-react",
-    "@floating-ui/react",
-    "motion"
+    "@floating-ui/react"
   ],
   "stops": "Disabled button with no reason given",
   "mistakes": [
@@ -44,5 +43,8 @@
     "forms",
     "checkout"
   ],
-  "fields": []
+  "fields": [],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ]
 }

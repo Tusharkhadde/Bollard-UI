@@ -3,10 +3,10 @@
 // Bollard UI — trip-date-chain · MIT licence · https://bollard-ui.vercel.app/components/trip-date-chain
 
 import * as React from "react"
-import { BedDouble, CircleCheck, Moon, Plane, TriangleAlert, Undo2 } from "lucide-react"
-import { motion, AnimatePresence, useReducedMotion } from "motion/react"
+import { BedDouble, Moon, Plane, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { applyFix, checkTrip, instantOf, parseDay, parseLocal, shiftDay, type StayFix, type TripLeg, type TripProblem, type TripStay } from "./chain"
 
@@ -38,14 +38,18 @@ export const TRIP_DATE_CHAIN_MESSAGES = {
   noBed: "No bed",
   twice: "Paid twice",
   unused: "Paid, not used",
+  radiusNoBed: "{count} night with no bed|{count} nights with no bed",
+  radiusTwice: "{count} night paid twice|{count} nights paid twice",
+  radiusUnused: "{count} night paid, not used|{count} nights paid, not used",
+  radiusScope: "{legs} legs · {count} stay|{legs} legs · {count} stays",
+  consequence: "{count} night on this trip is wrong: you land without a bed or pay for a room you won't sleep in.|{count} nights on this trip are wrong: you land without a bed or pay for rooms you won't sleep in.",
 }
 
 export type TripDateChainMessages = typeof TRIP_DATE_CHAIN_MESSAGES
 
 const fill = (tpl: string, v: Record<string, string | number>) =>
   (tpl.includes("|") ? tpl.split("|")[Number(v.count) === 1 ? 0 : 1] : tpl).replace(/\{(\w+)\}/g, (m, k: string) => String(v[k] ?? m))
-const fixClass =
-  "inline-flex min-h-6 max-w-full items-center py-0.5 text-left rounded-md border border-amber-500/40 px-2 text-xs font-medium text-amber-900 outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
+const fixClass = cn(fieldFixClass, "h-auto min-h-7 max-w-full py-0.5 text-left")
 const COL = 36
 const keyOf = (p: TripProblem) => `${p.kind}-${"nights" in p ? p.nights[0] : "legId" in p ? p.legId : ""}`
 
@@ -83,7 +87,6 @@ export function TripDateChain({ legs, value: valueProp, defaultValue = [], onVal
   const [status, setStatus] = React.useState("")
   const rootRef = React.useRef<HTMLDivElement>(null)
   const stripRef = React.useRef<HTMLDivElement>(null)
-  const reduce = useReducedMotion()
   const problems = checkTrip(legs, stays, earlyHours, minConnectionMinutes)
   const safeLegs = (legs ?? []).filter((l) => parseLocal(l?.depart) && parseLocal(l?.arrive))
 
@@ -169,14 +172,17 @@ export function TripDateChain({ legs, value: valueProp, defaultValue = [], onVal
     if (kind && "nights" in p) p.nights.forEach((n) => state.set(n, kind))
   })
   const warnings = problems.filter((p) => p.kind !== "nightDeparture")
+  const tally = { gap: 0, double: 0, unused: 0 }
+  state.forEach((v) => tally[v]++)
+  const badNights = tally.gap + tally.double + tally.unused
   // On a narrow screen the strip scrolls: keep the first problem night in view, and follow it as fixes land.
   const firstBad = cols.findIndex((c) => state.has(c))
   React.useEffect(() => {
     const el = stripRef.current
     if (!el || firstBad < 0 || el.scrollWidth <= el.clientWidth) return
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     el.scrollTo({ left: Math.max(0, firstBad * COL - COL), behavior: reduce ? "auto" : "smooth" })
-  }, [firstBad, reduce])
-  const spring = reduce ? { duration: 0 } : { type: "spring" as const, stiffness: 320, damping: 32 }
+  }, [firstBad])
 
   return (
     <div ref={rootRef} data-slot="trip-date-chain" className={cn("w-full min-w-0 max-w-md space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
@@ -214,15 +220,13 @@ export function TripDateChain({ legs, value: valueProp, defaultValue = [], onVal
               return (
                 <div key={s.id} className="relative h-7">
                   {b > a && (
-                    <motion.div
-                      initial={false}
-                      animate={{ left: pct(a), width: `calc(${pct(b)} - ${pct(a)} - 2px)` }}
-                      transition={spring}
-                      className="absolute inset-y-0 flex items-center gap-1 overflow-hidden rounded-md bg-primary px-1.5 text-[11px] font-medium text-primary-foreground"
+                    <div
+                      style={{ left: pct(a), width: `calc(${pct(b)} - ${pct(a)} - 2px)` }}
+                      className="absolute inset-y-0 flex items-center gap-1 overflow-hidden rounded-md bg-primary px-1.5 text-[11px] font-medium text-primary-foreground transition-[left,width] duration-300 ease-out motion-reduce:transition-none"
                     >
                       <BedDouble className="size-3 shrink-0" />
                       <span className="truncate">{s.name}</span>
-                    </motion.div>
+                    </div>
                   )}
                 </div>
               )
@@ -244,6 +248,16 @@ export function TripDateChain({ legs, value: valueProp, defaultValue = [], onVal
         {[...state.values()].includes("unused") && <span className="inline-flex items-center gap-1"><span className="h-1.5 w-3 rounded-full bg-amber-500" />{t.unused}</span>}
       </div>
 
+      <div data-slot="trip-date-chain-radius" className="space-y-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label={fill(t.radiusScope, { legs: safeLegs.length, count: stays.length })} />
+          {tally.gap > 0 && <BlastRadiusChip tone="failed" label={fill(t.radiusNoBed, { count: tally.gap })} />}
+          {tally.double > 0 && <BlastRadiusChip tone="failed" label={fill(t.radiusTwice, { count: tally.double })} />}
+          {tally.unused > 0 && <BlastRadiusChip label={fill(t.radiusUnused, { count: tally.unused })} />}
+        </div>
+        {badNights > 0 && <ConsequenceSentence state={tally.gap + tally.double > 0 ? "failed" : "warning"}>{fill(t.consequence, { count: badNights })}</ConsequenceSentence>}
+      </div>
+
       <div>
         <h3 className="text-xs font-medium text-muted-foreground">{t.stays}</h3>
         <ul className="mt-1.5 divide-y rounded-lg border">
@@ -262,30 +276,29 @@ export function TripDateChain({ legs, value: valueProp, defaultValue = [], onVal
       </div>
 
       <div>
-        <AnimatePresence initial={false}>
-          {problems.map((p) => {
-            const info = p.kind === "nightDeparture"
-            const k = keyOf(p)
+        {problems.map((p) => {
+          const k = keyOf(p)
+          if (p.kind === "nightDeparture")
             return (
-              <motion.div key={k} initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} transition={{ duration: reduce ? 0.1 : 0.22, ease: [0.2, 0, 0, 1] }} className="overflow-hidden">
-                <div className={cn("mt-1.5 flex items-start gap-2 text-xs", info ? "text-muted-foreground" : "text-amber-800 dark:text-amber-300")}>
-                  {info ? <Moon aria-hidden className="mt-px size-3.5 shrink-0" /> : <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />}
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="min-w-0 flex-1 basis-40 break-words">{text(p)}</span>
-                  {"fix" in p && p.fix && (
-                    <button type="button" data-fix={k} onClick={() => runFix(p.fix!)} className={fixClass}>{fixLabel(p, p.fix)}</button>
-                  )}
-                  </div>
-                </div>
-              </motion.div>
+              <div key={k} className="mt-1.5 flex items-start gap-2 text-xs text-muted-foreground">
+                <Moon aria-hidden className="mt-px size-3.5 shrink-0" />
+                <span className="min-w-0 flex-1 break-words">{text(p)}</span>
+              </div>
             )
-          })}
-        </AnimatePresence>
+          const hard = p.kind === "gap" || p.kind === "double" || p.kind === "arrivalNight" || p.kind === "legOrder" || (p.kind === "connection" && p.minutes <= 0)
+          return (
+            <FieldNotice
+              key={k}
+              state={hard ? "failed" : "warning"}
+              className="mt-1"
+              action={"fix" in p && p.fix ? <button type="button" data-fix={k} onClick={() => runFix(p.fix!)} className={fixClass}>{fixLabel(p, p.fix)}</button> : undefined}
+            >
+              {text(p)}
+            </FieldNotice>
+          )
+        })}
         {warnings.length === 0 && stays.length > 0 && (
-          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
-            <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-            {t.allGood}
-          </p>
+          <FieldNotice state="passed" className="mt-1">{t.allGood}</FieldNotice>
         )}
         {undo && (
           <button type="button" data-undo onClick={() => { commit(undo); setUndo(null); setStatus("") }} className="mt-1.5 inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">

@@ -6,6 +6,7 @@ import * as React from "react"
 import { History, LoaderCircle, RefreshCw, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -129,6 +130,7 @@ export function StaleDataNotice({
   const [refreshing, setRefreshing] = React.useState(false)
   const [failed, setFailed] = React.useState(false)
   const tone = tones.warning
+  const uiState = mapFieldState({ pending: refreshing, failed, warning: visible, passed: !visible && !failed })
 
   const refresh = async () => {
     if (refreshing) return
@@ -144,7 +146,7 @@ export function StaleDataNotice({
   }
 
   return (
-    <div data-slot="stale-data-notice" className={className} {...props}>
+    <div data-slot="stale-data-notice" data-ui-state={uiState} className={className} {...props}>
       {/* Announced once when it appears; the minute-by-minute age isn't re-read. */}
       <span role="status" className="sr-only">
         {visible ? consequence : ""}
@@ -153,15 +155,21 @@ export function StaleDataNotice({
         <div className={cn(bar, "rounded-lg border", tone.surface)}>
           <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
             <History aria-hidden className={cn("size-4 shrink-0", tone.icon)} />
-            <p className="min-w-0 flex-1">
-              <span className="font-medium">{message.replace("{age}", formatAge(age))}</span>{" "}
-              <span className={tone.muted}>{consequence}</span>
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">{message.replace("{age}", formatAge(age))}</p>
+              <div data-slot="stale-data-notice-radius" className="mt-1.5 flex flex-wrap gap-1.5">
+                <BlastRadiusChip tone="neutral" label="People · you, on this page" />
+                <BlastRadiusChip label="Money · totals may have moved" />
+                <BlastRadiusChip tone="neutral" label="Env · this tab" />
+                <BlastRadiusChip label={`Time · ${formatAge(age)} old`} />
+              </div>
+              <ConsequenceSentence className="mt-1" state={failed ? "failed" : "warning"}>{consequence}</ConsequenceSentence>
               {failed && (
                 <span role="alert" className="block text-xs font-medium text-red-700 dark:text-red-300">
                   {errorText}
                 </span>
               )}
-            </p>
+            </div>
           </div>
           <div className="ml-auto flex items-center gap-1">
             <button type="button" onClick={() => void refresh()} disabled={refreshing} className={cn(action, tone.solid)}>

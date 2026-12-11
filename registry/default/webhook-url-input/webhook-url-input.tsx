@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleX, Info, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type WebhookEnvironment = "production" | "test"
 export type WebhookUrlTone = "danger" | "warning" | "info"
@@ -123,10 +131,8 @@ const tones = {
   warning: { text: "text-amber-700 dark:text-amber-400", icon: TriangleAlert },
   info: { text: "text-muted-foreground", icon: Info },
 }
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400 data-danger:border-red-500 dark:data-danger:border-red-400"
-const fixClass =
-  "inline-flex h-6 max-w-full items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "font-mono")
+const fixClass = fieldFixClass
 
 export interface WebhookUrlInputProps extends Omit<React.ComponentProps<"input">, "value" | "defaultValue" | "onChange" | "type"> {
   /** Visible label. */
@@ -192,8 +198,24 @@ export function WebhookUrlInput({
   const worst = notes[0]?.tone
   const diff = previousValue && text.trim() && notes.some((n) => ["redirect", "host", "route"].includes(n.kind)) ? changed(previousValue, text.trim()) : null
 
-  return (
-    <div data-slot="webhook-url-input" className={cn("grid w-full max-w-md gap-1.5", className)}>
+    const uiState = mapFieldState({ failed: worst === "danger", warning: worst === "warning" || !!diff, passed: !!text.trim() && settled === text && notes.length === 0 })
+return (
+    <div data-ui-state={uiState} data-slot="webhook-url-input" className={cn("grid w-full max-w-md gap-1.5", className)}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div className="flex items-center justify-between gap-2">
         <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
         <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium", environment === "production" ? "border-red-500/30 text-red-700 dark:text-red-400" : "text-muted-foreground")}>

@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleAlert, LoaderCircle, Pencil } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type ReviewValue = string | number | boolean | string[] | null | undefined
 
@@ -132,8 +140,24 @@ export function ReviewStep({
 
   const notes = [missing.length && plural(missing.length, "required answer") + " missing", changed.length && plural(changed.length, "answer") + " changed since last time", skipped.length && plural(skipped.length, "optional answer") + " left empty"].filter(Boolean)
 
-  return (
-    <div data-slot="review-step" className={cn("grid w-full max-w-lg gap-3", className)} {...props}>
+    const uiState = mapFieldState({ pending: phase === "pending", failed: phase === "error" || missing.length > 0, warning: changed.length > 0, passed: missing.length === 0 && phase !== "error" })
+return (
+    <div data-ui-state={uiState} data-slot="review-step" className={cn("grid w-full max-w-lg gap-3", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div>
         <h2 className="text-base font-semibold">{heading}</h2>
         {notes.length > 0 && <p className="text-xs text-muted-foreground">{notes.join(" · ")}</p>}

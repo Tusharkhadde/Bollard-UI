@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArrowRightLeft, CreditCard, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Exchange rates in the shape ECB-based feeds (Frankfurter, exchangerate.host) return: units per 1 `base`. */
 export interface ExchangeRates {
@@ -149,8 +150,18 @@ export function CurrencyHint({
   }, [charge])
 
   if (viewerCurrency === currency || rate === null || converted === null) {
+    const uiState = mapFieldState({ warning: true })
     return (
-      <div data-slot="currency-hint" className={cn("text-base font-semibold tabular-nums", className)} {...props}>
+      <div data-slot="currency-hint" data-ui-state={uiState} className={cn("text-base font-semibold tabular-nums", className)} {...props}>
+        <div data-slot="currency-hint-radius" className="grid gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
+            <BlastRadiusChip tone="neutral" label="People · the reader" />
+            <BlastRadiusChip tone="neutral" label="Money · the amount in their currency" />
+            <BlastRadiusChip tone="warning" label="Env · their locale" />
+            <BlastRadiusChip tone="warning" label="Time · today's rate" />
+          </div>
+          <ConsequenceSentence state="warning">The same digits can mean a different amount of money.</ConsequenceSentence>
+        </div>
         {formatMoney(amount, currency, locale)}
       </div>
     )

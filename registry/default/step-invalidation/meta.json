@@ -42,6 +42,7 @@
   ],
   "fields": [],
   "registryDependencies": [
-    "https://bollard-ui.vercel.app/r/dependent-reset.json"
+    "https://bollard-ui.vercel.app/r/dependent-reset.json",
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

@@ -6,6 +6,7 @@ import * as React from "react"
 import { Gift, Loader2, OctagonX, PhoneOff, ShieldAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, IrreversibilityMeter } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { scamSignals, shouldPause, type GiftCardLine, type ScamOptions, type ScamSignal, type ScamStory } from "./scam"
 
 export { findStories, LARGE_TOTAL_BY_CURRENCY, largeTotalFor, normalizeNote, SCAM_WORDS, scamSignals, shouldPause, type GiftCardLine, type ScamOptions, type ScamSignal, type ScamStory } from "./scam"
@@ -42,6 +43,10 @@ export const GIFT_CARD_SCAM_MESSAGES = {
   help: "How to report it",
   answerFirst: "Answer the question above to continue.",
   continue: "Continue to payment",
+  radiusOrder: "{total} on {count} cards",
+  radiusSigns: "{count} scam signs",
+  irreversible: "Codes can't be pulled back once shared",
+  stopConsequence: "{total} goes to whoever gets the codes, and no bank or card company can reverse it.",
 }
 
 export type GiftCardScamMessages = Omit<typeof GIFT_CARD_SCAM_MESSAGES, "story" | "answers"> & { story: Record<ScamStory, string>; answers: Record<ScamAnswer, string> }
@@ -110,6 +115,9 @@ export function GiftCardScamGuard({
   const rootRef = React.useRef<HTMLDivElement>(null)
   const id = React.useId()
   const stopped = paused && (answer === "asked" || answer === "bill")
+  const safeLines = Array.isArray(lines) ? lines : []
+  const cardCount = safeLines.reduce((sum, l) => sum + Math.max(1, Number(l?.quantity) || 1), 0)
+  const orderTotal = safeLines.reduce((sum, l) => sum + (Number(l?.amount) || 0) * Math.max(1, Number(l?.quantity) || 1), 0)
 
   React.useEffect(() => {
     const timer = setTimeout(() => setAnnouncement(stopped ? t.stopHeading : paused ? t.heading : ""), 400)
@@ -175,6 +183,13 @@ export function GiftCardScamGuard({
               <p className="text-amber-800 dark:text-amber-300">{t.lead}</p>
             </div>
           </div>
+          <div data-slot="gift-card-scam-guard-radius" className="space-y-2">
+            <div className="flex flex-wrap gap-1.5">
+              <BlastRadiusChip label={fill(t.radiusOrder, { total: money(orderTotal), count: cardCount })} />
+              <BlastRadiusChip tone="failed" label={fill(t.radiusSigns, { count: signals.length })} />
+            </div>
+            <IrreversibilityMeter value={1} label={t.irreversible} />
+          </div>
           <div className="space-y-1">
             <p className="text-xs font-medium text-muted-foreground">{t.why}</p>
             <ul className="list-disc space-y-1 pl-5 text-xs marker:text-amber-600">
@@ -199,6 +214,10 @@ export function GiftCardScamGuard({
             <div className="min-w-0 space-y-2">
               <h3 id={`${id}-stop`} className="text-base font-semibold">{t.stopHeading}</h3>
               <p>{t.stopBody}</p>
+              <div className="flex flex-wrap gap-1.5">
+                <BlastRadiusChip tone="failed" label={fill(t.radiusOrder, { total: money(orderTotal), count: cardCount })} />
+              </div>
+              <ConsequenceSentence state="failed" className="text-sm">{fill(t.stopConsequence, { total: money(orderTotal) })}</ConsequenceSentence>
               <p className="flex gap-1.5"><PhoneOff aria-hidden className="mt-0.5 size-4 shrink-0" />{t.stopPhone}</p>
               <p className="text-xs text-red-800 dark:text-red-300">{t.stopShared}</p>
             </div>

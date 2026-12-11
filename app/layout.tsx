@@ -83,7 +83,7 @@ export const metadata: Metadata = {
     title,
     description,
     url: "/",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "React components for safer forms and critical actions" }],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Bollard UI homepage: catch the mistake before your users make it" }],
   },
   twitter: {
     card: "summary_large_image",
@@ -91,7 +91,7 @@ export const metadata: Metadata = {
     creator: "@devtushark",
     title,
     description,
-    images: [{ url: "/opengraph-image", alt: "React components for safer forms and critical actions" }],
+    images: [{ url: "/opengraph-image", alt: "Bollard UI homepage: catch the mistake before your users make it" }],
   },
 }
 

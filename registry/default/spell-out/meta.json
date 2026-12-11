@@ -22,6 +22,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Booking ref misread over the phone",
   "mistakes": [
     "pnr misread",

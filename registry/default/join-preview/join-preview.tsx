@@ -3,9 +3,10 @@
 // Bollard UI — join-preview · MIT licence · https://bollard-ui.vercel.app/components/join-preview
 
 import * as React from "react"
-import { ArrowRight, CircleX, LoaderCircle, TriangleAlert } from "lucide-react"
+import { ArrowRight, LoaderCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type JoinHow = "inner" | "left" | "right" | "full"
 export type JoinRow = Record<string, unknown>
@@ -132,8 +133,7 @@ const EXPECT_TEXT: Record<JoinCardinality, string> = { "1:1": "one-to-one", "m:1
 
 const typeName = (types: string[]) => types.map((x) => (x === "string" ? "text" : x === "number" ? "a number" : x)).join(" or ")
 const fill = (t: string, v: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (m, k: string) => String(v[k] ?? m))
-const fixClass =
-  "inline-flex h-6 max-w-full items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = cn(fieldFixClass, "max-w-full")
 
 export interface JoinPreviewProps extends Omit<React.ComponentProps<"section">, "children"> {
   /** Left table: a display name and its rows. */
@@ -229,9 +229,18 @@ export function JoinPreview({
     unmatchedBase > 0 && kind !== "inner" && { tone: "warn", text: fill(t.blanks, { count: nf.format(unmatchedBase), other: other.name }) },
     kind === "full" && a.unmatchedRight > 0 && { tone: "info", text: fill(t.extra, { count: nf.format(a.unmatchedRight), other: right.name }) },
   ].filter(Boolean) as { tone: string; text: string }[]
+  const danger = (a.typeMismatch && !rescues.some((r) => r.fix === "text")) || rescues.some((r) => r.fix === "text") || (!!broken && broken.length > 0)
+  const uiState = mapFieldState({ failed: danger, warning: chips.some((c) => c.tone !== "info") || rescues.length > 0 || a.blankLeft + a.blankRight > 0 })
+  const fate = [
+    { key: "kept", n: matchedBase, bar: "bg-emerald-500" },
+    { key: "copies", n: copies, bar: "bg-amber-500" },
+    { key: "unmatched", n: unmatchedBase, bar: kind === "inner" ? "bg-[repeating-linear-gradient(45deg,var(--color-red-500)_0_2px,transparent_2px_4px)]" : "bg-amber-300 dark:bg-amber-700" },
+    { key: "extra", n: kind === "full" ? a.unmatchedRight : 0, bar: "bg-muted-foreground/40" },
+  ].filter((f) => f.n > 0)
+  const fateMax = Math.max(base.rows.length, result + (kind === "inner" ? unmatchedBase : 0), 1)
 
   return (
-    <section data-slot="join-preview" aria-label={fill(t.label!, { left: left.name, right: right.name })} className={cn("grid w-full min-w-0 max-w-md gap-3 rounded-lg border bg-card p-3 text-sm text-card-foreground", className)} {...props}>
+    <section data-slot="join-preview" data-ui-state={uiState} aria-label={fill(t.label!, { left: left.name, right: right.name })} className={cn("grid w-full min-w-0 max-w-md gap-3 rounded-lg border bg-card p-3 text-sm text-card-foreground", className)} {...props}>
       <div role="radiogroup" aria-label="Join type" onKeyDown={onKeyDown} className="grid grid-cols-4 gap-1 rounded-md bg-muted p-1">
         {hows.map((h, i) => (
           <button
@@ -257,10 +266,22 @@ export function JoinPreview({
           <ArrowRight aria-hidden className="size-4 text-muted-foreground" />
           <span className={cn("font-semibold tabular-nums", result !== base.rows.length && "text-amber-700 dark:text-amber-400")}>{fill(t.rows, { count: nf.format(result) })}</span>
         </p>
+        {fate.length > 0 && (
+          <div aria-hidden data-row-fate="" className="relative h-3 overflow-hidden rounded-sm bg-muted">
+            <div className="flex h-full">
+              {fate.map((f) => (
+                <span key={f.key} className={cn("h-full", f.bar, f.key === "unmatched" && kind === "inner" && "opacity-70")} style={{ width: `${(f.n / fateMax) * 100}%` }} />
+              ))}
+            </div>
+            <span className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: `calc(${(base.rows.length / fateMax) * 100}% - 1px)` }} />
+          </div>
+        )}
         {chips.length > 0 && (
           <ul className="flex flex-wrap gap-1.5 text-xs">
             {chips.map((c) => (
-              <li key={c.text} className={cn("rounded-md px-1.5 py-0.5 tabular-nums", c.tone === "bad" ? "bg-red-500/10 text-red-700 dark:text-red-400" : c.tone === "warn" ? "bg-amber-500/10 text-amber-800 dark:text-amber-300" : "bg-muted text-muted-foreground")}>{c.text}</li>
+              <li key={c.text} className="max-w-full">
+                <BlastRadiusChip className="tabular-nums" tone={c.tone === "bad" ? "failed" : c.tone === "warn" ? "warning" : "neutral"} label={c.text} />
+              </li>
             ))}
           </ul>
         )}
@@ -307,14 +328,12 @@ export function JoinPreview({
 }
 
 function Note({ tone, text, fix, onFix }: { tone: "warning" | "danger"; text: string; fix?: string; onFix?: () => void }) {
-  const Icon = tone === "danger" ? CircleX : TriangleAlert
   return (
-    <p className={cn("flex gap-1.5", tone === "danger" ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400")}>
-      <span className="flex h-6 shrink-0 items-center"><Icon aria-hidden className="size-3.5" /></span>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        {text && <span className="min-w-0 py-1 [overflow-wrap:anywhere]">{text}</span>}
-        {fix && <button type="button" onClick={onFix} className={fixClass}><span className="truncate">{fix}</span></button>}
-      </span>
-    </p>
+    <FieldNotice
+      state={tone === "danger" ? "failed" : "warning"}
+      action={fix ? <button type="button" onClick={onFix} className={fixClass}><span className="truncate">{fix}</span></button> : undefined}
+    >
+      {text}
+    </FieldNotice>
   )
 }

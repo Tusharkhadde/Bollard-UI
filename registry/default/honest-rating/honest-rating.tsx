@@ -6,6 +6,7 @@ import * as React from "react"
 import { Scale, Split, Star, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Review counts for 1★ to 5★, in that order. */
 export type RatingDistribution = readonly [number, number, number, number, number]
@@ -115,10 +116,11 @@ export function HonestRating({
   const [low, high] = stats.range
 
   return (
-    <div data-slot="honest-rating" data-state={!stats.count ? "empty" : small ? "small-sample" : stats.polarized ? "polarized" : "ok"} className={cn("grid w-full max-w-xs gap-3 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
+    <div data-slot="honest-rating" data-state={!stats.count ? "empty" : small ? "small-sample" : stats.polarized ? "polarized" : "ok"} data-ui-state={mapFieldState({ warning: small || stats.polarized, passed: stats.count >= minReviews && !stats.polarized })} className={cn("grid w-full max-w-xs gap-3 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
       <style>{"@keyframes cui-honest-rating-grow{from{transform:scaleX(0)}}"}</style>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={cn("text-2xl font-semibold tabular-nums", small && "text-muted-foreground")}>{stats.count ? one(stats.mean) : "–"}</span>
+        {stats.count > 0 && <BlastRadiusChip tone={small || stats.polarized ? "warning" : "neutral"} label={`${one(low)}–${one(high)}`} />}
         <Stars value={stats.mean} />
         <span className={cn("text-sm tabular-nums", small ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
           {stats.count ? fill(countText, { count: reviews }) : emptyText}

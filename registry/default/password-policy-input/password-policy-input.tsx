@@ -3,7 +3,7 @@
 // Bollard UI — password-policy-input · MIT licence · https://bollard-ui.vercel.app/components/password-policy-input
 
 import * as React from "react"
-import { Check, Loader2, ShieldAlert, Wand2, X } from "lucide-react"
+import { Loader2, Wand2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -89,6 +89,20 @@ export const PASSWORD_POLICY_MESSAGES = {
 
 export type PasswordPolicyMessages = typeof PASSWORD_POLICY_MESSAGES
 
+/** One-line labels under fields; full copy stays for screen readers + NIST checklist. */
+const SHORT_FINDING: Record<FindingId, string> = {
+  composition: "Composition rules banned",
+  expiry: "Forced rotation banned",
+  "min-length": "Minimum too short",
+  "max-length": "Raise maximum to 64+",
+  "max-below-min": "Maximum below minimum",
+  paste: "Allow paste",
+  breach: "Enable breach check",
+  questions: "Disable security questions",
+  hints: "Disable password hints",
+  "rate-limit": "Cap failed sign-ins",
+}
+
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (m, k: string) => String(values[k] ?? m))
 const FIELD_OF: Record<FindingId, keyof PasswordPolicy> = {
@@ -106,21 +120,15 @@ const FIELD_OF: Record<FindingId, keyof PasswordPolicy> = {
 const inputClass =
   "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
 const fixClass =
-  "inline-flex h-6 shrink-0 items-center rounded-md border px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  "inline-flex h-7 shrink-0 items-center rounded-md border px-2 text-[11px] font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
 const DEFAULT_SAMPLES = ["Password1!", "Summer2026!", "mango rickshaw monsoon tea", "correct-horse-battery-staple"]
 
 export interface PasswordPolicyInputProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
-  /** Controlled policy. */
   value?: Partial<PasswordPolicy>
-  /** Initial policy when uncontrolled. Missing fields take NIST defaults. */
   defaultValue?: Partial<PasswordPolicy>
-  /** Called with the full, cleaned policy on every change. */
   onValueChange?: (policy: PasswordPolicy) => void
-  /** Passwords to run through the rules, to show the effect on real behaviour. */
   samples?: string[]
-  /** Save the rules. May return a Promise; edits made while it runs keep the form unsaved. */
   onSave?: (policy: PasswordPolicy) => void | Promise<void>
-  /** Any visible string. */
   messages?: Partial<Omit<PasswordPolicyMessages, "findings" | "reasons">> & {
     findings?: Partial<PasswordPolicyMessages["findings"]>
     reasons?: Partial<PasswordPolicyMessages["reasons"]>
@@ -230,41 +238,45 @@ export function PasswordPolicyInput({
   }
 
   const findingFor = (field: keyof PasswordPolicy) => findings.filter((f) => FIELD_OF[f.id] === field)
+
   const finding = (field: keyof PasswordPolicy) => (
     <>
-      {findingFor(field).map((f) => (
-        <p
-          key={f.id}
-          id={`${id}-${f.id}`}
-          className={cn(
-            "mt-1.5 flex flex-wrap items-start gap-x-2 gap-y-1 text-xs",
-            f.level === "shall" ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400",
-          )}
-        >
-          <span className="flex min-w-48 flex-1 gap-1.5">
-            <ShieldAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-            <span className="min-w-0">
-              <span className="font-medium">{f.level === "shall" ? t.shall : t.should} </span>
-              {fill(t.findings[f.id], { days: policy.expiryDays })}
-            </span>
-          </span>
-          <button
-            type="button"
-            data-fix={f.id}
-            onClick={() => fixOne(f)}
+      {findingFor(field).map((f) => {
+        const full = fill(t.findings[f.id], { days: policy.expiryDays })
+        return (
+          <p
+            key={f.id}
+            id={`${id}-${f.id}`}
             className={cn(
-              fixClass,
-              f.level === "shall"
-                ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200"
-                : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
+              "mt-1.5 flex items-center gap-2 text-xs",
+              f.level === "shall" ? "text-red-700 dark:text-red-400" : "text-amber-800 dark:text-amber-300",
             )}
           >
-            {t.fix}
-          </button>
-        </p>
-      ))}
+            <span className="sr-only">
+              {f.level === "shall" ? t.shall : t.should} {full}
+            </span>
+            <span aria-hidden className="min-w-0 flex-1 truncate font-medium">
+              {SHORT_FINDING[f.id]}
+            </span>
+            <button
+              type="button"
+              data-fix={f.id}
+              onClick={() => fixOne(f)}
+              className={cn(
+                fixClass,
+                f.level === "shall"
+                  ? "border-red-500/35 text-red-800 dark:text-red-200"
+                  : "border-amber-500/35 text-amber-950 dark:text-amber-100",
+              )}
+            >
+              {t.fix}
+            </button>
+          </p>
+        )
+      })}
     </>
   )
+
   const described = (field: keyof PasswordPolicy) => findingFor(field).map((f) => `${id}-${f.id}`).join(" ") || undefined
 
   const numberField = (field: "minLength" | "maxLength" | "expiryDays" | "maxFailedAttempts", label: string, wide = false) => (
@@ -288,9 +300,9 @@ export function PasswordPolicyInput({
   )
 
   const toggle = (field: "mfaRequired" | "breachCheck" | "allowPaste" | "securityQuestions" | "passwordHints") => (
-    <div key={field} className="min-w-0">
+    <div key={field} className="min-w-0 rounded-lg px-1 py-1.5 hover:bg-muted/40">
       <label className="flex items-center justify-between gap-3 text-sm">
-        <span>{t[field]}</span>
+        <span className="min-w-0 leading-snug">{t[field]}</span>
         <input
           type="checkbox"
           role="switch"
@@ -311,43 +323,71 @@ export function PasswordPolicyInput({
       data-state={shallCount ? "breaks-nist" : findings.length ? "warning" : "ok"}
       data-ui-state={uiState}
       className={cn(
-        "w-full max-w-md space-y-4 rounded-xl border bg-card p-4 text-sm text-card-foreground forced-colors:border-[ButtonBorder]",
-        "contrast-more:border-foreground/40",
+        "w-full max-w-lg space-y-5 rounded-xl border bg-card p-5 text-sm text-card-foreground forced-colors:border-[ButtonBorder] contrast-more:border-foreground/40",
         className,
       )}
       {...props}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-2">
-          <p className="font-semibold">{t.title}</p>
-          <HazardStatusCard state={uiState} title={summaryTitle} detail={t.standard} summaryRef />
-          <div className="flex flex-wrap items-center gap-2">
-            <FindingsPopover findings={findings} findingLabels={t.findings} />
-            {findings.length > 0 && (
-              <button
-                type="button"
-                onClick={applyNist}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              >
-                <Wand2 aria-hidden className="size-4" />
-                {t.applyNist}
-              </button>
-            )}
+      <header className="space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold tracking-tight">{t.title}</h3>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">{t.standard}</p>
           </div>
+          <NistCheckRing clear={score.clear} total={score.total} state={uiState} />
         </div>
-        <NistCheckRing clear={score.clear} total={score.total} state={uiState} />
-      </div>
+        <HazardStatusCard state={uiState} title={summaryTitle} summaryRef />
+        <div className="flex flex-wrap items-center gap-2">
+          <FindingsPopover findings={findings} findingLabels={t.findings} />
+          {findings.length > 0 && (
+            <button
+              type="button"
+              onClick={applyNist}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <Wand2 aria-hidden className="size-3.5" />
+              {t.applyNist}
+            </button>
+          )}
+        </div>
+      </header>
+
+      {results.length > 0 && (
+        <div role="group" aria-label={t.effectTitle} className="grid gap-3 sm:grid-cols-2">
+          {(
+            [
+              ["Gets in", results.filter((r) => r.accepted)],
+              ["Stays out", results.filter((r) => !r.accepted)],
+            ] as const
+          ).map(([label, rows]) => (
+            <div key={label} className="min-w-0">
+              <p className="text-[11px] text-muted-foreground">{label}</p>
+              <ul className="mt-1.5 space-y-2">
+                {rows.length === 0 && <li className="text-xs text-muted-foreground">None of the samples</li>}
+                {rows.map((r) => (
+                  <li key={r.password} className="min-w-0">
+                    <code className="block truncate font-mono text-[12px] text-foreground">{r.password}</code>
+                    <p className={cn("text-[11px]", r.common || !r.accepted ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400")}>
+                      {r.accepted ? (r.common ? t.commonWarning : t.accepted) : r.reasons.map((x) => t.reasons[x]).join(", ")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {numberField("minLength", t.minLength)}
         {numberField("maxLength", t.maxLength)}
         <fieldset className="min-w-0 sm:col-span-2">
           <legend className="text-sm font-medium">{t.require}</legend>
-          <div className="mt-1.5 flex flex-wrap gap-2">
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
             {(["requireUppercase", "requireLowercase", "requireDigit", "requireSymbol"] as const).map((field, i) => (
               <label
                 key={field}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-sm has-checked:border-red-500/50 has-checked:bg-red-500/5 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-background px-2.5 text-xs has-checked:border-red-500/45 has-checked:bg-red-500/[0.06] has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
               >
                 <input
                   type="checkbox"
@@ -366,42 +406,15 @@ export function PasswordPolicyInput({
         {numberField("maxFailedAttempts", t.maxFailedAttempts, true)}
       </div>
 
-      <div className="space-y-2.5 border-t pt-3">{(["mfaRequired", "breachCheck", "allowPaste", "securityQuestions", "passwordHints"] as const).map(toggle)}</div>
-
-      {results.length > 0 && (
-        <div className="space-y-1.5 rounded-md border bg-muted/60 p-3 contrast-more:border-foreground/30">
-          <p className="text-xs font-medium">{t.effectTitle}</p>
-          <ul className="space-y-1">
-            {results.map((r) => (
-              <li key={r.password} className="flex items-start gap-2 text-xs">
-                {r.accepted ? (
-                  <Check aria-hidden className="mt-px size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <X aria-hidden className="mt-px size-3.5 shrink-0 text-muted-foreground" />
-                )}
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  <code className="font-mono">{r.password}</code>
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · {r.accepted ? t.accepted : `${t.rejected}: ${r.reasons.map((x) => t.reasons[x]).join(", ")}`}
-                  </span>
-                  {r.accepted && r.common && (
-                    <span className="font-medium text-red-700 dark:text-red-400"> · {t.commonWarning}</span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <div className="space-y-0.5 border-t pt-3">{(["mfaRequired", "breachCheck", "allowPaste", "securityQuestions", "passwordHints"] as const).map(toggle)}</div>
 
       {onSave && (
-        <div className="flex justify-end">
+        <div className="flex justify-end border-t pt-3">
           <button
             type="button"
             onClick={save}
             aria-disabled={pending || findings.some((f) => f.id === "max-below-min") || undefined}
-            className="inline-flex h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:opacity-60 dark:bg-input/30"
+            className="inline-flex h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:opacity-60"
           >
             {pending && <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
             {saved ? t.saved : t.save}

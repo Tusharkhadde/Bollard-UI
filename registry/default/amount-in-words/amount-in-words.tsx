@@ -3,9 +3,10 @@
 // Bollard UI — amount-in-words · MIT licence · https://bollard-ui.vercel.app/components/amount-in-words
 
 import * as React from "react"
-import { Check, CircleAlert, Copy, TriangleAlert } from "lucide-react"
+import { Check, Copy } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { amountToWords, integerToWords, parseAmountWords, type NumberSystem } from "./words"
 
 export { amountToWords, integerToWords, parseAmountWords, CURRENCY_WORDS, type NumberSystem } from "./words"
@@ -52,10 +53,8 @@ export interface AmountInWordsProps extends Omit<React.ComponentProps<"div">, "d
   onlyMessage?: string
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 aria-invalid:border-destructive data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 max-w-full items-center gap-1 rounded-md border px-2 text-left font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = fieldControlClass
+const fixClass = cn(fieldFixClass, "h-auto min-h-7 max-w-full text-left")
 
 /**
  * Shows an amount the way it goes on a cheque or transfer: every digit group named
@@ -118,7 +117,7 @@ export function AmountInWords({
   const status = !parsed ? null : unknown ? "unknown" : mismatch ? "mismatch" : parsed.minorUnits == null ? null : parsed.endsWithOnly ? "match" : "only"
 
   return (
-    <div data-slot="amount-in-words" className={cn("grid w-full max-w-md gap-3", className)} {...props}>
+    <div data-slot="amount-in-words" data-ui-state={mapFieldState({ failed: status === "mismatch", warning: status === "unknown" || status === "only", passed: status === "match" || (!verify && !!words) })} className={cn("grid w-full max-w-md gap-3", className)} {...props}>
       <div className="rounded-lg border bg-card p-3">
         <p className="flex flex-wrap items-start gap-x-1 font-mono text-2xl font-semibold tabular-nums" aria-label={money(minorUnits)}>
           <span className="-mr-1 leading-8">{symbol}</span>
@@ -148,9 +147,7 @@ export function AmountInWords({
           </button>
         </div>
         {showOtherSystem ? (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {system === "indian" ? "International" : "Indian"}: {other}
-          </p>
+          <RadiusDiff className="mt-2" leftLabel={system === "indian" ? "Indian" : "International"} rightLabel={system === "indian" ? "International" : "Indian"} left={<span className="font-mono">{words}</span>} right={<span className="font-mono">{other}</span>} />
         ) : null}
       </div>
 
@@ -168,52 +165,35 @@ export function AmountInWords({
             aria-invalid={status === "mismatch" || undefined}
             aria-describedby={`${id}-status`}
             data-warning={status === "unknown" || status === "only" ? "" : undefined}
+            data-state={status === "mismatch" ? "failed" : status === "unknown" || status === "only" ? "warning" : status === "match" ? "passed" : undefined}
             className={fieldClass}
           />
           <div id={`${id}-status`} aria-live="polite" className="min-h-6 text-xs">
             {status === "mismatch" && parsed?.minorUnits != null ? (
-              <div role="alert" className="flex gap-1.5 text-destructive motion-safe:animate-[cui-amount-in-words-in_250ms_ease-out]">
-                <CircleAlert aria-hidden className="mt-1 size-3.5 shrink-0" />
-                <div className="grid min-w-0 gap-1.5">
-                  <p className="py-0.5">
-                    <span className="font-medium">{mismatchMessage(money(parsed.minorUnits), describeGap(parsed.minorUnits, minorUnits))}</span> {mismatchNote}
-                  </p>
-                  <button type="button" onClick={() => update(words)} className={cn(fixClass, "h-auto min-h-6 border-red-500/40 py-0.5 hover:bg-red-500/10")}>
-                    Use “{words}”
-                  </button>
-                </div>
-              </div>
+              <FieldNotice state="failed" action={<button type="button" onClick={() => update(words)} className={cn(fixClass, "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")}>Use “{words}”</button>}>
+                <span role="alert"><span className="font-medium">{mismatchMessage(money(parsed.minorUnits), describeGap(parsed.minorUnits, minorUnits))}</span> {mismatchNote}</span>
+              </FieldNotice>
             ) : status === "unknown" && unknown ? (
-              <p className="flex flex-wrap items-center gap-1.5 text-amber-700 dark:text-amber-400">
-                <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-                <span className="py-1">Can’t read “{unknown.word}”.</span>
-                {unknown.suggestion ? (
+              <FieldNotice
+                state="warning"
+                action={unknown.suggestion ? (
                   <button
                     type="button"
                     onClick={() => update(typed.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${unknown.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_])`, "iu"), unknown.suggestion as string))}
-                    className={cn(fixClass, "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200")}
+                    className={fixClass}
                   >
                     Use “{unknown.suggestion}”
                   </button>
-                ) : null}
-              </p>
+                ) : undefined}
+              >
+                Can’t read “{unknown.word}”.
+              </FieldNotice>
             ) : status === "only" ? (
-              <p className="flex flex-wrap items-center gap-1.5 text-amber-700 dark:text-amber-400">
-                <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-                <span className="py-1">{onlyMessage}</span>
-                <button
-                  type="button"
-                  onClick={() => update(`${typed.trim().replace(/[.\s]+$/, "")} Only`)}
-                  className={cn(fixClass, "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200")}
-                >
-                  Add “Only”
-                </button>
-              </p>
+              <FieldNotice state="warning" action={<button type="button" onClick={() => update(`${typed.trim().replace(/[.\s]+$/, "")} Only`)} className={fixClass}>Add “Only”</button>}>
+                {onlyMessage}
+              </FieldNotice>
             ) : status === "match" ? (
-              <p className="flex items-center gap-1.5 py-1 text-emerald-700 dark:text-emerald-400">
-                <Check aria-hidden className="size-3.5" />
-                {matchMessage}
-              </p>
+              <FieldNotice state="passed" icon={<Check />}>{matchMessage}</FieldNotice>
             ) : null}
           </div>
         </div>

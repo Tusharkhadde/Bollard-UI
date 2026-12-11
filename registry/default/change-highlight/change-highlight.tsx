@@ -6,6 +6,7 @@ import * as React from "react"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type ChangeValue = number | string
 export type ChangeDirection = "up" | "down" | "changed" | "same"
@@ -151,7 +152,8 @@ export function ChangeHighlight({
   const live = change && direction !== "same" ? `${words[direction]} to ${format(value)}, ${fill(previousLabel, { value: format(change.from) }).toLowerCase()}` : ""
 
   return (
-    <span data-slot="change-highlight" data-state={fresh ? direction : "idle"} className={cn("inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1", className)} {...props}>
+    <span data-slot="change-highlight" data-state={fresh ? direction : "idle"} data-ui-state={mapFieldState({ warning: direction !== "same" && tone !== tones.good, passed: direction === "same" || tone === tones.good })} className={cn("inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1", className)} {...props}>
+      {direction !== "same" && <BlastRadiusChip tone={tone === tones.good ? "passed" : tone === tones.bad ? "failed" : "warning"} label={format(value)} />}
       <span className="group relative inline-flex">
         <span
           tabIndex={change ? 0 : undefined}

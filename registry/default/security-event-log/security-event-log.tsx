@@ -6,6 +6,7 @@ import * as React from "react"
 import { Fingerprint, KeyRound, KeySquare, LifeBuoy, LoaderCircle, LogIn, Mail, MonitorSmartphone, ShieldAlert, ShieldCheck, ShieldOff, type LucideIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { dayKey, groupEvents, isRisky, LOCKOUT_TYPES, remediesFor, toTime, type EventGroup, type SecurityEvent, type SecurityRemedy } from "./events"
 
 export { dayKey, groupEvents, isRisky, LOCKOUT_TYPES, remediesFor, RISKY_TYPES, toTime, type EventGroup, type SecurityEvent, type SecurityEventType, type SecurityRemedy } from "./events"
@@ -318,14 +319,26 @@ export function SecurityEventLog({ events, timeZone: zoneProp, now: nowProp, loc
   let count = 0
   const visible = groups.filter((g) => (count < shown ? ((count += g.events.length), true) : false))
   const hidden = groups.slice(visible.length).reduce((n, g) => n + g.events.length, 0)
+  const openCount = groups.reduce((n, g) => n + g.events.filter((e) => !isDone(e)).length, 0)
+  const takeover = groups.some((g) => g.takeover && g.events.some((e) => !isDone(e)))
+  const uiState = mapFieldState({ pending, failed: takeover || !!error, warning: openCount > 0, passed: groups.length > 0 && openCount === 0 })
   let lastDay = ""
 
   return (
-    <section ref={rootRef} data-slot="security-event-log" aria-labelledby={headingId} className={cn("grid w-full max-w-md min-w-0 gap-3 text-sm", className)} {...props}>
+    <section ref={rootRef} data-slot="security-event-log" data-ui-state={uiState} aria-labelledby={headingId} className={cn("grid w-full max-w-md min-w-0 gap-3 text-sm", className)} {...props}>
       <span aria-live="polite" className="sr-only">{announcement}</span>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <h3 id={headingId} tabIndex={-1} className="font-medium outline-none">{t.heading}</h3>
         {zoneName && <p className="text-xs text-muted-foreground">{fill(t.zone, { zone: zoneName })}</p>}
+      </div>
+      <div data-slot="security-event-log-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone={takeover ? "failed" : "neutral"} label="People · you" />
+          <BlastRadiusChip tone={takeover ? "failed" : "neutral"} label="Money · account access" />
+          <BlastRadiusChip tone="neutral" label={`Env · ${zoneName ?? "account time zone"}`} />
+          <BlastRadiusChip tone={openCount ? "warning" : "passed"} label={`Time · ${windowMinutes} min · ${openCount} open`} />
+        </div>
+        {takeover && <ConsequenceSentence state="failed">{t.takeoverTitle}</ConsequenceSentence>}
       </div>
       {!groups.length && <p className="text-muted-foreground">{t.empty}</p>}
       {visible.map((g) => {

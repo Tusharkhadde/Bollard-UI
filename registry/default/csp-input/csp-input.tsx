@@ -3,9 +3,17 @@
 // Bollard UI — csp-input · MIT licence · https://bollard-ui.vercel.app/components/csp-input
 
 import * as React from "react"
-import { CircleCheck, Info, ShieldAlert, TriangleAlert, WandSparkles } from "lucide-react"
+import { Info, ShieldAlert, ShieldCheck, ShieldOff, TriangleAlert, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldHazardStatus,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { applyCspFix, checkCsp, parseCsp, serializeCsp, type CspDelivery, type CspFinding, type CspFindingKind, type CspMode } from "./csp-check"
 
 export * from "./csp-check"
@@ -57,6 +65,12 @@ export const CSP_INPUT_MESSAGES = {
   "no-object-src": "object-src isn't 'none', so <object> and <embed> can load plugins around the policy.",
   "no-base-uri": "No base-uri, so an injected <base> tag can repoint every relative script URL.",
   "no-frame-ancestors": "No frame-ancestors, so any site can frame this page to trick clicks.",
+  shield: "Shield gates",
+  holes: "{count} open",
+  holesOne: "1 open",
+  missingGate: "Not set",
+  sealed: "Sealed",
+  blocksNothing: "Blocks nothing",
 }
 
 export type CspInputMessages = typeof CSP_INPUT_MESSAGES
@@ -65,9 +79,19 @@ const fill = (s: string, d: Record<string, string | number | undefined>) => s.re
 const tone = { error: "text-red-700 dark:text-red-400", warning: "text-amber-700 dark:text-amber-400", hint: "text-muted-foreground" }
 const fixClass = (severity: CspFinding["severity"]) =>
   cn(
-    "inline-flex h-6 max-w-full items-center gap-1 rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    severity === "error" ? "border-red-500/40 text-red-900 hover:bg-red-500/10 dark:text-red-200" : severity === "warning" ? "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200" : "hover:bg-accent",
+    fieldFixClass,
+    "max-w-full",
+    severity === "error" && "border-red-500/40 text-red-900 hover:bg-red-500/10 dark:text-red-200",
+    severity === "hint" && "border-border text-foreground hover:bg-accent dark:text-foreground",
   )
+/** The directives an attacker goes through first, and the finding that means each one is missing. */
+const GATES: { name: string; missing: CspFindingKind }[] = [
+  { name: "default-src", missing: "no-default-src" },
+  { name: "script-src", missing: "no-default-src" },
+  { name: "object-src", missing: "no-object-src" },
+  { name: "base-uri", missing: "no-base-uri" },
+  { name: "frame-ancestors", missing: "no-frame-ancestors" },
+]
 
 function fixLabel(t: CspInputMessages, finding: CspFinding) {
   const fix = finding.fix
@@ -175,9 +199,17 @@ export function CspInput({
   const flagged = (directive: string, source?: string) =>
     shown.find((f) => f.directive === directive && f.source === source && f.severity !== "hint")?.severity
   const baseline = `default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'${delivery === "header" ? "; frame-ancestors 'self'" : ""}`
+  const uiState = mapFieldState({ failed: errors > 0, warning: warnings > 0, passed: fresh && !empty && !errors && !warnings })
+  const gates = GATES.filter((gate) => delivery === "header" || gate.name !== "frame-ancestors").map((gate) => {
+    const present = parsed.directives.some((d) => d.name === gate.name)
+    const holes = shown.filter((f) => f.directive === gate.name && f.severity !== "hint")
+    const missing = !present && shown.some((f) => f.kind === gate.missing)
+    const state: "failed" | "warning" | "passed" | "idle" = holes.some((f) => f.severity === "error") ? "failed" : holes.length || missing ? "warning" : present ? "passed" : "idle"
+    return { name: gate.name, holes: holes.length, missing, state }
+  })
 
   return (
-    <div data-slot="csp-input" className={cn("grid w-full max-w-lg min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    <div data-slot="csp-input" data-ui-state={uiState} className={cn("grid w-full max-w-lg min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <label htmlFor={areaId} className="font-medium">{t.label}</label>
         <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
@@ -201,31 +233,73 @@ export function CspInput({
         }}
         aria-invalid={errors > 0 || undefined}
         aria-describedby={[`${areaId}-status`, describedBy].filter(Boolean).join(" ")}
-        className="w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-base break-all shadow-xs transition-[color,box-shadow] outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto resize-y py-2 font-mono break-all placeholder:font-sans md:text-sm")}
         {...props}
       />
       {mode === "report-only" && (
         <p className="flex gap-1.5 text-xs text-muted-foreground"><Info aria-hidden className="mt-px size-3.5 shrink-0" />{t.reportOnlyNote}</p>
       )}
-      <p id={`${areaId}-status`} aria-live="polite" className={cn("flex min-h-5 items-center gap-1.5 text-xs", errors ? tone.error : warnings ? tone.warning : "text-emerald-700 dark:text-emerald-400")}>
-        {status && (errors ? <ShieldAlert aria-hidden className="size-3.5" /> : warnings ? <TriangleAlert aria-hidden className="size-3.5" /> : <CircleCheck aria-hidden className="size-3.5" />)}
-        {status}
-      </p>
+      <div id={`${areaId}-status`} aria-live="polite" className="min-h-5 empty:min-h-0">
+        {status && <FieldHazardStatus state={uiState} title={status} />}
+      </div>
+      {fresh && !empty && (
+        <section
+          aria-label={t.shield}
+          data-shield={mode}
+          className={cn("grid gap-2 rounded-lg p-2.5", mode === "report-only" ? "border border-dashed border-muted-foreground/40" : "bg-muted/40")}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span>{t.shield}</span>
+            {mode === "report-only" && <BlastRadiusChip label={t.blocksNothing} tone="warning" />}
+          </div>
+          <ul className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-1.5 text-xs">
+            {gates.map((gate) => {
+              const Icon = gate.state === "failed" ? ShieldAlert : gate.state === "warning" ? ShieldOff : ShieldCheck
+              return (
+                <li
+                  key={gate.name}
+                  data-gate={gate.state}
+                  className={cn(
+                    "grid gap-0.5 rounded-md border bg-background px-2 py-1.5",
+                    gate.state === "failed" && "border-red-500/50",
+                    gate.state === "warning" && "border-amber-500/50",
+                    gate.state === "passed" && "border-emerald-500/40",
+                  )}
+                >
+                  <span className="flex items-center gap-1 font-mono text-[11px]">
+                    <Icon
+                      aria-hidden
+                      className={cn(
+                        "size-3.5 shrink-0",
+                        gate.state === "failed" && "text-red-600 dark:text-red-400",
+                        gate.state === "warning" && "text-amber-600 dark:text-amber-400",
+                        gate.state === "passed" && "text-emerald-600 dark:text-emerald-400",
+                        gate.state === "idle" && "text-muted-foreground",
+                      )}
+                    />
+                    <span className="truncate">{gate.name}</span>
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {gate.holes ? (gate.holes === 1 ? t.holesOne : fill(t.holes, { count: gate.holes })) : gate.missing ? t.missingGate : gate.state === "passed" ? t.sealed : "—"}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
       {empty && (
         <button type="button" onClick={() => { update(baseline, true); areaRef.current?.focus() }} className={cn(fixClass("hint"), "w-fit text-xs")}>
           <WandSparkles aria-hidden className="size-3.5" /> {t.baseline}
         </button>
       )}
       {shown.length > 0 && (
-        <ul ref={listRef} className="grid gap-1.5 text-xs">
+        <ul ref={listRef} className="grid gap-1 text-xs">
           {shown.map((finding, index) => {
             const Icon = finding.severity === "error" ? ShieldAlert : finding.severity === "warning" ? TriangleAlert : Info
-            return (
-              <li key={`${finding.kind}-${finding.directive}-${finding.source}-${index}`} data-severity={finding.severity} className={cn("flex gap-1.5", tone[finding.severity])}>
-                <span className="flex h-6 shrink-0 items-center"><Icon aria-hidden className="size-3.5" /></span>
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="py-1 break-words">{fill(t[finding.kind as CspFindingKind], { directive: finding.directive, source: finding.source })}</span>
-                  {finding.fix && (
+            const text_ = fill(t[finding.kind as CspFindingKind], { directive: finding.directive, source: finding.source })
+            const action = finding.fix && (
                     <button
                       type="button"
                       data-fix=""
@@ -241,8 +315,20 @@ export function CspInput({
                     >
                       <span className="truncate">{fixLabel(t, finding)}</span>
                     </button>
-                  )}
-                </span>
+            )
+            return (
+              <li key={`${finding.kind}-${finding.directive}-${finding.source}-${index}`} data-severity={finding.severity}>
+                {finding.severity === "hint" ? (
+                  <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 py-1", tone.hint)}>
+                    <Icon aria-hidden className="size-3.5 shrink-0" />
+                    <span className="min-w-0 flex-1 break-words">{text_}</span>
+                    {action}
+                  </p>
+                ) : (
+                  <FieldNotice state={finding.severity === "error" ? "failed" : "warning"} icon={<Icon />} action={action || undefined}>
+                    {text_}
+                  </FieldNotice>
+                )}
               </li>
             )
           })}

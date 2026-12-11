@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleCheck, CircleX, ShieldAlert, WandSparkles, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type OriginIssueKind =
   | "wildcard-credentials" | "null" | "wildcard" | "subdomain-wildcard" | "no-scheme"
@@ -184,8 +192,7 @@ const fixClass = (error: boolean) =>
     "inline-flex h-6 max-w-full items-center gap-1 rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
     error ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
   )
-const field =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+const field = cn(fieldControlClass, "font-mono")
 
 /**
  * A CORS allow-list editor that catches the entries that silently never match
@@ -260,8 +267,24 @@ export function CorsOriginInput({
   const result = probe.trim() ? testOrigin(origins, probe, context) : null
   const testText = { ...DEFAULT_TEST_MESSAGES, ...testMessages }
 
-  return (
-    <div data-slot="cors-origin-input" className={cn("grid w-full max-w-md gap-1.5 text-sm", className)} {...props}>
+    const uiState = mapFieldState({ warning: checked.some((row) => row.issues.length > 0), passed: origins.length > 0 && checked.every((row) => row.issues.length === 0) })
+return (
+    <div data-ui-state={uiState} data-slot="cors-origin-input" className={cn("grid w-full max-w-md gap-1.5 text-sm", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <label htmlFor={`${baseId}-add`} className="font-medium">
           {label}

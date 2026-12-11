@@ -38,6 +38,7 @@
     "test:e2e": "node tests/browser/critical-journeys.mjs",
     "test:consumer": "node scripts/smoke-consumer.mjs",
     "registry:build": "node scripts/generate.mjs && shadcn build && node scripts/patch-registry-payloads.mjs",
+    "mcp": "node scripts/run-mcp.mjs",
     "generate": "node scripts/generate.mjs",
     "registry:validate": "node scripts/validate-registry.mjs",
     "headers:stamp": "node scripts/stamp-headers.mjs",

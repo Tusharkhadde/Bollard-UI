@@ -4,6 +4,7 @@ import * as React from "react"
 import { TrendingDown, TrendingUp } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type ChangeSummary = {
   /** to − from, in the values' own unit (percentage points when the values are percentages). */
@@ -116,12 +117,13 @@ export function ChangeReadout({
   const deltaText = signed(change.delta, magnitude(Math.abs(change.delta)))
 
   return (
-    <span data-slot="change-readout" data-direction={change.direction} data-tone={tone} className={cn("inline-flex flex-wrap items-baseline gap-x-1.5 text-sm tabular-nums", className)} {...props}>
+    <span data-slot="change-readout" data-direction={change.direction} data-tone={tone} data-ui-state={mapFieldState({ warning: tone === "bad", passed: tone === "good" || change.direction === "same" })} className={cn("inline-flex flex-wrap items-baseline gap-x-1.5 text-sm tabular-nums", className)} {...props}>
       <span className="inline-flex items-baseline gap-x-1.5 whitespace-nowrap">
         <span className="text-muted-foreground">{value(from)}</span>
         <span aria-hidden className="text-muted-foreground">→</span>
         <span className="sr-only">{toLabel}</span>
         <span className="font-medium">{value(to)}</span>
+        <BlastRadiusChip tone={tone === "bad" ? "failed" : tone === "good" ? "passed" : "neutral"} label={change.direction === "same" ? noChangeText : deltaText} />
         <span aria-hidden className="text-muted-foreground">·</span>
       </span>
       {change.direction === "same" ? (

@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArrowRight, LoaderCircle, SearchX } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   pickRescues,
   rescueCandidates,
@@ -165,6 +166,7 @@ export function ZeroResultRescue({
     <div
       data-slot="zero-result-rescue"
       data-state={checking ? "checking" : rescues.length ? "rescuable" : "empty"}
+      data-ui-state={mapFieldState({ pending: checking, warning: !rescues.length })}
       aria-busy={checking || undefined}
       role="status"
       className={cn("grid w-full max-w-md gap-3 rounded-lg border border-dashed p-4", className)}
@@ -225,7 +227,7 @@ export function ZeroResultRescue({
           })}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">{fallbackText}</p>
+        <FieldNotice state="warning" className="text-sm">{fallbackText}</FieldNotice>
       )}
     </div>
   )

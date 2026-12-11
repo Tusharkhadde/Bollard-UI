@@ -3,9 +3,10 @@
 // Bollard UI — ctc-breakdown-input · MIT licence · https://bollard-ui.vercel.app/components/ctc-breakdown-input
 
 import * as React from "react"
-import { CircleAlert, Info, TriangleAlert, Wallet } from "lucide-react"
+import { Info, Wallet } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, RadiusDiff, fieldControlClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Annual amounts carved out of the headline CTC. Fixed pay is whatever is left. */
 export interface CtcParts {
@@ -148,8 +149,7 @@ export interface CtcBreakdownInputProps extends Omit<React.ComponentProps<"field
 
 const KEYS: CtcPart[] = ["variable", "esop", "joiningBonus", "gratuity", "pf"]
 const COLORS: Record<CtcPart | "fixed", string> = { fixed: "bg-emerald-500", variable: "bg-amber-400", esop: "bg-violet-400", joiningBonus: "bg-sky-400", gratuity: "bg-zinc-400", pf: "bg-zinc-300 dark:bg-zinc-500" }
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-right text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
+const fieldClass = cn(fieldControlClass, "text-right tabular-nums")
 const toText = (n?: number) => (n ? new Intl.NumberFormat("en-IN").format(n) : "")
 
 /**
@@ -238,14 +238,14 @@ export function CtcBreakdownInput({
             className={cn(fieldClass, "w-32 shrink-0 sm:w-36")}
           />
         </div>
-        {bad && <p id={`${id}-${key}-error`} className="text-right text-xs text-red-700 dark:text-red-400">{t.notAmount}</p>}
+        {bad && <FieldNotice state="failed"><span id={`${id}-${key}-error`}>{t.notAmount}</span></FieldNotice>}
         {extra}
       </div>
     )
   }
 
   return (
-    <fieldset data-slot="ctc-breakdown-input" className={cn("grid w-full min-w-0 max-w-sm gap-3 rounded-xl border bg-card p-4 text-card-foreground", className)} {...props}>
+    <fieldset data-slot="ctc-breakdown-input" data-ui-state={mapFieldState({ failed: over || flags.some((f) => f.tone === "red"), warning: flags.some((f) => f.tone === "amber"), passed: r.ctc > 0 && !over && !flags.some((f) => f.tone === "red" || f.tone === "amber") })} className={cn("grid w-full min-w-0 max-w-sm gap-3 rounded-xl border bg-card p-4 text-card-foreground", className)} {...props}>
       <legend className="sr-only">{t.legend}</legend>
       {row("ctc", t.ctc)}
       {r.ctc > 0 && (
@@ -281,23 +281,24 @@ export function CtcBreakdownInput({
 
       <div id={`${id}-result`} className="grid gap-2 border-t pt-3 text-xs">
         {over ? (
-          <p className="flex gap-1.5 text-red-700 dark:text-red-400">
-            <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-            {t.over(lakh(-r.fixed))}
-          </p>
+          <FieldNotice state="failed">{t.over(lakh(-r.fixed))}</FieldNotice>
         ) : r.ctc > 0 ? (
           <>
-            <p className="flex flex-wrap items-baseline gap-x-1.5">
-              <Wallet aria-hidden className="size-4 self-center text-muted-foreground" />
-              <span className="text-muted-foreground">{t.inHand}</span>
-              <span className="text-xl font-semibold tabular-nums">{rupees(r.monthly)}</span>
-              <span className="text-muted-foreground">{t.perMonth}</span>
-            </p>
+            <RadiusDiff
+              leftLabel={t.ctc}
+              rightLabel={t.inHand}
+              left={<span className="font-mono tabular-nums">{lakh(r.ctc)}</span>}
+              right={<span className="inline-flex items-center gap-1 font-mono tabular-nums"><Wallet aria-hidden className="size-3.5" />{rupees(r.monthly)} {t.perMonth}</span>}
+            />
             {flags.map((f) => (
-              <p key={f.text} className={cn("flex gap-1.5", f.tone === "red" ? "font-medium text-red-700 dark:text-red-400" : f.tone === "amber" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
-                {f.tone === "muted" ? <Info aria-hidden className="mt-px size-3.5 shrink-0" /> : <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />}
-                <span>{f.text}</span>
-              </p>
+              f.tone === "muted" ? (
+                <p key={f.text} className="flex gap-1.5 text-muted-foreground">
+                  <Info aria-hidden className="mt-px size-3.5 shrink-0" />
+                  <span>{f.text}</span>
+                </p>
+              ) : (
+                <FieldNotice key={f.text} state={f.tone === "red" ? "failed" : "warning"}>{f.text}</FieldNotice>
+              )
             ))}
             {!flags.some((f) => f.tone === "red") && <p className="text-muted-foreground">{t.ratio(Math.round(r.ratio * 100), lakh(r.ctc))}</p>}
           </>

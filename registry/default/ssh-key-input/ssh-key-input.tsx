@@ -6,6 +6,15 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, Info, KeyRound, ShieldAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldHazardStatus,
+  FieldNotice,
+  IrreversibilityMeter,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { analyzeSshKey, type ExistingSshKey, type ParsedSshKey, type SshIssue, type SshKeyAnalysis } from "@/registry/default/ssh-key-input/ssh-key"
 
 export { analyzeSshKey, decodeBase64, encodeBase64, fromRfc4716, publicFromOpenSshPrivate, readKeyBlob, sha256, sshFingerprint, type ExistingSshKey, type ParsedSshKey, type SshIssue, type SshIssueCode, type SshKeyAnalysis, type SshKeyOptions, type SshKeyType } from "@/registry/default/ssh-key-input/ssh-key"
@@ -52,6 +61,9 @@ export const SSH_KEY_INPUT_MESSAGES = {
   "fix-options": "Remove options",
   "fix-invisible": "Clean it up",
   "fix-quoted": "Remove quotes",
+  neverLeaves: "Private: must never leave this machine",
+  leakMeter: "Undo once it's sent",
+  strength: "Strength",
 }
 export type SshKeyInputMessages = typeof SSH_KEY_INPUT_MESSAGES
 
@@ -66,14 +78,19 @@ const NAMES: Record<string, string> = {
   "sk-ecdsa-sha2-nistp256@openssh.com": "ECDSA security key",
 }
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-const tones = { danger: "text-red-700 dark:text-red-400", error: "text-red-700 dark:text-red-400", warning: "text-amber-700 dark:text-amber-400", info: "text-muted-foreground" }
 const icons = { danger: ShieldAlert, error: CircleAlert, warning: TriangleAlert, info: Info }
 const fixClass = (strong: boolean) =>
-  cn(
-    "inline-flex min-h-6 items-center rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    strong ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
-  )
+  cn(fieldFixClass, strong && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")
 const NONE: ExistingSshKey[] = []
+/** Rough 0–1 strength by type and size; DSA and sub-2048 RSA sit at the bottom. */
+const strengthOf = (parsed: ParsedSshKey) =>
+  parsed.type === "ssh-dss"
+    ? 0.05
+    : parsed.type === "ssh-rsa"
+      ? parsed.bits >= 4096 ? 0.8 : parsed.bits >= 3072 ? 0.7 : parsed.bits >= 2048 ? 0.45 : 0.15
+      : parsed.type.includes("ed25519")
+        ? 1
+        : 0.85
 
 /** Holds a value back until typing pauses, so the screen reader hears one summary, not every keystroke. */
 function useSettled(text: string, delay = 800) {
@@ -187,8 +204,14 @@ export function SshKeyInput({
     if (fix === text) field.current?.focus()
   }
 
+  const uiState = mapFieldState({
+    failed: blocking || !!secret,
+    warning: listed.some((issue) => issue.severity === "warning"),
+    passed: !!key && !secret && !listed.length,
+  })
+
   return (
-    <div data-slot="ssh-key-input" className={cn("grid w-full max-w-md min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    <div data-slot="ssh-key-input" data-ui-state={uiState} className={cn("grid w-full max-w-md min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
       <label htmlFor={inputId} className="w-fit font-medium">
         {t.label}
       </label>
@@ -211,7 +234,8 @@ export function SshKeyInput({
         data-1p-ignore=""
         aria-invalid={blocking || undefined}
         aria-describedby={[describedBy, `${inputId}-hint`, `${inputId}-report`].filter(Boolean).join(" ")}
-        className="w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-base leading-5 break-all shadow-xs transition-[color,box-shadow] outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-xs dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto resize-y py-2 font-mono leading-5 break-all placeholder:font-sans md:text-xs", secret && "bg-red-500/5 dark:bg-red-500/10")}
         {...props}
       />
       <p id={`${inputId}-hint`} className="text-xs text-muted-foreground">
@@ -222,46 +246,48 @@ export function SshKeyInput({
       </span>
       <div ref={panel} id={`${inputId}-report`} className="grid gap-1.5 text-xs empty:hidden">
         {secret && (
-          <div role="alert" className="grid gap-2 rounded-md border border-red-500/50 bg-red-500/10 p-3 text-red-800 dark:text-red-200">
-            <p className="flex gap-2 text-sm font-semibold">
-              <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-              {t.privateTitle}
-            </p>
-            <p>{t.privateBody}</p>
-            <div className="flex flex-wrap gap-2">
-              {secret.fix && (
-                <button type="button" data-fix="" onClick={(event) => apply(secret.fix ?? "", event.currentTarget, true)} className={cn(fixClass(true), "bg-background")}>
-                  {t.usePublic}
-                </button>
-              )}
-              <button type="button" data-fix="" onClick={(event) => apply("", event.currentTarget, true)} className={cn(fixClass(true), "bg-background")}>
-                {t.clear}
-              </button>
-            </div>
+          <div role="alert">
+            <FieldHazardStatus state="failed" title={t.privateTitle} detail={t.privateBody}>
+              <div className="mt-2 grid gap-2">
+                <BlastRadiusChip label={t.neverLeaves} tone="failed" className="w-fit" />
+                <IrreversibilityMeter value={1} label={t.leakMeter} />
+                <div className="flex flex-wrap gap-1.5">
+                  {secret.fix && (
+                    <button type="button" data-fix="" onClick={(event) => apply(secret.fix ?? "", event.currentTarget, true)} className={cn(fixClass(true), "bg-background")}>
+                      {t.usePublic}
+                    </button>
+                  )}
+                  <button type="button" data-fix="" onClick={(event) => apply("", event.currentTarget, true)} className={cn(fixClass(true), "bg-background")}>
+                    {t.clear}
+                  </button>
+                </div>
+              </div>
+            </FieldHazardStatus>
           </div>
         )}
         {cleared && !secret && (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <ShieldAlert aria-hidden className="mt-px size-3.5 shrink-0" />
+          <FieldNotice state="warning" icon={<ShieldAlert />}>
             {t.cleared}
-          </p>
+          </FieldNotice>
         )}
         {listed.map((issue) => {
           const Icon = icons[issue.severity]
-          return (
-            <p key={issue.code} className={cn("flex gap-1.5", tones[issue.severity])}>
-              <span className="flex h-6 shrink-0 items-center">
-                <Icon aria-hidden className="size-3.5" />
-              </span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="py-1 [overflow-wrap:anywhere]">{message(issue)}</span>
-                {issue.fix !== undefined && (
-                  <button type="button" data-fix="" onClick={(event) => apply(issue.fix ?? "", event.currentTarget)} className={fixClass(issue.severity === "error")}>
-                    {fixLabel(issue)}
-                  </button>
-                )}
-              </span>
+          const action =
+            issue.fix !== undefined ? (
+              <button type="button" data-fix="" onClick={(event) => apply(issue.fix ?? "", event.currentTarget)} className={fixClass(issue.severity === "error")}>
+                {fixLabel(issue)}
+              </button>
+            ) : undefined
+          return issue.severity === "info" ? (
+            <p key={issue.code} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1 text-muted-foreground">
+              <Icon aria-hidden className="size-3.5 shrink-0" />
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{message(issue)}</span>
+              {action}
             </p>
+          ) : (
+            <FieldNotice key={issue.code} state={issue.severity === "warning" ? "warning" : "failed"} icon={<Icon />} action={action}>
+              {message(issue)}
+            </FieldNotice>
           )
         })}
         {key && !secret && <KeySummary parsed={key} name={name} ok={!blocking} t={t} />}
@@ -271,13 +297,20 @@ export function SshKeyInput({
 }
 
 function KeySummary({ parsed, name, ok, t }: { parsed: ParsedSshKey; name: string; ok: boolean; t: SshKeyInputMessages }) {
+  const strength = strengthOf(parsed)
   return (
-    <div className="mt-1 grid gap-1.5 rounded-md border bg-muted/40 p-3">
+    <div className="mt-1 grid gap-1.5 rounded-lg bg-muted/40 p-3">
       <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 font-medium", ok ? "text-emerald-700 dark:text-emerald-400" : "text-foreground")}>
         {ok ? <CircleCheck aria-hidden className="size-3.5" /> : <KeyRound aria-hidden className="size-3.5" />}
         {ok ? fill(t.valid, { name }) : name}
         <span className="rounded border px-1.5 py-px font-mono text-[11px] font-normal text-muted-foreground">{fill(t.bits, { bits: parsed.bits })}</span>
       </p>
+      <div className="grid gap-1">
+        <span className="text-[11px] text-muted-foreground">{t.strength}</span>
+        <span role="meter" aria-label={t.strength} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(strength * 100)} className="h-1.5 overflow-hidden rounded-full bg-muted">
+          <span className={cn("block h-full rounded-full", strength >= 0.7 ? "bg-emerald-500" : strength >= 0.4 ? "bg-amber-500" : "bg-red-500")} style={{ width: `${strength * 100}%` }} />
+        </span>
+      </div>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
         <dt className="text-muted-foreground">{t.fingerprint}</dt>
         <dd className="font-mono break-all">{parsed.fingerprint}</dd>

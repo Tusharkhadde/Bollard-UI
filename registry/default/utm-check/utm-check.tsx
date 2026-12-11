@@ -3,9 +3,16 @@
 // Bollard UI — utm-check · MIT licence · https://bollard-ui.vercel.app/components/utm-check
 
 import * as React from "react"
-import { ChartPie, CircleAlert, TriangleAlert, Undo2, WandSparkles } from "lucide-react"
+import { ChartPie, Undo2, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkUtm, joinUrl, normaliseUtm, splitUrl, type UtmCheckOptions, type UtmKey } from "./utm"
 
 export { checkUtm, ga4Channel, normaliseUtm, normaliseValue, GA4_SOURCES, UTM_KEYS, type UtmIssue, type UtmKey } from "./utm"
@@ -16,10 +23,8 @@ const FIELDS: { key: UtmKey; label: string; placeholder: string }[] = [
   { key: "utm_campaign", label: "Campaign", placeholder: "diwali_sale" },
 ]
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-sm shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = fieldControlClass
+const fixClass = fieldFixClass
 
 /** Sets one parameter on a URL, appending it when missing and dropping it when emptied. */
 function setParam(url: string, key: string, value: string) {
@@ -88,6 +93,11 @@ export function UtmCheck({
   const fixable = issues.filter((i) => i.fix)
   const get = (k: string) => params.find(([key]) => key === k)?.[1] ?? ""
   const internal = issues.some((i) => i.id === "internal")
+  const uiState = mapFieldState({
+    failed: issues.some((i) => i.severity === "harmful"),
+    warning: issues.length > 0,
+    passed: params.length > 0 && issues.length === 0,
+  })
 
   const update = (next: string) => {
     if (value === undefined) setInner(next)
@@ -102,7 +112,7 @@ export function UtmCheck({
   }
 
   return (
-    <div data-slot="utm-check" className={cn("grid w-full max-w-md gap-3", className)} {...props}>
+    <div data-slot="utm-check" data-ui-state={uiState} className={cn("grid w-full max-w-md gap-3", className)} {...props}>
       <style>{"@keyframes cui-utm-check-flash{from{background-color:rgb(16 185 129/.25)}}"}</style>
       <div className="grid gap-1.5">
         <label htmlFor={inputId} className="w-fit text-sm font-medium">
@@ -118,6 +128,7 @@ export function UtmCheck({
           onChange={(e) => update(e.target.value)}
           aria-describedby={`${inputId}-issues`}
           data-warning={issues.some((i) => !i.param) ? "" : undefined}
+          data-state={uiState === "idle" ? undefined : uiState}
           className={cn(fieldClass, "font-mono text-xs")}
         />
       </div>
@@ -138,7 +149,8 @@ export function UtmCheck({
                 autoCapitalize="none"
                 onChange={(e) => update(setParam(url, key, e.target.value))}
                 data-warning={issues.some((i) => i.param === key || (i.id === "swapped" && key !== "utm_campaign")) ? "" : undefined}
-                className={cn(fieldClass, "h-8 px-2", flash.keys.includes(key) && "animate-[cui-utm-check-flash_600ms_ease-out] motion-reduce:animate-none")}
+                data-state={issues.some((i) => i.param === key || (i.id === "swapped" && key !== "utm_campaign")) ? "warning" : undefined}
+                className={cn(fieldClass, "h-8 px-2 font-sans", flash.keys.includes(key) && "animate-[cui-utm-check-flash_600ms_ease-out] motion-reduce:animate-none")}
               />
             </div>
           ))}
@@ -150,30 +162,28 @@ export function UtmCheck({
           <p className="flex items-center gap-1.5 text-muted-foreground">
             <ChartPie aria-hidden className="size-3.5" />
             {channelLabel}
-            <span className={cn("rounded-sm border px-1.5 py-0.5 font-medium text-foreground", (channel === "Unassigned" || issues.some((i) => i.id === "medium")) && "border-amber-500/40 text-amber-800 dark:text-amber-300")}>
-              {internal ? internalText : channel}
-            </span>
+            <BlastRadiusChip
+              label={internal ? internalText : (channel ?? "")}
+              tone={internal || channel === "Unassigned" || issues.some((i) => i.id === "medium") ? "warning" : "passed"}
+            />
           </p>
         )}
-        {issues.map((issue) => {
-          const Icon = issue.severity === "harmful" ? CircleAlert : TriangleAlert
-          return (
-            <p key={issue.id} className={cn("flex gap-1.5", issue.severity === "harmful" ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400")}>
-              <span className="flex h-6 shrink-0 items-center">
-                <Icon aria-hidden className="size-3.5" />
-              </span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="py-1">{issue.message}</span>
-                {issue.fix && (
-                  <button type="button" onClick={() => issue.fix && apply(issue.fix)} className={fixClass}>
-                    {issue.fixLabel}
-                  </button>
-                )}
-              </span>
-            </p>
-          )
-        })}
-        {params.length > 0 && issues.length === 0 && <p className="py-1 text-emerald-700 dark:text-emerald-400">{cleanText}</p>}
+        {issues.map((issue) => (
+          <FieldNotice
+            key={issue.id}
+            state={issue.severity === "harmful" ? "failed" : "warning"}
+            action={
+              issue.fix ? (
+                <button type="button" onClick={() => issue.fix && apply(issue.fix)} className={fixClass}>
+                  {issue.fixLabel}
+                </button>
+              ) : undefined
+            }
+          >
+            {issue.message}
+          </FieldNotice>
+        ))}
+        {params.length > 0 && issues.length === 0 && <FieldNotice state="passed">{cleanText}</FieldNotice>}
       </div>
 
       {(fixable.length > 1 || history.length > 0) && (

@@ -3,9 +3,10 @@
 // Bollard UI — kube-context-guard · MIT licence · https://bollard-ui.vercel.app/components/kube-context-guard
 
 import * as React from "react"
-import { Loader2, Server, TriangleAlert } from "lucide-react"
+import { Loader2, Server } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, RadiusDiff, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkKubeCommand, readManifests, rewriteCommand, shortCluster, type KubeContext, type KubeIssue, type ManifestObject } from "./kube"
 
 export { checkKubeCommand, isProductionName, parseKubeCommand, readManifests, rewriteCommand, shellWords, shortCluster, type KubeCheck, type KubeCommand, type KubeContext, type KubeIssue, type ManifestObject } from "./kube"
@@ -32,6 +33,13 @@ export const KUBE_CONTEXT_MESSAGES = {
   run: "Run on {context}",
   pending: "Running…",
   found: "{count} things to check before running.",
+  lastRunLabel: "Last command",
+  thisRunLabel: "This command",
+  mutating: "Changes objects",
+  readOnly: "Read-only",
+  objects: "{count} object|{count} objects",
+  allNamespaces: "All namespaces",
+  consequence: "This changes {objects} on {cluster} in {namespace}, a production cluster.",
 }
 
 export type KubeContextMessages = typeof KUBE_CONTEXT_MESSAGES
@@ -115,6 +123,10 @@ export function KubeContextGuard({
   const values = { context: ctx.name, cluster: shortCluster(ctx.cluster ?? ctx.name), namespace: live.namespace, current: current?.name ?? "" }
   const needsTyping = confirmProduction && live.production && live.command.mutating
   const ready = !!command.trim() && (!needsTyping || typed.trim() === ctx.name)
+  const plural = (tpl: string, count: number) => fill(tpl.split("|")[count === 1 ? 0 : 1] ?? tpl, { count })
+  const nsLabel = live.command.allNamespaces ? t.allNamespaces : `ns/${live.namespace}`
+  const objectsLabel = objects.length ? plural(t.objects, objects.length) : ""
+  const switched = !!lastRun && (lastRun.context !== ctx.name || (!!lastRun.namespace && lastRun.namespace !== live.namespace))
 
   // Typing the context name is a yes to that context only.
   React.useEffect(() => setTyped(""), [ctx.name])
@@ -190,6 +202,14 @@ export function KubeContextGuard({
           </div>
         </dl>
         {live.command.context && live.command.context !== current?.name && <p className="text-xs text-muted-foreground">{fill(t.overrides, values)}</p>}
+        {command.trim() && (
+          <div data-slot="kube-context-guard-radius" className="flex flex-wrap gap-1.5 pt-1">
+            <BlastRadiusChip tone={live.production ? "failed" : "neutral"} label={values.cluster || ctx.name || "—"} />
+            <BlastRadiusChip tone={live.namespace === "default" || live.command.allNamespaces ? "warning" : "neutral"} label={nsLabel} />
+            <BlastRadiusChip tone={live.command.mutating ? (live.production ? "failed" : "warning") : "neutral"} label={live.command.mutating ? t.mutating : t.readOnly} />
+            {objectsLabel && <BlastRadiusChip tone="neutral" label={objectsLabel} />}
+          </div>
+        )}
       </div>
 
       <div className="space-y-3 px-4 py-3">
@@ -208,23 +228,36 @@ export function KubeContextGuard({
           />
         </div>
 
+        {switched && lastRun && command.trim() && (
+          <RadiusDiff
+            leftLabel={t.lastRunLabel}
+            rightLabel={t.thisRunLabel}
+            left={<span className="font-mono">{lastRun.context}{lastRun.namespace ? ` · ns/${lastRun.namespace}` : ""}</span>}
+            right={<span className={cn("font-mono", live.production && "font-semibold text-red-800 dark:text-red-300")}>{ctx.name} · {nsLabel}</span>}
+          />
+        )}
+
         {check.issues.length > 0 && (
-          <ul id={`${id}-issues`} className="space-y-1.5">
+          <ul id={`${id}-issues`} className="space-y-0.5">
             {check.issues.map((issue, i) => {
               const { text, fix } = describe(issue)
               const red = issue.kind === "production" || issue.kind === "context-changed" || issue.kind === "other-kubeconfig" || (issue.kind === "namespace-mismatch" && issue.tool === "helm")
               return (
-                <li key={`${issue.kind}-${i}`} className={cn("flex flex-wrap items-start gap-x-2 gap-y-1 text-xs", red ? "text-red-800 dark:text-red-300" : "text-amber-800 dark:text-amber-300")}>
-                  <span className="flex min-w-0 flex-1 basis-56 gap-1.5"><TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" /><span className="min-w-0 break-words">{text}</span></span>
-                  {fix && (
-                    <button type="button" data-fix onClick={() => setCommand(fix.apply(), i)} className="inline-flex h-6 shrink-0 items-center rounded-md border border-current/25 px-2 text-xs font-medium outline-none transition-colors hover:bg-current/10 focus-visible:ring-[3px] focus-visible:ring-ring/50">
-                      {fix.label}
-                    </button>
-                  )}
+                <li key={`${issue.kind}-${i}`}>
+                  <FieldNotice
+                    state={red ? "failed" : "warning"}
+                    action={fix ? <button type="button" data-fix onClick={() => setCommand(fix.apply(), i)} className={fieldFixClass}>{fix.label}</button> : undefined}
+                  >
+                    {text}
+                  </FieldNotice>
                 </li>
               )
             })}
           </ul>
+        )}
+
+        {live.production && live.command.mutating && command.trim() && (
+          <ConsequenceSentence state="failed">{fill(t.consequence, { objects: objectsLabel || t.mutating.toLowerCase(), cluster: values.cluster || ctx.name, namespace: nsLabel })}</ConsequenceSentence>
         )}
 
         {needsTyping && (

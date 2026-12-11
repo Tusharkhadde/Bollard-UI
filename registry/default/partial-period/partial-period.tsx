@@ -3,9 +3,10 @@
 // Bollard UI — partial-period · MIT licence · https://bollard-ui.vercel.app/components/partial-period
 
 import * as React from "react"
-import { TrendingDown, TrendingUp, TriangleAlert } from "lucide-react"
+import { TrendingDown, TrendingUp } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, RadiusDiff, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { describeChange, formatRelative } from "@/registry/default/change-readout/change-readout"
 
 export type PartialComparison = {
@@ -160,9 +161,18 @@ export function PartialPeriod({
   const y = (v: number) => top + H - (v / peak) * H
   const cutX = Math.min(n, elapsed) * band
   const tickEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(width / 64))))
+  const uiState = mapFieldState({ warning: partial && !fair })
+  const fairChange = describeChange(r.previousToDate, r.current)
+  const fullChange = describeChange(r.previousFull, r.current)
+  const changeCell = (c: ReturnType<typeof describeChange>, base: number, misleading: boolean) => (
+    <span className={cn("flex flex-wrap items-baseline gap-x-1.5", misleading && "text-amber-800 dark:text-amber-200")}>
+      <span className="font-mono font-semibold tabular-nums">{c.relative === null ? format(c.delta) : formatRelative(c.relative)}</span>
+      <span className="text-muted-foreground">vs {format(base)}</span>
+    </span>
+  )
 
   return (
-    <figure data-slot="partial-period" data-mode={active} className={cn("grid w-full min-w-0 max-w-md gap-3 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
+    <figure data-slot="partial-period" data-mode={active} data-ui-state={uiState} className={cn("grid w-full min-w-0 max-w-md gap-3 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
       <style>{"@keyframes cui-partial-period-flash{from{background-color:rgb(245 158 11 / .3)}}"}</style>
       <figcaption className="flex flex-wrap items-start justify-between gap-2">
         <span className="grid gap-0.5">
@@ -270,21 +280,38 @@ export function PartialPeriod({
         {showProjection && r.projected !== null && <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs border border-dashed border-primary/60" />{estimateLabel.charAt(0).toUpperCase() + estimateLabel.slice(1)}</span>}
       </div>
 
+      {partial && (
+        <div className="grid gap-2">
+          <div aria-hidden className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+              <span className="absolute inset-y-0 left-0 rounded-full bg-primary" style={{ width: values.pct }} />
+            </span>
+            <span className="font-mono tabular-nums">{values.pct}</span>
+          </div>
+          <RadiusDiff
+            leftLabel={fill(toDateLabel, values)}
+            rightLabel={fill(fullLabel, values)}
+            left={changeCell(fairChange, r.previousToDate, false)}
+            right={changeCell(fullChange, r.previousFull, true)}
+          />
+        </div>
+      )}
+
       <div aria-live="polite" className="grid gap-1.5 text-xs empty:hidden">
         {partial && !fair && (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{fill(warningText, values)}</span>
-              <button
-                type="button"
-                onClick={() => setMode("to-date")}
-                className="inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              >
-                {fill(fixLabel, values)}
-              </button>
-            </span>
-          </p>
+          <FieldNotice
+            state="warning"
+            action={
+              <>
+                <BlastRadiusChip label={`${currentLabel} · ${values.pct}`} />
+                <button type="button" onClick={() => setMode("to-date")} className={fieldFixClass}>
+                  {fill(fixLabel, values)}
+                </button>
+              </>
+            }
+          >
+            {fill(warningText, values)}
+          </FieldNotice>
         )}
         {showProjection && r.projected !== null && (
           <p className="text-muted-foreground">

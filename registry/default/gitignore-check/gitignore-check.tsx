@@ -3,10 +3,11 @@
 // Bollard UI — gitignore-check · MIT licence · https://bollard-ui.vercel.app/components/gitignore-check
 
 import * as React from "react"
-import { CircleAlert, CircleCheck, Copy, EyeOff, FileWarning, Info, TriangleAlert, WandSparkles } from "lucide-react"
+import { CircleCheck, Copy, EyeOff, FileWarning, Info, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { checkGitignore, checkIgnore, parseFileList, parseGitignore, sensitiveKind, toLines, untrackCommand, type GitignoreIssue } from "@/registry/default/gitignore-check/gitignore"
+import { BlastRadiusChip, FieldNotice, IrreversibilityMeter, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export { checkGitignore, checkIgnore, parseFileList, parseGitignore, patternToRegex, sensitiveKind, trimTrailingSpaces, untrackCommand, type FileEntry, type GitignoreIssue, type GitignoreIssueKind, type GitignoreRule, type IgnoreVerdict } from "@/registry/default/gitignore-check/gitignore"
 
@@ -60,14 +61,23 @@ export const GITIGNORE_CHECK_MESSAGES = {
 export type GitignoreCheckMessages = typeof GITIGNORE_CHECK_MESSAGES
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-const tones = { error: "text-red-700 dark:text-red-400", warning: "text-amber-700 dark:text-amber-400", info: "text-muted-foreground" }
-const icons = { error: CircleAlert, warning: TriangleAlert, info: Info }
 const fixClass = (error: boolean) =>
-  cn(
-    "inline-flex min-h-6 max-w-full items-center gap-1 rounded-md border px-2 text-left font-medium [overflow-wrap:anywhere] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50",
-    error ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
-  )
-const area = "w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-base leading-5 shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-xs dark:bg-input/30"
+  cn(fieldFixClass, "h-auto min-h-7 max-w-full text-left [overflow-wrap:anywhere] disabled:opacity-50", error && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")
+const area = cn(fieldControlClass, "h-auto resize-y py-2 font-mono leading-5 md:text-xs")
+/** How hard a miss is to undo once the file is committed, 0–1. */
+const GIT_RADIUS: Partial<Record<GitignoreIssue["kind"], number>> = {
+  tracked: 0.95,
+  "not-ignored": 0.8,
+  "dir-blocks-negation": 0.55,
+  "negation-overridden": 0.5,
+  "anchored-misses": 0.45,
+  "inline-comment": 0.4,
+  backslash: 0.35,
+  "dot-slash": 0.35,
+  "leading-space": 0.25,
+  "trailing-tab": 0.3,
+  "trailing-space": 0.15,
+}
 const SHOWN = 40
 
 function useSettled(text: string, delay = 900) {
@@ -151,6 +161,9 @@ export function GitignoreCheck({
   const verdicts = entries.map((entry) => ({ entry, verdict: checkIgnore(rules, entry.path) }))
   const summary = !text.trim() && !entries.length ? "" : counted.length ? fill(t.problems, { errors, warnings: counted.length - errors }) : t.clean
   const settled = useSettled(summary)
+  const uiState = mapFieldState({ failed: errors > 0, warning: counted.length > errors, passed: (!!text.trim() || entries.length > 0) && counted.length === 0 })
+  const radius = counted.reduce((max, issue) => Math.max(max, GIT_RADIUS[issue.kind] ?? (issue.severity === "error" ? 0.7 : 0.3)), 0)
+  const leaked = verdicts.filter(({ entry, verdict }) => !verdict.ignored && sensitiveKind(entry.path) !== undefined).length
 
   const update = (next: string) => {
     if (value === undefined) setInner(next)
@@ -204,7 +217,7 @@ export function GitignoreCheck({
   const describe = (issue: GitignoreIssue) => fill((t as Record<string, string>)[issue.kind] ?? "", { detail: issue.detail ?? "" })
 
   return (
-    <div data-slot="gitignore-check" className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    <div data-slot="gitignore-check" data-ui-state={uiState} className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
       <label htmlFor={inputId} className="w-fit font-mono font-medium">
         {t.label}
       </label>
@@ -221,6 +234,7 @@ export function GitignoreCheck({
         placeholder={t.placeholder}
         aria-invalid={errors > 0 || undefined}
         aria-describedby={[describedBy, `${inputId}-status`].filter(Boolean).join(" ")}
+        data-state={uiState === "idle" ? undefined : uiState}
         className={area}
         {...props}
       />
@@ -228,12 +242,7 @@ export function GitignoreCheck({
         {notice || settled}
       </span>
       <div id={`${inputId}-status`} className="mt-1.5 flex min-h-6 flex-wrap items-center justify-between gap-2 text-xs empty:hidden">
-        {summary && (
-          <span className={cn("flex items-center gap-1.5", counted.length ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
-            {counted.length ? <TriangleAlert aria-hidden className="size-3.5 text-amber-600 dark:text-amber-400" /> : <CircleCheck aria-hidden className="size-3.5" />}
-            {summary}
-          </span>
-        )}
+        {summary && <BlastRadiusChip tone={errors ? "failed" : counted.length ? "warning" : "passed"} label={summary} />}
         {fixable.length > 1 && (
           <button type="button" onClick={fixAll} className={fixClass(false)}>
             <WandSparkles aria-hidden className="size-3.5" />
@@ -241,41 +250,57 @@ export function GitignoreCheck({
           </button>
         )}
       </div>
+      {counted.length > 0 && <IrreversibilityMeter value={radius} label="Risk if this file is committed" />}
+      {leaked > 0 && <BlastRadiusChip tone="failed" label={`${leaked} sensitive ${leaked === 1 ? "path" : "paths"} still visible`} />}
       {issues.length > 0 && (
-        <ul ref={list} className="grid gap-1.5 text-xs">
+        <ul ref={list} className="grid gap-1 text-xs">
           {issues.map((issue, index) => {
-            const Icon = icons[issue.severity]
             const stuck = issue.kind === "tracked" ? (issue.detail ?? "").split("\n") : []
-            return (
-              <li key={`${issue.kind}-${issue.line ?? index}`} className={cn("flex gap-1.5", tones[issue.severity])}>
-                <span className="flex h-6 shrink-0 items-center">
-                  <Icon aria-hidden className="size-3.5" />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="min-w-0 py-1 [overflow-wrap:anywhere]">
-                    {issue.line !== undefined && (
-                      <button type="button" onClick={() => reveal(issue.line!)} aria-label={fill(t.selectLine, { line: issue.line + 1 })} className="mr-1 rounded font-mono whitespace-nowrap text-muted-foreground tabular-nums underline-offset-2 outline-none hover:text-foreground hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
-                        {fill(t.line, { line: issue.line + 1 })}
-                      </button>
-                    )}
-                    {describe(issue)}
-                    {issue.kind === "tracked" && issue.severity === "error" && <> {t.trackedSecret}</>}
-                  </span>
-                  {issue.fix !== undefined && (
-                    <button type="button" data-fix="" onClick={(event) => fix(issue, event.currentTarget)} className={fixClass(issue.severity === "error")}>
-                      {(t as Record<string, string>)[`fix-${issue.kind}`] ?? t.fix}
+            const body = (
+              <>
+                {issue.line !== undefined && (
+                  <button type="button" onClick={() => reveal(issue.line!)} aria-label={fill(t.selectLine, { line: issue.line + 1 })} className="mr-1 rounded font-mono whitespace-nowrap text-muted-foreground tabular-nums underline-offset-2 outline-none hover:text-foreground hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                    {fill(t.line, { line: issue.line + 1 })}
+                  </button>
+                )}
+                {describe(issue)}
+                {issue.kind === "tracked" && issue.severity === "error" && <> {t.trackedSecret}</>}
+              </>
+            )
+            const action = (
+              <>
+                {issue.fix !== undefined && (
+                  <button type="button" data-fix="" onClick={(event) => fix(issue, event.currentTarget)} className={fixClass(issue.severity === "error")}>
+                    {(t as Record<string, string>)[`fix-${issue.kind}`] ?? t.fix}
+                  </button>
+                )}
+                {stuck.length > 0 && (
+                  <span className="grid w-full min-w-0 gap-1.5">
+                    <code className="block rounded-md bg-muted px-2 py-1.5 font-mono text-foreground [overflow-wrap:anywhere] select-all">{untrackCommand(stuck)}</code>
+                    <button type="button" onClick={() => copy(untrackCommand(stuck))} className={cn(fixClass(issue.severity === "error"), "w-fit")}>
+                      {copied ? <CircleCheck aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
+                      {copied ? t.copied : t.copyCommand}
                     </button>
-                  )}
-                  {stuck.length > 0 && (
-                    <span className="grid w-full min-w-0 gap-1.5">
-                      <code className="block rounded-md bg-muted px-2 py-1.5 font-mono text-foreground [overflow-wrap:anywhere] select-all">{untrackCommand(stuck)}</code>
-                      <button type="button" onClick={() => copy(untrackCommand(stuck))} className={cn(fixClass(issue.severity === "error"), "w-fit")}>
-                        {copied ? <CircleCheck aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
-                        {copied ? t.copied : t.copyCommand}
-                      </button>
+                  </span>
+                )}
+              </>
+            )
+            const hasAction = issue.fix !== undefined || stuck.length > 0
+            return (
+              <li key={`${issue.kind}-${issue.line ?? index}`}>
+                {issue.severity === "info" ? (
+                  <div className="flex items-start gap-2.5 py-1 text-muted-foreground">
+                    <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{body}</span>
+                      {hasAction ? action : null}
                     </span>
-                  )}
-                </span>
+                  </div>
+                ) : (
+                  <FieldNotice state={issue.severity === "error" ? "failed" : "warning"} action={hasAction ? action : undefined}>
+                    {body}
+                  </FieldNotice>
+                )}
               </li>
             )
           })}
@@ -307,13 +332,20 @@ export function GitignoreCheck({
                   : verdict.rule
                     ? fill(t.includedBy, { line: verdict.rule.line + 1, rule: ruleText(verdict.rule.line) })
                     : t.kept
-                const Icon = risky ? FileWarning : verdict.ignored ? EyeOff : CircleCheck
                 return (
-                  <li key={entry.path} className={cn("grid grid-cols-[auto_minmax(0,1fr)] gap-x-1.5", risky ? "text-red-700 dark:text-red-400" : stuck ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
-                    <Icon aria-hidden className="mt-0.5 size-3.5" />
-                    <span className="min-w-0 [overflow-wrap:anywhere]">
-                      <span className={cn("font-mono", !verdict.ignored && !risky && "text-foreground")}>{entry.path}</span> · {stuck ? t.stillTracked : reason}
-                    </span>
+                  <li key={entry.path}>
+                    {risky || stuck ? (
+                      <FieldNotice state={risky ? "failed" : "warning"} icon={risky ? <FileWarning /> : <EyeOff />}>
+                        <span className="font-mono">{entry.path}</span> · {stuck ? t.stillTracked : reason}
+                      </FieldNotice>
+                    ) : (
+                      <span className="flex items-start gap-1.5 py-0.5 text-muted-foreground">
+                        {verdict.ignored ? <EyeOff aria-hidden className="mt-0.5 size-3.5" /> : <CircleCheck aria-hidden className="mt-0.5 size-3.5" />}
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          <span className={cn("font-mono", !verdict.ignored && "text-foreground")}>{entry.path}</span> · {reason}
+                        </span>
+                      </span>
+                    )}
                   </li>
                 )
               })}

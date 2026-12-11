@@ -6,6 +6,7 @@ import * as React from "react"
 import { LoaderCircle, Lock, LockOpen } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 interface ZoneContext {
   unlocked: boolean
@@ -127,6 +128,7 @@ export function DangerZone({
       ref={rootRef}
       data-slot="danger-zone"
       data-state={unlocked ? "unlocked" : "locked"}
+      data-ui-state={mapFieldState({ failed: unlocked, warning: nudged || !unlocked })}
       aria-labelledby={titleId}
       // Focusable so a click on plain text inside keeps focus in the zone instead of locking it.
       tabIndex={-1}
@@ -163,15 +165,14 @@ export function DangerZone({
           <h3 id={titleId} className="font-medium">
             {title}
           </h3>
-          <p
-            aria-live="polite"
-            className={cn(
-              "text-xs",
-              unlocked ? "text-red-900/75 dark:text-red-100/75" : nudged ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
-            )}
-          >
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <BlastRadiusChip tone={unlocked ? "failed" : "warning"} label={`${count} destructive ${count === 1 ? "action" : "actions"}`} />
+          </div>
+          <div aria-live="polite" className="mt-1">
+            <ConsequenceSentence state={unlocked ? "failed" : nudged ? "warning" : "passed"}>
               {(unlocked ? unlockedText : nudged ? nudgeText : lockedText).replace("{count}", String(count)).replace("{seconds}", String(remaining))}
-            </p>
+            </ConsequenceSentence>
+          </div>
           </div>
         </div>
         <button
@@ -242,12 +243,18 @@ export function DangerZoneAction({
   }
 
   return (
-    <li data-slot="danger-zone-action" className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3", className)} {...props}>
+    <li
+      data-slot="danger-zone-action"
+      data-ui-state={mapFieldState({ pending, failed: !locked, warning: locked })}
+      className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3", className)}
+      {...props}
+    >
       <div className="min-w-0 flex-1 basis-52">
         <p className="text-sm font-medium">{title}</p>
-        <p id={descriptionId} className="text-xs text-muted-foreground">
-          {consequence}
-        </p>
+        <div id={descriptionId} className="mt-1 space-y-1">
+          <ConsequenceSentence state={locked ? "warning" : "failed"}>{consequence}</ConsequenceSentence>
+          {locked && <BlastRadiusChip tone="warning" label="Locked until the zone is unlocked" />}
+        </div>
       </div>
       <button
         type="button"

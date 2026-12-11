@@ -3,9 +3,15 @@
 // Bollard UI — yaml-field · MIT licence · https://bollard-ui.vercel.app/components/yaml-field
 
 import * as React from "react"
-import { CircleCheck, TriangleAlert } from "lucide-react"
-
 import { cn } from "@/lib/utils"
+import {
+  ConsequenceSentence,
+  FieldHazardStatus,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkYaml, fixYaml, type YamlIssue, type YamlMistake } from "./yaml-rules"
 
 export { checkYaml, fixYaml, readsAs } from "./yaml-rules"
@@ -51,13 +57,16 @@ export interface YamlFieldProps
   firstLabel?: string
   /** Shown when more problems exist than `maxShown`; `{count}` is filled in. */
   moreLabel?: string
+  /** Column headings of the parsed-meaning overlay. */
+  wroteLabel?: string
+  readsLabel?: string
+  /** Sentence under the overlay; `{count}` is filled in. */
+  meaningMessage?: string
 }
 
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 const linkClass =
   "h-6 rounded-md px-1.5 font-medium underline-offset-2 hover:underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-const keyframes = `@keyframes cui-yaml-field-reads{0%{transform:translateX(-4px);opacity:0}100%{transform:none;opacity:1}}`
 
 /**
  * A YAML textarea that catches the config mistakes that load without an error and break later:
@@ -80,6 +89,9 @@ export function YamlField({
   fixLabels,
   firstLabel = "Go to line {line}",
   moreLabel = "+{count} more",
+  wroteLabel = "You wrote",
+  readsLabel = "Loader will read",
+  meaningMessage = "{count} won't mean what you typed once the file loads.",
   id,
   className,
   rows = 8,
@@ -106,6 +118,8 @@ export function YamlField({
   const quotable = shown.filter((issue) => QUOTABLE.includes(issue.mistake))
   const labels = { ...DEFAULT_FIX_LABELS, ...fixLabels }
   const plural = (n: number) => (n === 1 ? "1 value" : `${n} values`)
+  const ghosts = shown.filter((issue) => issue.reads)
+  const uiState = mapFieldState({ warning: shown.length > 0, passed: !!text.trim() && settled === text && issues.length === 0 })
 
   const update = (next: string, settle = true) => {
     if (value === undefined) setInner(next)
@@ -127,8 +141,7 @@ export function YamlField({
   }
 
   return (
-    <div data-slot="yaml-field" className={cn("grid w-full max-w-md gap-1.5", className)}>
-      <style>{keyframes}</style>
+    <div data-slot="yaml-field" data-ui-state={uiState} className={cn("grid w-full max-w-md gap-1.5", className)}>
       <label htmlFor={fieldId} className="w-fit text-sm font-medium">
         {label}
       </label>
@@ -148,52 +161,69 @@ export function YamlField({
         }}
         aria-describedby={`${fieldId}-status`}
         data-warning={shown.length ? "" : undefined}
-        className="w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-sm leading-5 shadow-xs transition-[color,box-shadow] outline-none [tab-size:2] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto resize-y py-2 font-mono leading-5 [tab-size:2] md:text-sm")}
         {...props}
       />
       <div id={`${fieldId}-status`} aria-live="polite" className="text-xs">
         {shown.length ? (
-          <div className="grid gap-1.5">
-            <div className="flex min-h-6 flex-wrap items-center justify-between gap-2 text-amber-700 dark:text-amber-400">
-              <span className="flex items-center gap-1.5 font-medium">
-                <TriangleAlert aria-hidden className="size-3.5" />
-                {summary.replace("{count}", shown.length === 1 ? "1 spot" : `${shown.length} spots`)}
-              </span>
+          <div className="grid gap-2">
+            <FieldHazardStatus state="warning" title={summary.replace("{count}", shown.length === 1 ? "1 spot" : `${shown.length} spots`)}>
               {quotable.length > 1 ? (
-                <button type="button" onClick={() => update(fixYaml(text, quotable))} className={fixClass}>
+                <button type="button" onClick={() => update(fixYaml(text, quotable))} className={cn(fixClass, "mt-2")}>
                   {quoteAllLabel.replace("{count}", plural(quotable.length))}
                 </button>
               ) : null}
-            </div>
-            <ul className="divide-y overflow-hidden rounded-md border bg-muted/30">
-              {shown.slice(0, maxShown).map((issue: YamlIssue) => (
-                <li key={`${issue.mistake}-${issue.index}`} className="flex gap-2 px-2.5 py-1.5">
-                  <button
-                    type="button"
-                    onClick={() => select(issue.index, issue.index + issue.length)}
-                    aria-label={`Line ${issue.line}, column ${issue.column}`}
-                    className="h-6 shrink-0 rounded-sm font-mono text-[11px] text-muted-foreground tabular-nums hover:text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                  >
-                    {issue.line}:{issue.column}
-                  </button>
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-amber-800 dark:text-amber-300">
-                    <span className="py-1">{issue.message}</span>
-                    {issue.reads ? (
-                      <code key={issue.reads} className="rounded border border-amber-500/30 bg-background px-1.5 py-0.5 font-mono text-[11px] text-foreground motion-safe:animate-[cui-yaml-field-reads_250ms_ease-out]">
-                        {text.slice(issue.index, issue.index + issue.length)} → {issue.reads}
-                      </code>
-                    ) : null}
-                    {issue.fix && labels[issue.mistake] ? (
-                      <button type="button" onClick={() => update(fixYaml(text, [issue]))} className={fixClass}>
-                        {labels[issue.mistake]}
-                      </button>
-                    ) : null}
-                    {issue.firstLine ? (
-                      <button type="button" onClick={() => selectLine(issue.firstLine!)} className={linkClass}>
-                        {firstLabel.replace("{line}", String(issue.firstLine))}
-                      </button>
-                    ) : null}
+            </FieldHazardStatus>
+            {ghosts.length > 0 && (
+              <div data-meaning-overlay="" className="grid gap-1.5 rounded-lg bg-muted/40 p-2.5">
+                <div role="table" aria-label={`${wroteLabel} / ${readsLabel}`} className="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-1 font-mono text-[11px]">
+                  <div role="row" className="contents font-sans text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                    <span role="columnheader" />
+                    <span role="columnheader">{wroteLabel}</span>
+                    <span role="columnheader">{readsLabel}</span>
                   </div>
+                  {ghosts.map((issue) => (
+                    <div role="row" key={`ghost-${issue.index}`} className="contents">
+                      <span role="cell" className="tabular-nums text-muted-foreground">{issue.line}</span>
+                      <span role="cell" className="min-w-0 truncate">{text.slice(issue.index, issue.index + issue.length)}</span>
+                      <span role="cell" className="min-w-0 truncate font-medium text-amber-900 underline decoration-amber-500 decoration-dotted underline-offset-2 dark:text-amber-100">{issue.reads}</span>
+                    </div>
+                  ))}
+                </div>
+                <ConsequenceSentence>{meaningMessage.replace("{count}", plural(ghosts.length))}</ConsequenceSentence>
+              </div>
+            )}
+            <ul className="grid gap-1">
+              {shown.slice(0, maxShown).map((issue: YamlIssue) => (
+                <li key={`${issue.mistake}-${issue.index}`}>
+                  <FieldNotice
+                    state="warning"
+                    action={
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        {issue.fix && labels[issue.mistake] ? (
+                          <button type="button" onClick={() => update(fixYaml(text, [issue]))} className={fixClass}>
+                            {labels[issue.mistake]}
+                          </button>
+                        ) : null}
+                        {issue.firstLine ? (
+                          <button type="button" onClick={() => selectLine(issue.firstLine!)} className={linkClass}>
+                            {firstLabel.replace("{line}", String(issue.firstLine))}
+                          </button>
+                        ) : null}
+                      </span>
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => select(issue.index, issue.index + issue.length)}
+                      aria-label={`Line ${issue.line}, column ${issue.column}`}
+                      className="mr-1.5 rounded-sm font-mono text-[11px] text-muted-foreground tabular-nums hover:text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    >
+                      {issue.line}:{issue.column}
+                    </button>
+                    {issue.message}
+                  </FieldNotice>
                 </li>
               ))}
             </ul>
@@ -202,10 +232,7 @@ export function YamlField({
             ) : null}
           </div>
         ) : text.trim() && settled === text ? (
-          <p className="mt-1.5 flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-            <CircleCheck aria-hidden className="size-3.5" />
-            {validMessage}
-          </p>
+          <FieldNotice state="passed" className="mt-1.5">{validMessage}</FieldNotice>
         ) : hint && !text.trim() ? (
           <p className="mt-1.5 text-muted-foreground">{hint}</p>
         ) : null}

@@ -21,6 +21,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Post cut off or SMS costs double",
   "mistakes": [
     "character limit tweet",

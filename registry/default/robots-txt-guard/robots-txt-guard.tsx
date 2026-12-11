@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, CircleX, Info, TriangleAlert, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { applyRobotsFix, checkRobots, testRobots, type RobotsIssue } from "@/registry/default/robots-txt-guard/check-robots"
 
 export { applyRobotsFix, checkRobots, decide, parseRobots, robotsPatternMatches, rulesFor, testRobots, type RobotsContext, type RobotsGroup, type RobotsIssue, type RobotsIssueKind, type RobotsRule, type RobotsTestCode } from "@/registry/default/robots-txt-guard/check-robots"
@@ -67,7 +75,7 @@ const fixClass = (error: boolean) =>
     "inline-flex min-h-6 max-w-full items-center gap-1 rounded-md border px-2 text-left font-medium [overflow-wrap:anywhere] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
     error ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
   )
-const field = "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+const field = fieldControlClass
 
 /** Announces `text` only after typing settles, so screen readers don't chatter on every keystroke. */
 function useSettled(text: string, delay = 900) {
@@ -192,8 +200,24 @@ export function RobotsTxtGuard({
     </button>
   )
 
-  return (
-    <div data-slot="robots-txt-guard" className={cn("grid w-full grid-cols-[minmax(0,1fr)] max-w-xl min-w-0 gap-1.5 text-sm", className)}>
+    const uiState = mapFieldState({ pending: false, failed: (Array.isArray(errors) ? errors.length > 0 : typeof errors === "number" ? errors > 0 : !!errors), warning: (Array.isArray(issues) ? issues.length > 0 : typeof issues === "number" ? issues > 0 : !!issues), passed: (typeof text === "string" ? text.trim().length > 0 : !!text) && !((Array.isArray(errors) ? errors.length > 0 : typeof errors === "number" ? errors > 0 : !!errors) || (Array.isArray(issues) ? issues.length > 0 : typeof issues === "number" ? issues > 0 : !!issues)) })
+return (
+    <div data-ui-state={uiState} data-slot="robots-txt-guard" className={cn("grid w-full grid-cols-[minmax(0,1fr)] max-w-xl min-w-0 gap-1.5 text-sm", className)}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <label htmlFor={inputId} className="font-mono font-medium">
           {t.label}

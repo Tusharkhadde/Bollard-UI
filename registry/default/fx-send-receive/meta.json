@@ -23,8 +23,7 @@
   ],
   "server": "Re-quote the rate and fees on the server and charge against that server quote, with an idempotency key on the transfer.",
   "dependencies": [
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "stops": "Helps prevent an invoice being paid short after fees",
   "mistakes": [
@@ -52,5 +51,8 @@
   ],
   "fields": [
     "amount"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

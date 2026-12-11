@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleSlash, DatabaseZap, FlaskConical, LoaderCircle, MessageSquareText, Shuffle, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type ExperimentStage = "experimental" | "beta" | "preview"
 export type RiskKind = "data" | "change" | "removal"
@@ -161,10 +162,12 @@ export function ExperimentalBadge({
   }
 
   const title = heading.replace("{feature}", feature).replace("{stage}", stageLabels[stage].toLowerCase())
+  const uiState = mapFieldState({ pending, failed: error, warning: true })
 
   return (
     <span
       data-slot="experimental-badge"
+      data-ui-state={uiState}
       data-stage={stage}
       data-state={open ? "open" : "closed"}
       className={cn("inline-flex align-middle", className)}
@@ -192,6 +195,15 @@ export function ExperimentalBadge({
       >
         <style>{"@keyframes cui-experimental-badge-in{from{opacity:0;transform:scale(.96) translateY(-4px)}}"}</style>
         <p className="font-medium">{title}</p>
+        <div data-slot="experimental-badge-radius" className="mt-2 grid gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
+            <BlastRadiusChip tone="neutral" label="People · you, trying this" />
+            <BlastRadiusChip tone="neutral" label="Money · may change" />
+            <BlastRadiusChip label={`Env · ${stage}`} />
+            <BlastRadiusChip tone="neutral" label="Time · can change or disappear" />
+          </div>
+          <ConsequenceSentence>{title}</ConsequenceSentence>
+        </div>
         <ul className="mt-2 space-y-1.5">
           {risks.map((risk) => {
             const Icon = riskIcons[risk.kind]

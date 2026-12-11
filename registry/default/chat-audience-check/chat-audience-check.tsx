@@ -6,6 +6,7 @@ import * as React from "react"
 import { Building2, Check, LoaderCircle, SendHorizontal, ShieldAlert, UserRoundSearch, Users, UserX } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { DEFAULT_CHAT_SENSITIVE_TERMS, findSensitive, flagMembers, type ChatMember, type FlaggedMember } from "./audience"
 
 export * from "./audience"
@@ -211,8 +212,18 @@ export function ChatAudienceCheck({
     }
   }
 
+  const uiState = mapFieldState({ warning: true })
   return (
-    <div data-slot="chat-audience-check" data-state={armed ? "confirming" : state} className={cn("grid w-full min-w-0 max-w-md grid-cols-1 gap-2 text-sm", className)} {...props}>
+    <div data-slot="chat-audience-check" data-ui-state={uiState} data-state={armed ? "confirming" : state} className={cn("grid w-full min-w-0 max-w-md grid-cols-1 gap-2 text-sm", className)} {...props}>
+      <div data-slot="chat-audience-check-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · everyone who can read this room" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · this chat" />
+          <BlastRadiusChip tone="warning" label="Time · as soon as you send" />
+        </div>
+        <ConsequenceSentence state="warning">The message reaches the whole audience, not just who you pictured.</ConsequenceSentence>
+      </div>
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <Users aria-hidden className="size-3.5" />
         <span>{t.audience(readers)}</span>

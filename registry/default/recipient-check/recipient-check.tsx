@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleAlert, TriangleAlert, Undo2, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface Recipient {
   email: string
@@ -209,8 +210,18 @@ export function RecipientCheck({
   const last = recipients[recipients.length - 1]
   const link = "rounded-sm text-xs font-medium underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
+  const uiState = mapFieldState({ warning: external.length > 0, passed: recipients.length > 0 && external.length === 0 })
   return (
-    <div data-slot="recipient-check" className={cn("w-full max-w-lg", className)} {...props}>
+    <div data-slot="recipient-check" data-ui-state={uiState} className={cn("w-full max-w-lg", className)} {...props}>
+      <div data-slot="recipient-check-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the people in the To line" />
+          <BlastRadiusChip tone="neutral" label="Money · what you are sending them" />
+          <BlastRadiusChip tone="warning" label="Env · this message" />
+          <BlastRadiusChip tone="warning" label="Time · on send" />
+        </div>
+        <ConsequenceSentence state="warning">Check who actually receives this.</ConsequenceSentence>
+      </div>
       <div
         onClick={() => inputRef.current?.focus()}
         className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border bg-transparent px-2 py-1 shadow-xs focus-within:ring-[3px] focus-within:ring-ring/50 has-aria-invalid:border-destructive dark:bg-input/30"

@@ -5,9 +5,13 @@
 import * as React from "react"
 import NumberFlow from "@number-flow/react"
 import { CircleAlert, Undo2, X } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+
+const KEYFRAMES =
+  "@keyframes cui-undo-toast-in{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}" +
+  "@keyframes cui-undo-toast-shake{0%,100%{transform:none}25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}"
 
 /**
  * Deferred actions with an undo window.
@@ -27,10 +31,8 @@ import { cn } from "@/lib/utils"
  * a toast says the action didn't go through. Commits fired by leaving the page
  * can't be awaited, so use `fetch(..., { keepalive: true })` or `sendBeacon` there.
  *
- * Motion explains each outcome: toasts spring in and the stack reflows
- * smoothly, an undone toast rewinds out to the left, a committed one settles
- * down and away, and a failed commit arrives with a shake. The seconds in the
- * ring roll down with NumberFlow. Reduced motion turns all of it into fades.
+ * Toasts fade in, a failed commit shakes, and the seconds in the ring roll
+ * down with NumberFlow. Reduced motion drops the fade and the shake.
  */
 
 export interface UndoableOptions {
@@ -127,29 +129,20 @@ interface ItemProps {
   dismissLabel: string
 }
 
-const spring = { type: "spring", stiffness: 520, damping: 38 } as const
-
-/** Enter, reflow and outcome-specific exit for one toast. */
+/** Enter for one toast. Leaving the list removes it; a failed commit shakes. */
 function Animated({ id, failed, children }: { id: number; failed?: boolean; children: React.ReactNode }) {
-  const reduce = useReducedMotion()
   React.useEffect(() => () => void outcomes.delete(id), [id])
   return (
-    <motion.div
-      layout={!reduce}
-      className="w-full"
-      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.96 }}
-      animate={reduce ? { opacity: 1 } : failed ? { opacity: 1, y: 0, scale: 1, x: [0, -6, 6, -3, 0] } : { opacity: 1, y: 0, scale: 1 }}
-      exit={
-        reduce
-          ? { opacity: 0, transition: { duration: 0.15 } }
-          : outcomes.get(id) === "undo"
-            ? { opacity: 0, x: -40, transition: { duration: 0.2 } }
-            : { opacity: 0, y: 10, scale: 0.96, transition: { duration: 0.2 } }
-      }
-      transition={spring}
+    <div
+      className={cn(
+        "w-full",
+        failed
+          ? "motion-safe:animate-[cui-undo-toast-shake_320ms_ease-out]"
+          : "motion-safe:animate-[cui-undo-toast-in_280ms_ease-out]",
+      )}
     >
       {children}
-    </motion.div>
+    </div>
   )
 }
 
@@ -179,13 +172,15 @@ function UndoToastItem({ item, undoLabel, hotkey, failedText, dismissLabel }: It
       <div
         data-slot="undo-toast"
         data-state="failed"
+        data-ui-state={mapFieldState({ failed: true })}
         role="alert"
         className="pointer-events-auto flex w-full items-center gap-3 rounded-lg border border-red-500/40 bg-popover py-2 pr-2 pl-3 text-sm text-popover-foreground shadow-lg"
       >
         <CircleAlert aria-hidden className="size-5 shrink-0 text-red-600 dark:text-red-400" />
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1 space-y-1">
           <span className="block truncate text-muted-foreground line-through">{item.message}</span>
-          <span className="block">{item.failedMessage ?? failedText}</span>
+          <FieldNotice state="failed">{item.failedMessage ?? failedText}</FieldNotice>
+          <BlastRadiusChip tone="failed" label={typeof item.message === "string" ? item.message : "Change put back"} />
         </span>
         <button
           type="button"
@@ -203,6 +198,7 @@ function UndoToastItem({ item, undoLabel, hotkey, failedText, dismissLabel }: It
     <div
       data-slot="undo-toast"
       data-state={paused ? "paused" : "running"}
+      data-ui-state={mapFieldState({ warning: true, pending: !paused && remaining > 0 })}
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -225,7 +221,10 @@ function UndoToastItem({ item, undoLabel, hotkey, failedText, dismissLabel }: It
         </svg>
         <NumberFlow value={Math.ceil(remaining / 1000)} trend={-1} className="text-[10px] font-semibold tabular-nums" />
       </span>
-      <span className="min-w-0 flex-1 truncate">{item.message}</span>
+      <span className="min-w-0 flex-1 space-y-1">
+        <ConsequenceSentence state="warning" className="truncate">{item.message}</ConsequenceSentence>
+        <BlastRadiusChip tone="warning" label={`${Math.ceil(remaining / 1000)}s to take this back`} />
+      </span>
       <button
         type="button"
         aria-keyshortcuts={hotkey ? "Control+Z Meta+Z" : undefined}
@@ -300,6 +299,10 @@ export function UndoToaster({
     // The live region exists before any toast mounts, so new messages are announced.
     <section
       data-slot="undo-toaster"
+      data-ui-state={mapFieldState({
+        failed: list.some((item) => item.failed),
+        warning: list.some((item) => !item.failed),
+      })}
       aria-label={ariaLabel}
       aria-live="polite"
       className={cn(
@@ -308,13 +311,12 @@ export function UndoToaster({
       )}
       {...props}
     >
-      <AnimatePresence initial={false} mode="popLayout">
-        {list.map((item) => (
-          <Animated key={`${item.id}${item.failed ? "-failed" : ""}`} id={item.id} failed={item.failed}>
-            <UndoToastItem item={item} undoLabel={undoLabel} hotkey={hotkey} failedText={failedText} dismissLabel={dismissLabel} />
-          </Animated>
-        ))}
-      </AnimatePresence>
+      <style>{KEYFRAMES}</style>
+      {list.map((item) => (
+        <Animated key={`${item.id}${item.failed ? "-failed" : ""}`} id={item.id} failed={item.failed}>
+          <UndoToastItem item={item} undoLabel={undoLabel} hotkey={hotkey} failedText={failedText} dismissLabel={dismissLabel} />
+        </Animated>
+      ))}
     </section>
   )
 }

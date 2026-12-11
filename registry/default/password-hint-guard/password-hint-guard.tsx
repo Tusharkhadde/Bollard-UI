@@ -3,9 +3,14 @@
 // Bollard UI — password-hint-guard · MIT licence · https://bollard-ui.vercel.app/components/password-hint-guard
 
 import * as React from "react"
-import { ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react"
-
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { findHintLeak, removeLeak, type HintLeak } from "./hint-leak"
 
 export * from "./hint-leak"
@@ -25,6 +30,12 @@ export const PASSWORD_HINT_MESSAGES = {
   remove: "Remove “{match}”",
   clear: "Clear it",
   safe: "Doesn't give your password away.",
+  /** Chips naming how much leaks and to whom. */
+  exposedWhole: "Whole password exposed",
+  exposedPart: "{length} of {total} characters exposed",
+  exposedReuse: "Reuse disclosed",
+  audienceHint: "Shown to anyone at sign-in",
+  audienceAnswer: "Known to anyone who can guess it",
 }
 
 const fill = (s: string, d: Record<string, string>) => s.replace(/\{(\w+)\}/g, (m, k: string) => d[k] ?? m)
@@ -117,9 +128,18 @@ export function PasswordHintGuard({
         ? fill(answer ? t.partAnswer : t.part, { length: String(shown.length), total: String(shown.total) })
         : t.reuse
   const short = match.length > 24 ? `${match.slice(0, 22)}…` : match
+  const isSafe = Boolean(!shown && hint.trim() && password && settled === hint)
+  const uiState = mapFieldState({ failed: Boolean(shown && severe), warning: Boolean(shown), passed: isSafe })
+  const exposed = !shown
+    ? ""
+    : shown.kind === "whole"
+      ? t.exposedWhole
+      : shown.kind === "part"
+        ? fill(t.exposedPart, { length: String(shown.length), total: String(shown.total) })
+        : t.exposedReuse
 
   return (
-    <div data-slot="password-hint-guard" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="password-hint-guard" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label ?? (answer ? t.answerLabel : t.hintLabel)}</label>
       <input
         ref={inputRef}
@@ -135,41 +155,52 @@ export function PasswordHintGuard({
         aria-describedby={[`${inputId}-status`, describedBy].filter(Boolean).join(" ")}
         aria-invalid={severe || undefined}
         data-warning={shown && !severe ? "" : undefined}
-        className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={fieldControlClass}
         {...props}
       />
-      <div id={`${inputId}-status`} aria-live="polite" className="min-h-6 text-xs">
+      <div id={`${inputId}-status`} aria-live="polite" className="min-h-7 space-y-1.5 text-xs">
         {shown ? (
-          <p
-            role={severe ? "alert" : undefined}
-            className={cn("flex gap-1.5", severe ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400")}
-          >
-            <span className="flex h-6 shrink-0 items-center">
-              {severe ? <ShieldAlert aria-hidden className="size-3.5" /> : <TriangleAlert aria-hidden className="size-3.5" />}
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{message}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  update(fixed, true)
-                  inputRef.current?.focus()
-                }}
+          <div role={severe ? "alert" : undefined} className="space-y-1.5">
+            <p
+              aria-hidden
+              className="rounded-md bg-muted/40 px-2.5 py-1.5 font-mono text-[12px] leading-relaxed [overflow-wrap:anywhere]"
+            >
+              <span className="text-muted-foreground">{hint.slice(0, shown.start)}</span>
+              <mark
                 className={cn(
-                  "inline-flex h-6 max-w-full items-center gap-1 rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                  severe
-                    ? "border-red-500/40 text-red-900 hover:bg-red-500/10 dark:text-red-200"
-                    : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200"
+                  "rounded-sm px-0.5 text-foreground line-through decoration-2",
+                  severe ? "bg-red-500/15 decoration-red-600/80" : "bg-amber-500/20 decoration-amber-600/80",
                 )}
               >
-                <span className="truncate">{fixed ? fill(t.remove, { match: short }) : t.clear}</span>
-              </button>
-            </span>
-          </p>
-        ) : hint.trim() && password && settled === hint ? (
-          <p className="flex items-center gap-1.5 py-1 text-emerald-700 dark:text-emerald-400">
-            <ShieldCheck aria-hidden className="size-3.5" /> {t.safe}
-          </p>
+                {match}
+              </mark>
+              <span className="text-muted-foreground">{hint.slice(shown.end)}</span>
+            </p>
+            <FieldNotice
+              state={severe ? "failed" : "warning"}
+              action={
+                <button
+                  type="button"
+                  onClick={() => {
+                    update(fixed, true)
+                    inputRef.current?.focus()
+                  }}
+                  className={cn(fieldFixClass, "max-w-full", severe && "border-red-500/40 text-red-900 hover:bg-red-500/10 dark:text-red-100")}
+                >
+                  <span className="truncate">{fixed ? fill(t.remove, { match: short }) : t.clear}</span>
+                </button>
+              }
+            >
+              {message}
+            </FieldNotice>
+            <div className="flex flex-wrap gap-1.5 pl-3">
+              <BlastRadiusChip label={exposed} tone={severe ? "failed" : "warning"} />
+              <BlastRadiusChip label={answer ? t.audienceAnswer : t.audienceHint} tone="neutral" />
+            </div>
+          </div>
+        ) : isSafe ? (
+          <FieldNotice state="passed">{t.safe}</FieldNotice>
         ) : (
           <p className="py-1 text-muted-foreground">{answer ? t.answerHelp : t.hintHelp}</p>
         )}

@@ -5,9 +5,17 @@
 import * as React from "react"
 import { autoUpdate, flip, offset, shift, size, useFloating } from "@floating-ui/react"
 import { CircleCheck, CircleDashed, Loader2, Undo2 } from "lucide-react"
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
+
 import { matchTyped, rankOptions, type ComboOption } from "./match"
 
 export { editDistance, foldText, matchTyped, rankOptions, type ComboOption, type TypedMatch } from "./match"
@@ -32,6 +40,12 @@ export const COMMIT_COMBOBOX_MESSAGES = {
   loading: "Searching…",
   empty: "No matches",
   failed: "Couldn't load suggestions. Keep typing to retry.",
+  /** Chip beside typed text that is not a pick. */
+  notSaved: "Not saved",
+  /** Left column when a pick was typed over. */
+  wasPicked: "Was picked",
+  /** Right column when a pick was typed over. */
+  nowTyped: "Typed, not saved",
 }
 export type CommitComboboxMessages = typeof COMMIT_COMBOBOX_MESSAGES
 
@@ -56,8 +70,7 @@ export interface CommitComboboxProps extends Omit<React.ComponentProps<"input">,
 
 type Issue = { text: string; exact: ComboOption[]; near: ComboOption[] }
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m)
-const chipClass =
-  "inline-flex h-6 max-w-full items-center truncate rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const enter = "transition-[opacity,translate] duration-150 starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none"
 
 /**
  * A pick-from-list field that never lets typed text pass for a pick. Text left unpicked is
@@ -80,7 +93,6 @@ export function CommitCombobox({
   ...props
 }: CommitComboboxProps) {
   const say = { ...COMMIT_COMBOBOX_MESSAGES, ...messages }
-  const reduce = useReducedMotion()
   const [inner, setInner] = React.useState(defaultValue)
   const picked = value === undefined ? inner : value
   const [text, setText] = React.useState(defaultInputValue ?? picked?.label ?? "")
@@ -172,6 +184,7 @@ export function CommitCombobox({
     open,
     placement: "bottom-start",
     strategy: "fixed",
+    transform: false,
     whileElementsMounted: autoUpdate,
     middleware: [
       offset(4),
@@ -199,10 +212,11 @@ export function CommitCombobox({
         ? fill(say.drifted, { label: dropped.label })
         : say.notPicked
   const warn = !committed && (!!issue || !!dropped)
-  const slide = reduce ? { initial: false as const } : { initial: { opacity: 0, y: -4 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 }, transition: { type: "spring" as const, stiffness: 480, damping: 34 } }
+  const uiState = mapFieldState({ pending: remote.state === "loading", warning: warn, passed: committed })
+  const pickLabel = committed ? (auto ? say.autoPicked : say.picked).split("{label}") : []
 
   return (
-    <div data-slot="commit-combobox" className={cn("grid w-full max-w-sm min-w-0 gap-1.5", className)}>
+    <div data-slot="commit-combobox" data-ui-state={uiState} className={cn("grid w-full max-w-sm min-w-0 gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
       <div ref={refs.setReference} className="relative">
         <input
@@ -235,7 +249,8 @@ export function CommitCombobox({
           onBlur={settle}
           onKeyDown={handleKeyDown}
           data-warning={warn ? "" : undefined}
-          className="h-9 w-full min-w-0 rounded-md border bg-transparent pr-9 pl-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
+          data-state={warn ? "warning" : committed ? "passed" : undefined}
+          className={cn(fieldControlClass, "pr-9")}
           {...props}
         />
         <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
@@ -248,16 +263,14 @@ export function CommitCombobox({
           )}
         </span>
       </div>
-      <AnimatePresence>
-        {showList && (
-          <motion.ul
+      {showList && (
+          <ul
             ref={refs.setFloating}
             style={floatingStyles}
             id={listId}
             role="listbox"
             aria-label={label}
-            {...slide}
-            className="z-50 overflow-auto rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+            className={cn("z-50 overflow-auto rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-md", enter)}
           >
             {results.map((option, index) => (
               <li
@@ -278,50 +291,65 @@ export function CommitCombobox({
                 {remote.state === "loading" ? say.loading : remote.state === "error" ? say.failed : say.empty}
               </li>
             )}
-          </motion.ul>
-        )}
-      </AnimatePresence>
-      <LayoutGroup id={inputId}>
-        <div id={`${inputId}-status`} aria-live="polite" className="grid min-h-6 gap-1 text-xs">
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.p
-              key={status}
-              {...slide}
-              className={cn("flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1", committed ? "text-emerald-700 dark:text-emerald-400" : warn ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}
-            >
-              {committed ? (
-                <span className="py-1 [overflow-wrap:anywhere]">
-                  {(auto ? say.autoPicked : say.picked).split("{label}")[0]}
-                  <motion.span layoutId={reduce ? undefined : `${inputId}-${picked.value}`} className="inline-block font-semibold">
-                    {picked.label}
-                  </motion.span>
-                  {(auto ? say.autoPicked : say.picked).split("{label}")[1]}
+          </ul>
+      )}
+      <div id={`${inputId}-status`} aria-live="polite" className="grid min-h-6 gap-1.5 text-xs">
+        <div key={status} className={cn("grid gap-1.5", enter)}>
+          {committed ? (
+            <FieldNotice state="passed">
+              {pickLabel[0]}
+              <span className="font-semibold">{picked.label}</span>
+              {pickLabel[1]}
+            </FieldNotice>
+          ) : issue ? (
+            <FieldNotice
+              state="warning"
+              action={
+                <span className="flex flex-wrap items-center gap-1.5">
+                  {chips.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => pick(option)}
+                      className={cn(fieldFixClass, "max-w-full truncate")}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
                 </span>
-              ) : (
-                <span className="py-1 [overflow-wrap:anywhere]">{status}</span>
+              }
+            >
+              <BlastRadiusChip label={say.notSaved} tone="failed" className="mr-1.5 align-middle" />
+              {status}
+            </FieldNotice>
+          ) : dropped ? (
+            <>
+              <FieldNotice
+                state="warning"
+                action={
+                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={undo} className={fieldFixClass} aria-keyshortcuts="Escape">
+                    <Undo2 aria-hidden className="size-3.5" />
+                    {say.undo}
+                  </button>
+                }
+              >
+                {status}
+              </FieldNotice>
+              {text.trim() && (
+                <RadiusDiff
+                  leftLabel={say.wasPicked}
+                  rightLabel={say.nowTyped}
+                  left={<span className="font-medium">{dropped.label}</span>}
+                  right={<span className="text-muted-foreground">{text}</span>}
+                />
               )}
-              {chips.map((option) => (
-                <motion.button
-                  key={option.value}
-                  layoutId={reduce ? undefined : `${inputId}-${option.value}`}
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => pick(option)}
-                  className={chipClass}
-                >
-                  {option.label}
-                </motion.button>
-              ))}
-              {dropped && (
-                <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={undo} className={cn(chipClass, "gap-1")} aria-keyshortcuts="Escape">
-                  <Undo2 aria-hidden className="size-3.5" />
-                  {say.undo}
-                </button>
-              )}
-            </motion.p>
-          </AnimatePresence>
+            </>
+          ) : (
+            <p className="flex items-center gap-1.5 py-1 text-muted-foreground">{status}</p>
+          )}
         </div>
-      </LayoutGroup>
+      </div>
     </div>
   )
 }

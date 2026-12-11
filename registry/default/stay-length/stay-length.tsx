@@ -6,6 +6,14 @@ import * as React from "react"
 import { ArrowLeftRight, CalendarRange, MoonStar, PartyPopper } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** A date range as calendar dates ("2026-11-03"), never times, so time zones can't shift a day. */
 export interface DateRange {
@@ -99,10 +107,8 @@ export interface StayLengthProps extends Omit<React.ComponentProps<"div">, "defa
   messages?: Partial<StayLengthMessages>
 }
 
-const field =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-2.5 text-sm tabular-nums shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30 aria-invalid:border-destructive"
-const fix =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const field = fieldControlClass
+const fix = fieldFixClass
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, k: string) => (k in values ? String(values[k]) : match))
 
@@ -178,8 +184,24 @@ export function StayLength({
   while (back && (weekend.includes(weekday(back)) || holidays.some((h) => h.date === back))) back = addDays(back, 1)
   const after = m && m.nights >= 0 && (mode === "stay" ? (m.nights > 0 ? fill(t.stayAfter, { last: day(addDays(range.end, -1)), end: day(range.end) }) : "") : fill(t.leaveAfter, { date: day(back) }))
 
-  return (
-    <div data-slot="stay-length" className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
+    const uiState = mapFieldState({ warning: !!issue, passed: !!m && !issue })
+return (
+    <div data-ui-state={uiState} data-slot="stay-length" className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <style>{"@keyframes cui-stay-length-flash{from{background-color:color-mix(in oklab,var(--color-amber-400) 35%,transparent)}}"}</style>
       <div className="grid grid-cols-2 gap-3">
         {(["start", "end"] as const).map((part) => (

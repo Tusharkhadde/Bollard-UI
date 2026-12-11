@@ -19,8 +19,7 @@
   ],
   "dependencies": [
     "@number-flow/react",
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "stops": "Users miss errors on long forms",
   "mistakes": [
@@ -43,5 +42,8 @@
     "forms",
     "signup-login"
   ],
-  "fields": []
+  "fields": [],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ]
 }

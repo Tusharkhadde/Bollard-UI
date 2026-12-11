@@ -6,6 +6,14 @@ import * as React from "react"
 import { ChevronRight, ListTree, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface TreeNode {
   id: string
@@ -210,8 +218,24 @@ export function TreeSelectReadback({
     )
   }
 
-  return (
-    <fieldset data-slot="tree-select-readback" className={cn("grid w-full max-w-sm min-w-0 gap-1.5", className)} {...props}>
+    const uiState = mapFieldState({ warning: rules.size > 0, passed: selection.length > 0 && rules.size === 0 })
+return (
+    <fieldset data-ui-state={uiState} data-slot="tree-select-readback" className={cn("grid w-full max-w-sm min-w-0 gap-1.5", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <style>{"@keyframes cui-tree-select-readback-pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}"}</style>
       <legend className="mb-1.5 text-sm font-medium">{label}</legend>
       <ul className="max-h-80 overflow-auto rounded-md border p-1 shadow-xs dark:bg-input/30">{tree.map((node) => renderNode(node, 0))}</ul>

@@ -6,6 +6,7 @@ import * as React from "react"
 import { KeyRound, LoaderCircle, Monitor, Plug, TriangleAlert, Unplug, UserMinus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface OwnedItem {
   id: string
@@ -195,12 +196,14 @@ export function RevokeAccessPreview({
   return (
     <section
       data-slot="revoke-access-preview"
+      data-ui-state={mapFieldState({ pending, warning: owned.length > 0, failed: orphaned > 0 })}
       aria-labelledby={`${baseId}-title`}
       className={cn("w-full max-w-md space-y-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5", className)}
       {...props}
     >
       <h3 id={`${baseId}-title`} className="flex items-center gap-2 font-medium">
         <UserMinus aria-hidden className="size-4 shrink-0 text-muted-foreground" /> {title(name)}
+        <BlastRadiusChip tone={orphaned > 0 ? "failed" : "warning"} label={orphaned > 0 ? `${orphaned} left unowned` : name} />
       </h3>
 
       <div>

@@ -20,8 +20,7 @@
   ],
   "dependencies": [
     "lucide-react",
-    "@number-flow/react",
-    "motion"
+    "@number-flow/react"
   ],
   "stops": "Total doesn't add up",
   "mistakes": [
@@ -48,5 +47,8 @@
   "fields": [
     "amount",
     "number"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

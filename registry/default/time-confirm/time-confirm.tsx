@@ -4,10 +4,10 @@
 
 import * as React from "react"
 import { TZDate, tzOffset } from "@date-fns/tz"
-import { Clock, TriangleAlert } from "lucide-react"
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react"
+import { Clock } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 type Parsed = { hour: number; minute: number } | { hour12: number; minute: number } | null
 
@@ -122,17 +122,33 @@ export interface TimeConfirmProps
   meridiemQuestion?: (time: string) => string
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "tabular-nums")
+const fixClass = cn(fieldFixClass, "whitespace-nowrap")
 
 function Warning({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return <FieldNotice state="warning" action={action}>{children}</FieldNotice>
+}
+
+/** 24-hour strip: where the time lands, and the 12-hours-off reading when AM/PM is unsettled. */
+function DayStrip({ pins }: { pins: { hour: number; minute: number; tone: "pick" | "ghost" }[] }) {
   return (
-    <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-      <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><span className="py-1">{children}</span>{action}</span>
-    </p>
+    <div aria-hidden data-day-strip="" className="relative mt-1 h-5">
+      <div className="absolute inset-x-0 top-2 flex h-1 overflow-hidden rounded-full">
+        <span className="w-1/4 bg-slate-500/35" />
+        <span className="w-1/2 bg-amber-400/40" />
+        <span className="w-1/4 bg-slate-500/35" />
+      </div>
+      {[0, 6, 12, 18, 24].map((h) => (
+        <span key={h} className="absolute top-3.5 -translate-x-1/2 text-[9px] text-muted-foreground tabular-nums" style={{ left: `${(h / 24) * 100}%` }}>{h}</span>
+      ))}
+      {pins.map((p) => (
+        <span
+          key={`${p.hour}:${p.minute}:${p.tone}`}
+          className={cn("absolute top-1 size-3 -translate-x-1/2 rounded-full border-2", p.tone === "pick" ? "border-background bg-foreground" : "border-dashed border-amber-500 bg-background")}
+          style={{ left: `${((p.hour * 60 + p.minute) / 1440) * 100}%` }}
+        />
+      ))}
+    </div>
   )
 }
 
@@ -174,7 +190,6 @@ export function TimeConfirm({
   "aria-describedby": describedBy,
   ...props
 }: TimeConfirmProps) {
-  const reduce = useReducedMotion()
   const [inner, setInner] = React.useState(defaultValue)
   // Choices belong to the text they were made for, so a new value (typed or set by the parent) clears them.
   const [choice, setChoice] = React.useState<{ text: string; meridiem?: "am" | "pm"; second?: boolean }>({ text: "" })
@@ -210,9 +225,16 @@ export function TimeConfirm({
     onValueChange?.(next)
   }
   const pick = (option: "am" | "pm") => setChoice({ text, meridiem: option })
+  const warned = invalid || !!(ambiguous && !meridiem) || !!moment?.skipped || !!moment?.repeated
+  const uiState = mapFieldState({ warning: warned, passed: ts !== null && !warned })
+  const pins = ambiguous
+    ? (["am", "pm"] as const).map((option) => ({ hour: (ambiguous.hour12 % 12) + (option === "pm" ? 12 : 0), minute: ambiguous.minute, tone: meridiem === option ? ("pick" as const) : ("ghost" as const) }))
+    : resolved
+      ? [{ ...resolved, tone: "pick" as const }]
+      : []
 
   return (
-    <div data-slot="time-confirm" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="time-confirm" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label} <span className="font-normal text-muted-foreground">· {city(timeZone)}</span>
       </label>
@@ -225,6 +247,7 @@ export function TimeConfirm({
         aria-invalid={invalid || undefined}
         aria-describedby={cn(`${inputId}-hint`, describedBy)}
         data-warning={invalid || (ambiguous && !meridiem) || moment?.skipped ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         onChange={(event) => setText(event.target.value)}
         onBlur={(event) => {
           setTouched(true)
@@ -233,8 +256,8 @@ export function TimeConfirm({
         className={fieldClass}
         {...props}
       />
+      {pins.length > 0 && <DayStrip pins={pins} />}
       {ambiguous && (
-        <LayoutGroup id={`${inputId}-meridiem`}>
         <div role="radiogroup" aria-label={meridiemQuestion(`${ambiguous.hour12}:${pad(ambiguous.minute)}`)} className="grid grid-cols-2 gap-1.5">
           {(["am", "pm"] as const).map((option) => (
             <button
@@ -254,22 +277,13 @@ export function TimeConfirm({
               }}
               className={cn(
                 "relative isolate min-h-9 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                meridiem === option ? "border-primary text-primary-foreground" : "hover:bg-accent",
+                meridiem === option ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent",
               )}
             >
-              {meridiem === option && (
-                <motion.span
-                  layoutId={reduce ? undefined : "pick"}
-                  transition={{ type: "spring", stiffness: 500, damping: 38 }}
-                  aria-hidden
-                  className="absolute inset-0 -z-10 rounded-[5px] bg-primary"
-                />
-              )}
               {describe((ambiguous.hour12 % 12) + (option === "pm" ? 12 : 0), ambiguous.minute, weekday)}
             </button>
           ))}
         </div>
-        </LayoutGroup>
       )}
       <div id={`${inputId}-hint`} aria-live="polite" className="grid min-h-6 gap-1 text-xs">
         {invalid && <Warning>{invalidMessage}</Warning>}
@@ -278,18 +292,7 @@ export function TimeConfirm({
           <>
             <p className="flex items-center gap-1.5 py-1 text-muted-foreground">
               <Clock aria-hidden className="size-3.5 shrink-0" />
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span
-                  key={`${resolved.hour}:${resolved.minute}`}
-                  initial={reduce ? false : { opacity: 0, y: resolved.hour >= 12 ? 8 : -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: resolved.hour >= 12 ? -8 : 8 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 36 }}
-                  className="font-semibold text-foreground"
-                >
-                  {describe(resolved.hour, resolved.minute, weekday)}
-                </motion.span>
-              </AnimatePresence>
+              <span className="font-semibold text-foreground">{describe(resolved.hour, resolved.minute, weekday)}</span>
             </p>
             {saved && (
               <Warning
@@ -324,7 +327,7 @@ export function TimeConfirm({
                       <span className="truncate text-muted-foreground">{city(zone)}</span>
                       <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
                         {shown}
-                        {shift && <motion.span key={`${ts}-${zone}`} initial={reduce ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 600, damping: 22 }} className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">{shift}</motion.span>}
+                        {shift && <BlastRadiusChip label={shift} />}
                       </span>
                     </li>
                   )

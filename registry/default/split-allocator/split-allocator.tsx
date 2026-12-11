@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, CircleAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /**
  * Largest remainder (Hamilton) rounding: splits `total` in proportion to `weights` at `precision`
@@ -145,12 +146,12 @@ export function SplitAllocator({
       : remaining < 0
         ? { tone: "error", text: fill(overText, { amount: fmt(-remaining) }) }
         : { tone: "done", text: fill(doneText, { total: fmt(total) }) }
-  const fixClass =
-    "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  const fixClass = fieldFixClass
 
   return (
     <div
       data-slot="split-allocator"
+      data-ui-state={mapFieldState({ failed: remaining < 0, warning: remaining > 0, passed: remaining === 0 && total > 0 })}
       role="group"
       aria-labelledby={`${id}-label`}
       className={cn("grid w-full max-w-sm min-w-0 gap-3", className)}
@@ -246,7 +247,7 @@ export function SplitAllocator({
             )}
           </span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-            <span className="py-1 font-medium tabular-nums">{status.text}</span>
+            <BlastRadiusChip tone={remaining < 0 ? "failed" : remaining > 0 ? "warning" : "passed"} label={status.text} />
             {remaining < 0 && (
               <button
                 type="button"

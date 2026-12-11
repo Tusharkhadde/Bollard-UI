@@ -3,10 +3,10 @@
 // Bollard UI — date-sanity-input · MIT licence · https://bollard-ui.vercel.app/components/date-sanity-input
 
 import * as React from "react"
-import { CalendarCheck, TriangleAlert } from "lucide-react"
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react"
+import { CalendarCheck } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const DAY = 86_400_000
 
@@ -140,48 +140,27 @@ export function digitMoves(from: string, to: string): { digit: string; source: n
   })
 }
 
-/** The typed year, then its digits sliding into the corrected year. Purely visual. */
+/** The typed year struck through beside the corrected one, with the digits that moved highlighted. Purely visual. */
 function YearSwap({ from, to }: { from: string; to: string }) {
-  const reduce = useReducedMotion()
-  const [swapped, setSwapped] = React.useState(false)
-  React.useEffect(() => {
-    setSwapped(false)
-    const timer = setTimeout(() => setSwapped(true), reduce ? 0 : 450)
-    return () => clearTimeout(timer)
-  }, [from, to, reduce])
-  const digits = swapped ? digitMoves(from, to) : from.split("").map((digit, source) => ({ digit, source }))
   return (
-    <LayoutGroup id={`year-${from}-${to}`}>
-      <span aria-hidden className="inline-flex font-mono tabular-nums" onMouseEnter={() => !reduce && setSwapped((v) => !v)}>
-        <AnimatePresence initial={false} mode="popLayout">
-          {digits.map(({ digit, source }, at) => {
-            const moved = swapped && source !== at
-            return (
-              <motion.span
-                key={source}
-                layout={!reduce}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ type: "spring", stiffness: 380, damping: 26 }}
-                className={cn("inline-block", moved && "rounded-sm bg-amber-300/50 dark:bg-amber-400/25")}
-              >
-                {digit}
-              </motion.span>
-            )
-          })}
-        </AnimatePresence>
+    <span aria-hidden className="inline-flex items-center gap-1 font-mono tabular-nums">
+      <s className="text-muted-foreground decoration-amber-600/70">{from}</s>
+      <span className="text-muted-foreground">→</span>
+      <span className="inline-flex">
+        {digitMoves(from, to).map(({ digit, source }, at) => (
+          <span key={at} className={cn(source !== at && "rounded-sm bg-amber-300/50 dark:bg-amber-400/25")}>
+            {digit}
+          </span>
+        ))}
       </span>
-    </LayoutGroup>
+    </span>
   )
 }
 
 const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m)
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 dark:[color-scheme:dark] data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "dark:[color-scheme:dark]")
+const fixClass = fieldFixClass
 
 /**
  * A native date input that reads the date back to you ("That's a Sunday, in
@@ -271,8 +250,10 @@ export function DateSanityInput({
     }
   }
 
+  const uiState = mapFieldState({ warning: !!warning })
+
   return (
-    <div data-slot="date-sanity-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="date-sanity-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
@@ -288,6 +269,7 @@ export function DateSanityInput({
         }}
         aria-describedby={cn(`${inputId}-status`, describedBy)}
         data-warning={warning ? "" : undefined}
+        data-state={warning ? "warning" : undefined}
         className={fieldClass}
         {...props}
       />
@@ -303,13 +285,10 @@ export function DateSanityInput({
           <p className="py-1 text-muted-foreground">{hint}</p>
         ) : null}
         {warning && (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center">
-              <TriangleAlert aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{warning.text}</span>
-              {warning.fix && (
+          <FieldNotice
+            state="warning"
+            action={
+              warning.fix ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -329,9 +308,11 @@ export function DateSanityInput({
                   )}
                   {warning.fixLabel}
                 </button>
-              )}
-            </span>
-          </p>
+              ) : undefined
+            }
+          >
+            {warning.text}
+          </FieldNotice>
         )}
       </div>
     </div>

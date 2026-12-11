@@ -6,6 +6,14 @@ import * as React from "react"
 import { AppWindow, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 type Message = { type: "hello" | "here" | "claim" | "bye"; tab: string; at: number; dirty?: boolean }
 
@@ -208,8 +216,24 @@ export function TabCollision({
     setConfirming(false)
   }, [status])
 
-  return (
-    <div data-slot="tab-collision" data-status={status} className={cn("grid w-full gap-3", className)}>
+    const uiState = mapFieldState({ pending: status === "checking", warning: readOnly || !!otherDirty, passed: !readOnly && !otherDirty && status !== "checking" })
+return (
+    <div data-ui-state={uiState} data-slot="tab-collision" data-status={status} className={cn("grid w-full gap-3", className)}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       {readOnly && (
         <div
           role="region"

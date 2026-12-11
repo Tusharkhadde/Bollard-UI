@@ -3,9 +3,8 @@
 // Bollard UI — dual-axis-guard · MIT licence · https://bollard-ui.vercel.app/components/dual-axis-guard
 
 import * as React from "react"
-import { TriangleAlert } from "lucide-react"
-
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type DualAxisMode = "dual" | "indexed"
 export interface DualAxisSeries {
@@ -84,6 +83,10 @@ export interface DualAxisGuardMessages {
   scrubber?: string
   /** Shown for a point with no value. */
   noValue?: string
+  /** Heading over the real-change bars, with {at}. */
+  realChange?: string
+  /** Chip when zero baselines disagree. */
+  zeroChip?: string
 }
 const DEFAULTS: DualAxisGuardMessages = {
   zeroOffset: "Zero sits at different heights on the two axes, so where the lines cross means nothing.",
@@ -100,10 +103,36 @@ const DEFAULTS: DualAxisGuardMessages = {
   summary: "{label}. {left}: {leftChange}; {right}: {rightChange} since {at}. Use arrow keys to read values.",
   scrubber: "{label}, values by point",
   noValue: "no data",
+  realChange: "Real change since {at}",
+  zeroChip: "Zero baselines disagree",
 }
 const fill = (t: string, v: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (m, k: string) => String(v[k] ?? m))
-const fixClass =
-  "inline-flex h-6 max-w-full items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = cn(fieldFixClass, "max-w-full")
+
+/** Both series' real % change on one shared scale, diverging from zero. */
+function RealChangeBars({ rows, format }: { rows: { label: string; change: number; dashed?: boolean }[]; format: (n: number) => string }) {
+  const top = Math.max(...rows.map((r) => Math.abs(r.change)), 1e-9)
+  return (
+    <div className="grid grid-cols-[minmax(0,6rem)_1fr_auto] items-center gap-x-2 gap-y-1 text-[11px]">
+      {rows.map((r) => {
+        const w = (Math.abs(r.change) / top) * 50
+        return (
+          <React.Fragment key={r.label}>
+            <span className="truncate text-muted-foreground">{r.label}</span>
+            <span aria-hidden className="relative h-2 rounded-full bg-muted">
+              <span className="absolute inset-y-0 left-1/2 w-px bg-foreground/40" />
+              <span
+                className={cn("absolute inset-y-0 rounded-full", r.dashed ? "bg-muted-foreground/70" : "bg-foreground")}
+                style={r.change >= 0 ? { left: "50%", width: `${w}%` } : { right: "50%", width: `${w}%` }}
+              />
+            </span>
+            <span className="font-mono tabular-nums">{format(r.change)}</span>
+          </React.Fragment>
+        )
+      })}
+    </div>
+  )
+}
 
 /** What a custom chart needs to draw the current view. */
 export interface DualAxisView {
@@ -208,9 +237,11 @@ export function DualAxisGuard({
     !indexed && a.zero && (a.zero === "offset" ? t.zeroOffset : t.zeroOneSide),
     !indexed && a.scale && fill(a.scale === "look-same" ? t.lookSame : t.lookDifferent, { left: left.label, right: right.label, leftChange: signed.format(a.leftChange), rightChange: signed.format(a.rightChange) }),
   ].filter(Boolean) as string[]
+  const uiState = mapFieldState({ warning: warnings.length > 0, passed: !!indexed })
+  const showChange = Number.isFinite(a.leftChange) && Number.isFinite(a.rightChange) && (warnings.length > 0 || !!indexed)
 
   return (
-    <figure data-slot="dual-axis-guard" className={cn("grid w-full min-w-0 max-w-md grid-cols-[minmax(0,1fr)] gap-2 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
+    <figure data-slot="dual-axis-guard" data-ui-state={uiState} className={cn("grid w-full min-w-0 max-w-md grid-cols-[minmax(0,1fr)] gap-2 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
       <figcaption className="text-sm font-medium">{label}</figcaption>
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <li className="flex items-center gap-1.5"><span aria-hidden className="h-0.5 w-4 bg-foreground" />{left.label}{!indexed && ` (${t.leftAxis})`}</li>
@@ -274,12 +305,23 @@ export function DualAxisGuard({
       <p aria-live={children ? "polite" : undefined} className="min-h-4 text-xs text-muted-foreground tabular-nums">
         {active !== undefined && readout(active)}
       </p>
+      {showChange && (
+        <div className="grid gap-1 rounded-md bg-muted/40 px-2.5 py-2">
+          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{fill(t.realChange, { at })}</p>
+          <RealChangeBars
+            format={signed.format}
+            rows={[
+              { label: left.label, change: a.leftChange },
+              { label: right.label, change: a.rightChange, dashed: true },
+            ]}
+          />
+        </div>
+      )}
       <div aria-live="polite" className="grid gap-1 text-xs empty:hidden">
-        {warnings.map((w) => (
-          <p key={w} className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="py-1">{w}</span>
-          </p>
+        {warnings.map((w, i) => (
+          <FieldNotice key={w} state="warning" action={i === 0 && !indexed && a.zero ? <BlastRadiusChip label={t.zeroChip} /> : undefined}>
+            {w}
+          </FieldNotice>
         ))}
         {(warnings.length > 0 || indexed) && (
           <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", warnings.length ? "pl-5" : "text-muted-foreground")}>

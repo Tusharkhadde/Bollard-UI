@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, Scissors, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface PaymentRail {
   id: string
@@ -159,8 +160,18 @@ export function PaymentReference({
   const prefix = active.statementPrefix.replace("{payer}", payerName.toUpperCase().slice(0, 16))
   const used = result.sent.length
 
+  const uiState = mapFieldState({ warning: true })
   return (
-    <div data-slot="payment-reference" className={cn("grid w-full min-w-0 max-w-sm gap-1.5", className)}>
+    <div data-slot="payment-reference" data-ui-state={uiState} className={cn("grid w-full min-w-0 max-w-sm gap-1.5", className)}>
+      <div data-slot="payment-reference-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the payee's accounts team" />
+          <BlastRadiusChip tone="neutral" label="Money · this payment" />
+          <BlastRadiusChip tone="warning" label="Env · the reference they match" />
+          <BlastRadiusChip tone="warning" label="Time · when they reconcile" />
+        </div>
+        <ConsequenceSentence state="warning">A reference they cannot match delays the payment.</ConsequenceSentence>
+      </div>
       <div className="flex items-baseline justify-between gap-2">
         <label htmlFor={inputId} className="text-sm font-medium">{label}</label>
         <span className={cn("text-xs tabular-nums text-muted-foreground", result.cut && "text-amber-700 dark:text-amber-400")}>

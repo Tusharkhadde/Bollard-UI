@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, Copy, Eye, EyeOff } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** The readable prefix of a key ("sk_live_", "ghp_"), or "" when there isn't one. */
 export function secretPrefix(value: string) {
@@ -145,11 +146,12 @@ export function SecretField({
   const message = feedback === "masked" ? copiedMaskedLabel : feedback === "failed" ? copyFailedLabel : feedback ? copiedLabel : ""
 
   return (
-    <div data-slot="secret-field" className={cn("w-full max-w-md", className)} {...props}>
+    <div data-slot="secret-field" data-ui-state={mapFieldState({ warning: revealed, passed: !!value && !revealed })} className={cn("w-full max-w-md", className)} {...props}>
       <div className="flex items-center gap-2">
         <label htmlFor={id} className="text-sm font-medium">
           {label}
         </label>
+        {revealed && <BlastRadiusChip tone="warning" label="Visible on screen" />}
         {mode && (
           <span
             className={cn(

@@ -7,6 +7,7 @@ import { ArrowLeftRight, LoaderCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { orgHue } from "@/registry/default/acting-as-banner/acting-as-banner"
+import { BlastRadiusChip, ConsequenceSentence, IrreversibilityMeter, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface GuardAccount {
   id: string
@@ -133,6 +134,7 @@ export function AccountSwitchGuard({
   // The account you would mistake this one for: the one just switched to, or the one used most recently.
   const otherId = mismatch ? activeId : accounts.find((a) => a.id !== pageAccountId)?.id
   const values = { account: nameOf(pageAccountId), active: nameOf(activeId), other: otherId ? nameOf(otherId) : "" }
+  const uiState = mapFieldState({ pending, failed: actionFailed, warning: mismatch, passed: !mismatch && !actionFailed })
 
   React.useEffect(() => {
     if (!mismatch || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
@@ -155,7 +157,7 @@ export function AccountSwitchGuard({
   }
 
   return (
-    <div data-slot="account-switch-guard" data-state={mismatch ? "switched" : "matched"} className={cn("overflow-hidden rounded-lg border bg-card text-card-foreground", className)} {...props}>
+    <div data-slot="account-switch-guard" data-state={mismatch ? "switched" : "matched"} data-ui-state={uiState} className={cn("overflow-hidden rounded-lg border bg-card text-card-foreground", className)} {...props}>
       {children}
       <div aria-live="polite">
         {mismatch && (
@@ -176,7 +178,19 @@ export function AccountSwitchGuard({
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t px-3 py-2">
+      <div data-slot="account-switch-guard-radius" className="grid gap-1.5 border-t px-3 pt-2">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone={mismatch ? "failed" : "neutral"} label={`People · ${values.account}${values.other ? `, not ${values.other}` : ""}`} />
+          <BlastRadiusChip tone="neutral" label="Money · charged to this account" />
+          <BlastRadiusChip tone={mismatch ? "warning" : "passed"} label={`Env · page ${values.account}`} />
+          <BlastRadiusChip tone="neutral" label={mismatch ? "Time · switched in another tab" : "Time · this tab"} />
+        </div>
+        <ConsequenceSentence state={mismatch || actionFailed ? "failed" : "passed"}>
+          {fill(identityText, values)}{values.other ? `, ${fill(notText, values)}` : ""}
+        </ConsequenceSentence>
+        {mismatch && <IrreversibilityMeter value={0.72} label={`Hard to undo an action as ${values.account}`} />}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2">
         <p id={identityId} className="flex min-w-0 items-center gap-2 text-sm">
           <span ref={chipRef} className="rounded-[5px]">
             <Mark name={values.account} />

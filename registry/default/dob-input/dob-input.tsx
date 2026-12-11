@@ -6,6 +6,14 @@ import * as React from "react"
 import { Cake, CircleAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface DobParts {
   day: string
@@ -144,8 +152,7 @@ export interface DobInputProps extends Omit<React.ComponentProps<"fieldset">, "d
 
 const boxClass =
   "h-9 rounded-md border bg-transparent px-3 text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 aria-invalid:border-destructive data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 
 /**
  * A three-box date-of-birth field that reads the date and age back ("Born
@@ -249,9 +256,10 @@ export function DobInput({
   const readback = check?.date && check.age !== undefined && check.age >= 0 ? messages.readback(fmt(check.date), check.age) : ""
   const statusId = `${id}-status`
 
-  return (
+    const uiState = mapFieldState({ failed: issue?.kind === "not-real", warning: !!issue, passed: !!check?.date && !issue })
+return (
     <fieldset
-      data-slot="dob-input"
+      data-ui-state={uiState} data-slot="dob-input"
       aria-describedby={statusId}
       className={cn("grid w-full max-w-sm min-w-0 gap-1.5", className)}
       onBlur={(event) => {
@@ -261,6 +269,21 @@ export function DobInput({
       }}
       {...props}
     >
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <style>{"@keyframes cui-dob-input-pop{from{opacity:.35;transform:translateY(2px)}to{opacity:1;transform:none}}"}</style>
       <legend className="mb-1.5 text-sm font-medium">{label}</legend>
       {hint && <p className="-mt-1 text-xs text-muted-foreground">{hint}</p>}

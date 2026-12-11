@@ -3,10 +3,10 @@
 // Bollard UI — fx-send-receive · MIT licence · https://bollard-ui.vercel.app/components/fx-send-receive
 
 import * as React from "react"
-import { ArrowDown, CircleCheck, Info, Lock, TriangleAlert } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { ArrowDown, Info, Lock } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { minorUnits, parseAmount, readTransfer, type FxAmountValue, type FxCharges, type FxExpected, type FxProblem, type FxQuote, type FxReadback } from "./fx"
 
 export { minorUnits, parseAmount, readTransfer } from "./fx"
@@ -42,6 +42,12 @@ export const FX_SEND_RECEIVE_MESSAGES = {
   readback: "You pay {send}. {name} gets {receive}{least}.",
   readbackLeast: ", or as little as {least} after bank deductions",
   changed: "Now fixed: they receive {amount}. You send {send}.",
+  waterfall: "Where your money goes",
+  waterfallFee: "Provider fee",
+  waterfallBanks: "Banks may take",
+  waterfallArrives: "Arrives",
+  shortChip: "{by} short",
+  overChip: "{by} over",
 }
 
 export type FxSendReceiveMessages = typeof FX_SEND_RECEIVE_MESSAGES
@@ -59,8 +65,7 @@ function radioKeys<T>(e: React.KeyboardEvent<HTMLElement>, options: readonly T[]
   requestAnimationFrame(() => group.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus())
 }
 
-const fixClass =
-  "inline-flex min-h-6 max-w-full items-center py-0.5 text-left rounded-md border border-amber-500/40 px-2 text-xs font-medium text-amber-900 outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
+const fixClass = cn(fieldFixClass, "h-auto min-h-7 max-w-full py-0.5 text-left")
 
 export interface FxSendReceiveProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
   /** Sending currency (ISO code). */
@@ -135,7 +140,6 @@ export function FxSendReceive({
   const sendRef = React.useRef<HTMLInputElement>(null)
   const receiveRef = React.useRef<HTMLInputElement>(null)
   const id = React.useId()
-  const reduceMotion = useReducedMotion()
   const read = readTransfer(value, quote, from, to, charges, expected)
   const label = expectedLabel ?? t.invoice.toLowerCase()
   const name = recipientName ?? t.recipient
@@ -206,6 +210,7 @@ export function FxSendReceive({
   const shown = read.problems.filter((p) => !(wrongBox && ((p.kind === "short" && !p.worstCase) || p.kind === "over")))
   const warn = shown.filter((p) => p.kind !== "over" && p.kind !== "deductions")
   const ok = !!expected && expected.currency.toUpperCase() === to && read.receive > 0 && shown.length === 0
+  const uiState = mapFieldState({ warning: warn.length > 0 || shown.length > 0, passed: ok })
 
   const summary = shown.map(problemText).join(" ")
   React.useEffect(() => {
@@ -221,14 +226,17 @@ export function FxSendReceive({
     const currency = side === "send" ? from : to
     const computed = side === "send" ? read.send : read.receive
     return (
-      <div className={cn("relative rounded-lg border bg-background p-3 shadow-xs transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30", side === "receive" && warn.length > 0 && "border-amber-500/60")}>
+      <div
+        data-state={side === "receive" && uiState !== "idle" ? uiState : undefined}
+        className="relative rounded-lg border bg-background p-3 shadow-xs transition-colors focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30 data-[state=warning]:border-amber-500/70 data-[state=passed]:border-emerald-500/55"
+      >
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
           <label htmlFor={`${id}-${side}`}>{side === "send" ? t.youSend : fill(t.theyReceive, { name })}</label>
           {fixed && (
-            <motion.span layoutId={`${id}-lock`} transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34 }} className="inline-flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground">
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground">
               <Lock aria-hidden className="size-3" />
               {t.fixedSide}
-            </motion.span>
+            </span>
           )}
         </div>
         <div className="mt-1 flex items-center gap-2">
@@ -250,12 +258,21 @@ export function FxSendReceive({
     )
   }
 
-  const meterMax = expected && expected.currency.toUpperCase() === to ? Math.max(expected.amount, read.receive) : 0
-  const pct = (n: number) => `${meterMax > 0 ? Math.min(100, Math.max(0, (n / meterMax) * 100)) : 0}%`
-  const tone = warn.length ? "bg-amber-500" : "bg-emerald-500"
+  const sameCurrency = !!expected && expected.currency.toUpperCase() === to
+  const feeTo = Number(quote?.rate) > 0 ? read.fee * quote.rate : 0
+  const banks = Math.max(0, read.receive - read.arrivesAtLeast)
+  const gross = read.arrivesAtLeast + banks + feeTo
+  const scale = Math.max(gross, sameCurrency ? expected!.amount : 0)
+  const pct = (n: number) => `${scale > 0 ? Math.min(100, Math.max(0, (n / scale) * 100)) : 0}%`
+  const gap = sameCurrency ? read.arrivesAtLeast - expected!.amount : 0
+  const steps = [
+    { key: "arrives", label: t.waterfallArrives, amount: read.arrivesAtLeast, bar: warn.length ? "bg-amber-500" : "bg-emerald-500" },
+    { key: "banks", label: t.waterfallBanks, amount: banks, bar: "bg-[repeating-linear-gradient(45deg,theme(colors.amber.500/.6)_0_3px,transparent_3px_6px)]" },
+    { key: "fee", label: t.waterfallFee, amount: feeTo, bar: "bg-muted-foreground/40" },
+  ].filter((s) => s.amount > 0)
 
   return (
-    <div data-slot="fx-send-receive" className={cn("w-full min-w-0 max-w-md space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+    <div data-slot="fx-send-receive" data-ui-state={uiState} className={cn("w-full min-w-0 max-w-md space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
       {expected && expected.amount > 0 && (
         <p className="text-xs text-muted-foreground">{fill(t.mustArrive, { label: label.charAt(0).toUpperCase() + label.slice(1), amount: money(expected.amount, expected.currency) })}</p>
       )}
@@ -272,59 +289,57 @@ export function FxSendReceive({
         {box("receive")}
       </div>
 
-      {meterMax > 0 && read.receive > 0 && (
-        <div aria-hidden className="space-y-1">
-          <div className="text-[11px] text-muted-foreground">{fill(t.meterLabel, { label })}</div>
-          <div className="relative h-2 overflow-hidden rounded-full bg-muted">
-            <motion.div className={cn("absolute inset-y-0 left-0 rounded-full", tone)} initial={false} animate={{ width: pct(read.arrivesAtLeast) }} transition={{ duration: reduceMotion ? 0 : 0.35, ease: [0.2, 0, 0, 1] }} />
-            {read.receive > read.arrivesAtLeast && (
-              <motion.div className="absolute inset-y-0 bg-[repeating-linear-gradient(45deg,theme(colors.amber.500/.55)_0_3px,transparent_3px_6px)]" initial={false} animate={{ left: pct(read.arrivesAtLeast), width: `calc(${pct(read.receive)} - ${pct(read.arrivesAtLeast)})` }} transition={{ duration: reduceMotion ? 0 : 0.35 }} />
-            )}
-            <div className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: `calc(${pct(expected!.amount)} - 1px)` }} />
+      {gross > 0 && steps.length > 0 && (
+        <div data-fx-waterfall="" className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span>{sameCurrency ? fill(t.meterLabel, { label }) : t.waterfall}</span>
+            {sameCurrency && gap < -(10 ** -minorUnits(to)) && <BlastRadiusChip tone="warning" label={fill(t.shortChip, { by: money(-gap, to) })} />}
+            {sameCurrency && read.problems.some((p) => p.kind === "over") && <BlastRadiusChip tone="neutral" label={fill(t.overChip, { by: money(read.receive - expected!.amount, to) })} />}
           </div>
+          <div aria-hidden className="relative flex h-2.5 overflow-hidden rounded-full bg-muted">
+            {steps.map((s) => (
+              <div key={s.key} className={cn("h-full transition-[width] duration-300 motion-reduce:transition-none", s.bar)} style={{ width: pct(s.amount) }} />
+            ))}
+            {sameCurrency && <div className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: `calc(${pct(expected!.amount)} - 1px)` }} />}
+          </div>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]">
+            {steps.map((s) => (
+              <React.Fragment key={s.key}>
+                <dt className="flex items-center gap-1.5 text-muted-foreground">
+                  <span aria-hidden className={cn("size-2 rounded-sm", s.bar)} />
+                  {s.label}
+                </dt>
+                <dd className="text-right font-mono tabular-nums">{money(s.amount, to)}</dd>
+              </React.Fragment>
+            ))}
+          </dl>
         </div>
       )}
 
       {showCharges && (Number(quote?.intermediaryFee) > 0 || charges === "OUR") && (
         <div role="radiogroup" aria-label={t.chargesLabel} onKeyDown={(e) => radioKeys(e, chargeOptions, charges, setCharges)} className={cn("grid gap-1 rounded-lg bg-muted p-1 text-xs", chargeOptions.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
           {chargeOptions.map((c) => (
-            <button key={c} type="button" role="radio" aria-checked={charges === c} tabIndex={charges === c ? 0 : -1} onClick={() => setCharges(c)} className="relative rounded-md px-2 py-1.5 text-muted-foreground outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-checked:text-foreground">
-              {charges === c && <motion.span layoutId={`${id}-charges`} transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 38 }} className="absolute inset-0 rounded-md bg-background shadow-xs" />}
-              <span className="relative">{c === "OUR" ? t.chargesOur : c === "SHA" ? t.chargesSha : t.chargesBen}</span>
+            <button key={c} type="button" role="radio" aria-checked={charges === c} tabIndex={charges === c ? 0 : -1} onClick={() => setCharges(c)} className="relative rounded-md px-2 py-1.5 text-muted-foreground outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-xs">
+              {c === "OUR" ? t.chargesOur : c === "SHA" ? t.chargesSha : t.chargesBen}
             </button>
           ))}
         </div>
       )}
 
-      <div id={`${id}-problems`}>
-        <AnimatePresence initial={false}>
-          {shown.map((p) => (
-            <motion.div
-              key={p.kind}
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0, y: -4 }}
-              animate={{ opacity: 1, height: "auto", y: 0 }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-              transition={{ duration: reduceMotion ? 0.1 : 0.22, ease: [0.2, 0, 0, 1] }}
-              className="overflow-hidden"
-            >
-              <div className={cn("mt-1.5 flex items-start gap-2 text-xs", p.kind === "over" || p.kind === "deductions" ? "text-muted-foreground" : "text-amber-800 dark:text-amber-300")}>
-                {p.kind === "over" || p.kind === "deductions" ? <Info aria-hidden className="mt-px size-3.5 shrink-0" /> : <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />}
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="min-w-0 flex-1 basis-40 break-words">{problemText(p)}</span>
-                {fixesFor(p).map((f) => (
-                  <button key={f.label} type="button" data-fix onClick={f.run} className={fixClass}>{f.label}</button>
-                ))}
-                </div>
-              </div>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-        {ok && (
-          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
-            <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-            {fill(t.ok, { amount: money(read.receive, to) })}
-          </p>
-        )}
+      <div id={`${id}-problems`} className="space-y-1">
+        {shown.map((p) => (
+          <FieldNotice
+            key={p.kind}
+            state="warning"
+            icon={p.kind === "over" || p.kind === "deductions" ? <Info /> : undefined}
+            action={fixesFor(p).map((f) => (
+              <button key={f.label} type="button" data-fix onClick={f.run} className={fixClass}>{f.label}</button>
+            ))}
+          >
+            {problemText(p)}
+          </FieldNotice>
+        ))}
+        {ok && <FieldNotice state="passed">{fill(t.ok, { amount: money(read.receive, to) })}</FieldNotice>}
       </div>
 
       {read.receive > 0 && (

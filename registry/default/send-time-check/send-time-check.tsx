@@ -6,9 +6,8 @@ import * as React from "react"
 import { TZDate, tzOffset } from "@date-fns/tz"
 import { addDays, format, startOfDay } from "date-fns"
 import { CalendarClock, Clock, Moon } from "lucide-react"
-import { motion, useReducedMotion } from "motion/react"
-
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Weekends that aren't Saturday–Sunday, by IANA zone (0 = Sunday). Everything else defaults to [6, 0]. */
 const WEEKENDS: Record<string, number[]> = {
@@ -139,8 +138,6 @@ export function SendTimeCheck({
   const [liveNow, setLiveNow] = React.useState<number>()
   const [ownZone, setOwnZone] = React.useState(senderTimeZone)
   const [previewing, setPreviewing] = React.useState(false)
-  const reduceMotion = useReducedMotion()
-
   React.useEffect(() => {
     setOwnZone(senderTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
     if (fixedNow !== undefined) return
@@ -187,28 +184,34 @@ export function SendTimeCheck({
           <span className="absolute inset-y-0 bg-emerald-500/50 dark:bg-emerald-400/45" style={{ left: pct(workStart), width: `${((workEnd - workStart) / 24) * 100}%` }} />
         )}
       </div>
-      <motion.span
+      <span
         className={cn(
           "absolute top-0 size-4 -translate-x-1/2 rounded-full border-2 border-background shadow-sm",
           atSlot ? "bg-emerald-600 dark:bg-emerald-400" : check.reason ? "bg-amber-500" : "bg-foreground",
         )}
-        initial={false}
-        animate={{ left: pct(dot), scale: atSlot && !reduceMotion ? [1, 1.25, 1] : 1 }}
-        transition={reduceMotion ? { duration: 0 } : { left: { type: "spring", stiffness: 260, damping: 26 }, scale: { duration: 0.35 } }}
+        style={{ left: pct(dot) }}
       />
-      <motion.span
+      <span
         className={cn("absolute top-5 -translate-x-1/2 text-[10px] whitespace-nowrap tabular-nums", atSlot ? "font-medium text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}
-        initial={false}
-        animate={{ left: `clamp(1.5rem, ${pct(dot)}, calc(100% - 1.5rem))` }}
-        transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 26 }}
+        style={{ left: `clamp(1.5rem, ${pct(dot)}, calc(100% - 1.5rem))` }}
       >
         {atSlot ? when : values?.time}
-      </motion.span>
+      </span>
     </div>
   )
 
+  const uiState = mapFieldState({ warning: !!check?.reason, passed: !!check && !check.reason })
   return (
-    <div data-slot="send-time-check" data-state={check?.reason ?? "ok"} className={cn("grid gap-1.5", className)} {...props}>
+    <div data-slot="send-time-check" data-ui-state={uiState} data-state={check?.reason ?? "ok"} className={cn("grid gap-1.5", className)} {...props}>
+      <div data-slot="send-time-check-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the recipient" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · their local time" />
+          <BlastRadiusChip tone="warning" label="Time · when the message arrives" />
+        </div>
+        <ConsequenceSentence state="warning">It may land outside their working hours.</ConsequenceSentence>
+      </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
       <div aria-live="polite" className="min-h-6 text-xs">
         {values && (

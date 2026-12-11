@@ -14,13 +14,16 @@
   "a11y": [
     "Visible <label>; hints via aria-describedby",
     "With completions on: role=\"combobox\", a role=\"listbox\", aria-activedescendant and arrow, Enter/Tab and Escape keys",
-    "Fix returns focus to the input; motion respects prefers-reduced-motion"
+    "Fix returns focus to the input",
+    "Hazard notice rows use icon + text (not colour alone); polite live region for warnings and confirmed fixes"
   ],
   "server": "Verify ownership with a confirmation email before relying on the address.",
   "dependencies": [
     "@floating-ui/react",
-    "lucide-react",
-    "motion"
+    "lucide-react"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Signup lost to gmial.con typo",
   "mistakes": [

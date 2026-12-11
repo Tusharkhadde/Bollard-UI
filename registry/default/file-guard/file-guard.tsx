@@ -6,6 +6,14 @@ import * as React from "react"
 import { FileCheck2, FileWarning, Upload, Wand2, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkFile, fingerprint, formatBytes, type FileVerdict } from "@/registry/default/file-guard/file-check"
 
 export { checkFile, formatBytes, sniffFileType, type FileCheckOptions, type FileVerdict, type SniffedType } from "@/registry/default/file-guard/file-check"
@@ -109,8 +117,24 @@ export function FileGuard({
     maxFiles !== undefined && `max ${maxFiles} files`,
   ].filter(Boolean)
 
-  return (
-    <div data-slot="file-guard" className={cn("w-full max-w-md space-y-3 text-sm", className)} {...props}>
+    const uiState = mapFieldState({ pending: false, failed: (Array.isArray(badCount) ? badCount.length > 0 : typeof badCount === "number" ? badCount > 0 : !!badCount), warning: false, passed: false })
+return (
+    <div data-ui-state={uiState} data-slot="file-guard" className={cn("w-full max-w-md space-y-3 text-sm", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div
         onDragOver={(event) => {
           event.preventDefault()

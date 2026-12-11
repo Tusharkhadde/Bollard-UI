@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, Copy, Hand, Loader2, MonitorUp, PhoneCall, ShieldAlert, ShieldCheck, Shuffle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { describeOtpAction, formatOtpSms, groupOtp, normalizeOtp, otpRisks, OTP_ACTION_TEXT, type OtpAction, type OtpActionKind, type OtpRisk } from "./otp"
 
 export { describeOtpAction, formatOtpAmount, formatOtpSms, groupOtp, normalizeOtp, otpRisks, OTP_ACTION_TEXT, type OtpAction, type OtpActionKind, type OtpActionText, type OtpContext, type OtpRisk } from "./otp"
@@ -238,8 +239,18 @@ export function OtpShareGuard({
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   }
 
+  const uiState = mapFieldState({ failed: !!risky && !reported, warning: !!expired, passed: !risky && !expired && !reported })
   return (
-    <div data-slot="otp-share-guard" data-state={reported ? "reported" : expired ? "expired" : risky ? "warning" : "ok"} className={cn("w-full max-w-sm space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+    <div data-slot="otp-share-guard" data-ui-state={uiState} data-state={reported ? "reported" : expired ? "expired" : risky ? "warning" : "ok"} className={cn("w-full max-w-sm space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+      <div data-slot="otp-share-guard-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · whoever receives the code" />
+          <BlastRadiusChip tone="neutral" label="Money · the account the code unlocks" />
+          <BlastRadiusChip tone="warning" label="Env · this message" />
+          <BlastRadiusChip tone="warning" label="Time · the life of the code" />
+        </div>
+        <ConsequenceSentence state="warning">A shared one-time code is the account.</ConsequenceSentence>
+      </div>
       {variant === "sms" && (
         <div className="rounded-2xl rounded-bl-sm bg-muted px-3 py-2 text-[13px] leading-snug">
           <p className="text-xs font-medium text-muted-foreground">{fill(t.sender, { brand: brandName })}</p>

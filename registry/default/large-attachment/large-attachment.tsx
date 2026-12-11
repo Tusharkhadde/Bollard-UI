@@ -6,6 +6,7 @@ import * as React from "react"
 import { FileArchive, Link2, Paperclip } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface AttachmentFile {
   name: string
@@ -150,8 +151,18 @@ export function LargeAttachment({
     onValueChange?.(id)
   }
 
+  const uiState = mapFieldState({ failed: over, warning: !over && sent > selected.limit * 0.8, passed: !over })
   return (
-    <div data-slot="large-attachment" data-state={over ? "over" : "fits"} className={cn("w-full max-w-md space-y-3 text-sm", className)} {...props}>
+    <div data-slot="large-attachment" data-ui-state={uiState} data-state={over ? "over" : "fits"} className={cn("w-full max-w-md space-y-3 text-sm", className)} {...props}>
+      <div data-slot="large-attachment-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the recipient" />
+          <BlastRadiusChip tone="neutral" label="Money · their data and mailbox limit" />
+          <BlastRadiusChip tone="warning" label="Env · this message" />
+          <BlastRadiusChip tone="warning" label="Time · the upload" />
+        </div>
+        <ConsequenceSentence state="warning">The attachment may be too large to arrive.</ConsequenceSentence>
+      </div>
       <div role="radiogroup" aria-label={groupLabel} className="grid gap-1.5">
         {limits.map((limit) => {
           const size = sentSize(raw, limit)

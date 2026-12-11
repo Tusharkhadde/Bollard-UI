@@ -5,9 +5,9 @@
 import * as React from "react"
 import NumberFlow, { NumberFlowGroup } from "@number-flow/react"
 import { LoaderCircle, LogOut, Timer } from "lucide-react"
-import { motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 type Message = { type: "activity"; at: number } | { type: "signout" }
 
@@ -40,6 +40,8 @@ export interface SessionTimeoutProps extends Omit<React.ComponentProps<"dialog">
   announcement?: string
   /** Shown when `onKeepAlive` rejects. */
   errorText?: string
+  /** Blast-radius chip while warning: who the sign-out reaches. */
+  radiusLabel?: string
 }
 
 const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel", "scroll", "touchstart"] as const
@@ -71,6 +73,7 @@ export function SessionTimeout({
   signOutLabel = "Sign out",
   announcement: announcementText = "Your session ends in {seconds} seconds.",
   errorText = "Couldn't extend your session. Try again.",
+  radiusLabel = "Signs out every open tab · unsaved forms lost",
   className,
   ...props
 }: SessionTimeoutProps) {
@@ -85,7 +88,6 @@ export function SessionTimeout({
   const titleId = React.useId()
   const descriptionId = React.useId()
   const warning = left !== undefined
-  const reduceMotion = useReducedMotion()
 
   React.useEffect(() => {
     callbacks.current = { onSignOut, onExpire, announceAt, announcementText }
@@ -222,26 +224,22 @@ export function SessionTimeout({
           {/* The ring drains with the time left, so the deadline reads without counting digits. */}
           <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
             <svg aria-hidden viewBox="0 0 40 40" className="absolute inset-0 -rotate-90">
-              <motion.circle
+              <circle
                 cx="20"
                 cy="20"
                 r="18.5"
                 fill="none"
                 strokeWidth="3"
                 strokeLinecap="round"
-                className={urgent ? "stroke-red-500" : "stroke-amber-500"}
-                initial={false}
-                animate={{ pathLength: fraction }}
-                transition={{ duration: reduceMotion ? 0 : 1, ease: "linear" }}
+                pathLength={1}
+                strokeDasharray="1"
+                strokeDashoffset={1 - fraction}
+                className={cn("transition-[stroke-dashoffset] duration-1000 ease-linear motion-reduce:transition-none", urgent ? "stroke-red-500" : "stroke-amber-500")}
               />
             </svg>
-            <motion.span
-              className="flex"
-              animate={urgent && !reduceMotion ? { rotate: [0, -12, 12, -8, 0] } : { rotate: 0 }}
-              transition={urgent && !reduceMotion ? { duration: 0.5, repeat: Infinity, repeatDelay: 0.5 } : { duration: 0 }}
-            >
+            <span className={cn("flex", urgent && "motion-safe:animate-pulse")}>
               <Timer aria-hidden className="size-5" />
-            </motion.span>
+            </span>
           </span>
           <div>
             <h2 id={titleId} className="font-medium">
@@ -261,14 +259,13 @@ export function SessionTimeout({
         >
           {warning && (
             <NumberFlowGroup>
-              <NumberFlow value={Math.floor(seconds / 60)} trend={-1} animated={!reduceMotion} />
+              <NumberFlow value={Math.floor(seconds / 60)} trend={-1} />
               <span>:</span>
               <NumberFlow
                 value={seconds % 60}
                 trend={-1}
                 format={{ minimumIntegerDigits: 2 }}
                 digits={{ 1: { max: 5 } }}
-                animated={!reduceMotion}
               />
             </NumberFlowGroup>
           )}
@@ -276,10 +273,15 @@ export function SessionTimeout({
         <p className="sr-only" aria-live="assertive">
           {announcement}
         </p>
+        {warning && (
+          <div data-slot="session-timeout-radius" className="mt-3 flex flex-wrap justify-center gap-1.5">
+            <BlastRadiusChip tone={urgent ? "failed" : "warning"} label={radiusLabel} />
+          </div>
+        )}
         {failed && (
-          <p role="alert" className="mt-3 text-sm text-destructive">
-            {errorText}
-          </p>
+          <div role="alert" className="mt-3">
+            <FieldNotice state="failed">{errorText}</FieldNotice>
+          </div>
         )}
       </div>
       <div className="flex justify-end gap-2 border-t bg-muted/40 px-5 py-3">

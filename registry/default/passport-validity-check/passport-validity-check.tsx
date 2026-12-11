@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleCheck, CircleHelp, CircleX, ExternalLink, Stamp } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkPassport, PASSPORT_RULES, toDay, type PassportCheck, type PassportDetails, type PassportRule, type Trip } from "./passport-rules"
 
 export { addMonths, checkPassport, PASSPORT_RULES, toDay, type CheckStatus, type PassportCheck, type PassportDetails, type PassportResult, type PassportRule, type Trip } from "./passport-rules"
@@ -48,8 +56,7 @@ const toInput = (d?: string | Date | null) => {
   const day = toDay(d)
   return day ? `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}` : ""
 }
-const field =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 aria-invalid:border-destructive"
+const field = fieldControlClass
 const tones = { pass: "text-emerald-700 dark:text-emerald-400", fail: "text-red-700 dark:text-red-400", unknown: "text-muted-foreground" }
 const ICONS = { pass: CircleCheck, fail: CircleX, unknown: CircleHelp }
 
@@ -132,14 +139,30 @@ export function PassportValidityCheck({
   const VerdictIcon = ICONS[result.status]
   const failing = result.status === "fail"
 
-  return (
+    const uiState = mapFieldState({ failed: failing, warning: result.status === "unknown", passed: result.status === "pass" })
+return (
     <section
       aria-labelledby={`${id}-h`}
-      data-slot="passport-validity-check"
+      data-ui-state={uiState} data-slot="passport-validity-check"
       data-state={result.status}
       className={cn("@container grid w-full max-w-md min-w-0 gap-3 rounded-lg border bg-card p-4 text-sm text-card-foreground shadow-xs", failing && "border-red-500/40", className)}
       {...props}
     >
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <h3 id={`${id}-h`} className="flex items-center gap-2 font-medium">
         <Stamp aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0">{fill(t.heading, { name: rule.name })}</span>

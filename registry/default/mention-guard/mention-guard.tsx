@@ -6,6 +6,7 @@ import * as React from "react"
 import { BellRing, LoaderCircle, SendHorizontal, UserX } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface MentionAudience {
   /** How many people it notifies. */
@@ -205,8 +206,18 @@ export function MentionGuard({
     areaRef.current?.focus()
   }
 
+  const uiState = mapFieldState({ warning: !!armed, passed: !armed })
   return (
-    <div data-slot="mention-guard" data-state={armed ? "confirming" : "idle"} className={cn("grid w-full max-w-md gap-1.5 text-sm", className)} {...props}>
+    <div data-slot="mention-guard" data-ui-state={uiState} data-state={armed ? "confirming" : "idle"} className={cn("grid w-full max-w-md gap-1.5 text-sm", className)} {...props}>
+      <div data-slot="mention-guard-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · who gets notified" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · this room" />
+          <BlastRadiusChip tone="warning" label="Time · as soon as you send" />
+        </div>
+        <ConsequenceSentence state="warning">A mention wakes that person.</ConsequenceSentence>
+      </div>
       <label htmlFor={id} className="w-fit font-medium">
         {label}
       </label>

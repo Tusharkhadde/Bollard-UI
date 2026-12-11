@@ -4,9 +4,16 @@
 
 import * as React from "react"
 import { ArrowDown, ArrowUp, Check, GripVertical, Lock, Undo2 } from "lucide-react"
-import { AnimatePresence, MotionConfig, Reorder, animate, motion, useDragControls, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { brokenPin, describeMove, moveItem, normalizeOrder, ordinal, shiftsSince } from "./reorder"
 
@@ -103,8 +110,9 @@ export function ReorderReadback({
   // The order mid-move, readable from gesture callbacks that may hold an older render's closure.
   const current = React.useRef<string[]>([])
   const rows = React.useRef(new Map<string, HTMLElement>())
+  const dragging = React.useRef<string | null>(null)
   const statusTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined)
-  const reduce = useReducedMotion()
+  const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   const instructionsId = React.useId()
   const order = live ?? committed
   const total = order.length
@@ -119,7 +127,7 @@ export function ReorderReadback({
 
   const flash = (id: string) => {
     const row = rows.current.get(id)
-    if (row && !reduce) animate(row, { backgroundColor: ["color-mix(in oklab, var(--primary) 14%, var(--card))", "var(--card)"] }, { duration: 0.9 })
+    if (row && !reduce) row.animate(["color-mix(in oklab, var(--primary) 14%, var(--card))", "var(--card)"].map((backgroundColor) => ({ backgroundColor })), { duration: 900 })
   }
 
   /** Accept a candidate order unless it would push a pinned row aside. */
@@ -197,9 +205,25 @@ export function ReorderReadback({
 
   const shifts = baseline ? shiftsSince(normalizeOrder(baseline, ids), committed) : new Map<string, number>()
 
-  return (
-    <MotionConfig reducedMotion="user">
-      <div data-slot="reorder-readback" data-state={picked ? "moving" : "idle"} className={cn("grid w-full max-w-md grid-cols-1 gap-2 text-sm", className)} {...props}>
+    const uiState = mapFieldState({ warning: shifts.size > 0 || !!refusal, passed: shifts.size === 0 && !refusal && order.length > 0 })
+return (
+    <>
+      <div data-ui-state={uiState} data-slot="reorder-readback" data-state={picked ? "moving" : "idle"} className={cn("grid w-full max-w-md grid-cols-1 gap-2 text-sm", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
         {shifts.size > 0 && (
           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>{fill(m.changed, { count: shifts.size })}</span>
@@ -222,7 +246,7 @@ export function ReorderReadback({
         <span id={instructionsId} className="sr-only">
           {m.instructions}
         </span>
-        <Reorder.Group axis="y" as="ol" values={order} onReorder={propose} aria-label={label} className="grid grid-cols-1 gap-1.5">
+        <ol aria-label={label} className="grid grid-cols-1 gap-1.5">
           {order.map((id, index) => (
             <Row
               key={id}
@@ -239,22 +263,33 @@ export function ReorderReadback({
                 if (node) rows.current.set(id, node)
                 else rows.current.delete(id)
               }}
-              onDragStart={begin}
-              onDragEnd={() => finish(current.current)}
+              onDragStart={() => {
+                dragging.current = id
+                begin()
+              }}
+              onDragEnd={() => {
+                dragging.current = null
+                finish(current.current)
+              }}
+              onDragOver={() => {
+                const fromId = dragging.current
+                if (!fromId || fromId === id) return
+                const from = current.current.indexOf(fromId)
+                const to = current.current.indexOf(id)
+                if (from < 0 || to < 0) return
+                propose(moveItem(current.current, from, to))
+              }}
               onPick={() => (picked === id ? drop() : pickUp(id))}
               onStep={(by) => step(id, by)}
               onCancel={() => cancel(id)}
               onDrop={drop}
             />
           ))}
-        </Reorder.Group>
-        <AnimatePresence initial={false} mode="popLayout">
+        </ol>
+        <>
           {(refusal || readback) && (
-            <motion.p
+            <p
               key={refusal || readback?.text}
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
               className={cn(
                 "flex items-center gap-2 rounded-md border px-3 py-2 text-xs",
                 refusal ? "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200" : "bg-muted/50",
@@ -271,14 +306,14 @@ export function ReorderReadback({
                   <Undo2 aria-hidden className="size-3.5" /> {m.undo}
                 </button>
               )}
-            </motion.p>
+            </p>
           )}
-        </AnimatePresence>
+        </>
         <span role="status" className="sr-only">
           {refusal || status}
         </span>
       </div>
-    </MotionConfig>
+    </>
   )
 }
 
@@ -315,25 +350,29 @@ interface RowProps {
   onCancel: () => void
   /** Drops the row at its current place. */
   onDrop: () => void
+  /** Moves the dragged row onto this row. */
+  onDragOver: () => void
 }
 
-function Row({ id, item, index, total, picked, shift, m, formatPosition, instructionsId, rowRef, onDragStart, onDragEnd, onPick, onStep, onCancel, onDrop }: RowProps) {
-  const controls = useDragControls()
+function Row({ id, item, index, total, picked, shift, m, formatPosition, instructionsId, rowRef, onDragStart, onDragEnd, onDragOver, onPick, onStep, onCancel, onDrop }: RowProps) {
   const dragged = React.useRef(false)
   const values = { item: item.label, at: formatPosition(index), total }
 
   return (
-    <Reorder.Item
-      value={id}
+    <li
       ref={rowRef}
-      dragListener={false}
-      dragControls={controls}
-      onDragStart={() => {
+      draggable={!item.pinned}
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = "move"
+        event.dataTransfer.setData("text/plain", id)
         dragged.current = true
         onDragStart()
       }}
+      onDragOver={(event) => {
+        event.preventDefault()
+        onDragOver()
+      }}
       onDragEnd={onDragEnd}
-      whileDrag={{ scale: 1.02, boxShadow: "0 8px 24px -8px rgb(0 0 0 / 0.25)", zIndex: 10 }}
       className={cn("relative flex items-center gap-2 rounded-lg border bg-card py-1.5 pr-1.5 pl-1", picked && "ring-[3px] ring-ring/50")}
     >
       <button
@@ -343,9 +382,8 @@ function Row({ id, item, index, total, picked, shift, m, formatPosition, instruc
         aria-describedby={instructionsId}
         aria-pressed={picked}
         aria-disabled={item.pinned || undefined}
-        onPointerDown={(event) => {
+        onPointerDown={() => {
           dragged.current = false
-          if (!item.pinned) controls.start(event)
         }}
         onClick={() => {
           // A drag ends in a click too; only a press without a drag picks the row up.
@@ -392,6 +430,6 @@ function Row({ id, item, index, total, picked, shift, m, formatPosition, instruc
           </button>
         </span>
       )}
-    </Reorder.Item>
+    </li>
   )
 }

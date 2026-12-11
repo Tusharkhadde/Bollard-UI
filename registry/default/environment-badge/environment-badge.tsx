@@ -6,6 +6,7 @@ import * as React from "react"
 import { Code, FlaskConical, ShieldAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, IrreversibilityMeter, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type Environment = "production" | "staging" | "development"
 
@@ -179,11 +180,13 @@ export function EnvironmentBadge({
   useTitlePrefix(environment, prefixTitle)
   useFaviconBand(environment, markFavicon)
   const name = <span className="sr-only">{`${label} ${envSuffix}`}</span>
+  const uiState = mapFieldState({ failed: !known || environment === "production", warning: environment === "staging", passed: known && environment === "development" })
 
   if (variant === "badge") {
     return (
       <span
         data-slot="environment-badge"
+        data-ui-state={uiState}
         data-env={environment}
         className={cn("inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold tracking-wide", tone, className)}
         {...(props as React.ComponentProps<"span">)}
@@ -199,6 +202,7 @@ export function EnvironmentBadge({
     return (
       <div
         data-slot="environment-badge"
+        data-ui-state={uiState}
         data-env={environment}
         className={cn("pointer-events-none absolute top-0 right-0 size-24 overflow-hidden", className)}
         {...props}
@@ -214,6 +218,7 @@ export function EnvironmentBadge({
   return (
     <div
       data-slot="environment-badge"
+      data-ui-state={uiState}
       data-env={environment}
       className={cn(
         "flex min-h-11 w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-4 py-1.5 text-center text-sm",
@@ -229,6 +234,12 @@ export function EnvironmentBadge({
       </span>
       <span>{message ?? (known ? defaultMessages[environment] : unknownMessage)}</span>
       {detail && <span className="hidden font-mono text-xs opacity-80 sm:inline">{detail}</span>}
+      <div data-slot="environment-badge-radius" className="flex basis-full flex-wrap justify-center gap-1.5">
+        <BlastRadiusChip tone="neutral" label="People · everyone in this app" />
+        <BlastRadiusChip tone={environment === "production" ? "failed" : "neutral"} label={environment === "production" ? "Money · live charges" : "Money · not live billing"} />
+        <BlastRadiusChip tone={!known || environment === "production" ? "failed" : environment === "staging" ? "warning" : "passed"} label={`Env · ${label}`} />
+        <BlastRadiusChip tone="neutral" label="Time · this session" />
+      </div>
     </div>
   )
 }
@@ -303,7 +314,16 @@ export function useEnvironmentGuard({
           {title.includes("{env}") && <span className={accent}>{envName}</span>}
           {after}
         </h2>
-        <p className="text-sm text-muted-foreground">{description}</p>
+        <div data-slot="environment-guard-radius" className="grid gap-2">
+          <div className="flex flex-wrap gap-1.5">
+            <BlastRadiusChip tone={environment === "production" ? "failed" : "warning"} label="People · real customers" />
+            <BlastRadiusChip tone={environment === "production" ? "failed" : "neutral"} label={environment === "production" ? "Money · live charges" : "Money · not live billing"} />
+            <BlastRadiusChip tone={environment === "production" ? "failed" : "warning"} label={`Env · ${envName}`} />
+            <BlastRadiusChip label="Time · right away" />
+          </div>
+          <ConsequenceSentence state={environment === "production" ? "failed" : "warning"}>{description}</ConsequenceSentence>
+          <IrreversibilityMeter value={environment === "production" ? 0.9 : 0.45} label={`Hard to undo in ${envName}`} />
+        </div>
         <div className="flex justify-end gap-2">
           <button
             type="button"

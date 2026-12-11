@@ -3,9 +3,10 @@
 // Bollard UI — palette-guard · MIT licence · https://bollard-ui.vercel.app/components/palette-guard
 
 import * as React from "react"
-import { CircleCheck, TriangleAlert, WandSparkles } from "lucide-react"
+import { WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, RadiusDiff, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { deltaE2000, labToLinear, linearToLab, parseHex, simulate, toHex, type Vision } from "./palette-math"
 
 export type { Vision } from "./palette-math"
@@ -69,8 +70,7 @@ export function suggestFix(series: Series[], clash: Clash, minDelta = 6): { inde
 }
 
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (m, key: string) => v[key] ?? m)
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 
 export interface PaletteGuardProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
   /** Controlled palette, one entry per chart series. */
@@ -93,6 +93,9 @@ export interface PaletteGuardProps extends Omit<React.ComponentProps<"div">, "de
   noFixText?: string
   /** Shown when every pair is distinguishable. */
   passText?: string
+  /** Labels for the before/after fix preview. */
+  nowLabel?: string
+  afterLabel?: string
 }
 
 /**
@@ -112,6 +115,8 @@ export function PaletteGuard({
   fixText = "{direction} {name}",
   noFixText = "No colour change separates them without breaking another pair: add patterns or label the lines directly.",
   passText = "All {count} series stay distinct for red-, green- and blue-blind readers.",
+  nowLabel = "Now",
+  afterLabel = "After fix",
   className,
   ...props
 }: PaletteGuardProps) {
@@ -142,9 +147,20 @@ export function PaletteGuard({
       delta: c.delta.toFixed(1),
     })
   const lighter = fix && linearToLab(parseHex(fix.color) ?? [0, 0, 0])[0] > linearToLab(parseHex(series[fix.index].color) ?? [0, 0, 0])[0]
+  const uiState = mapFieldState({ warning: clashes.length > 0, passed: series.length > 1 && clashes.length === 0 })
+  const seen = (hex: string, vision: Vision) => toHex(simulate(parseHex(hex) ?? [0, 0, 0], vision))
+  const pairPreview = (c: Clash, colors: string[]) => (
+    <span className="flex items-center gap-1.5">
+      <span aria-hidden className="flex overflow-hidden rounded-sm border">
+        <span className="size-4" style={{ background: seen(colors[c.a], c.vision) }} />
+        <span className="size-4" style={{ background: seen(colors[c.b], c.vision) }} />
+      </span>
+      <span className="font-mono tabular-nums">ΔE {deltaE2000(labOf(colors[c.a], c.vision), labOf(colors[c.b], c.vision)).toFixed(1)}</span>
+    </span>
+  )
 
   return (
-    <div data-slot="palette-guard" data-state={clashes.length ? "clash" : "ok"} className={cn("grid w-full max-w-sm gap-3", className)} {...props}>
+    <div data-slot="palette-guard" data-state={clashes.length ? "clash" : "ok"} data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-3", className)} {...props}>
       <style>{"@keyframes cui-palette-guard-pop{40%{transform:scale(1.25)}}"}</style>
       <ul aria-label="Series colours" className="flex flex-wrap gap-x-3 gap-y-2">
         {series.map((s, i) => (
@@ -188,26 +204,49 @@ export function PaletteGuard({
         ))}
       </dl>
 
+      {clashes.length > 0 && (
+        <ul aria-label="Clashing pairs" className="grid gap-1 text-[11px]">
+          {clashes.map((c) => (
+            <li key={`${c.a}-${c.b}-${c.vision}`} className="grid grid-cols-[minmax(0,1fr)_minmax(0,5rem)] items-center gap-2">
+              <span className="truncate text-muted-foreground">{series[c.a].label} · {series[c.b].label}</span>
+              <span aria-hidden className="relative h-1.5 rounded-full bg-muted">
+                <span className="absolute inset-y-0 left-0 rounded-full bg-amber-500" style={{ width: `${Math.min(100, (c.delta / minDelta) * 100)}%` }} />
+                <span className="absolute -inset-y-0.5 right-0 w-0.5 bg-foreground" />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div aria-live="polite" className="grid gap-1.5 text-xs">
         {first ? (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{describe(first)}{fix ? "" : ` ${noFixText}`}</span>
-              {fix && (
-                <button type="button" onClick={applyFix} className={fixClass} aria-label={`${fill(fixText, { direction: lighter ? "Lighten" : "Darken", name: series[fix.index].label })} to ${fix.color}`}>
-                  <WandSparkles aria-hidden className="size-3.5" />
-                  {fill(fixText, { direction: lighter ? "Lighten" : "Darken", name: series[fix.index].label })}
-                  <span aria-hidden className="size-3 rounded-sm border" style={{ background: fix.color }} />
-                </button>
-              )}
-            </span>
-          </p>
+          <FieldNotice
+            state="warning"
+            action={
+              <>
+                <BlastRadiusChip label={visionLabels[first.vision]} />
+                {fix && (
+                  <button type="button" onClick={applyFix} className={fixClass} aria-label={`${fill(fixText, { direction: lighter ? "Lighten" : "Darken", name: series[fix.index].label })} to ${fix.color}`}>
+                    <WandSparkles aria-hidden className="size-3.5" />
+                    {fill(fixText, { direction: lighter ? "Lighten" : "Darken", name: series[fix.index].label })}
+                    <span aria-hidden className="size-3 rounded-sm border" style={{ background: fix.color }} />
+                  </button>
+                )}
+              </>
+            }
+          >
+            {describe(first)}{fix ? "" : ` ${noFixText}`}
+          </FieldNotice>
         ) : (
-          <p className="flex gap-1.5 py-1 text-emerald-700 dark:text-emerald-400">
-            <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-            {fill(passText, { count: String(series.length) })}
-          </p>
+          <FieldNotice state="passed">{fill(passText, { count: String(series.length) })}</FieldNotice>
+        )}
+        {first && fix && (
+          <RadiusDiff
+            leftLabel={nowLabel}
+            rightLabel={afterLabel}
+            left={pairPreview(first, series.map((s) => s.color))}
+            right={pairPreview(first, series.map((s, i) => (i === fix.index ? fix.color : s.color)))}
+          />
         )}
         {clashes.length > 1 && (
           <ul className="grid gap-1 pl-5 text-muted-foreground">

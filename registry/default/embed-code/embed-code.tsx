@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, Copy, Eye, Globe, Radar, ShieldAlert, TriangleAlert, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   buildEmbedSnippet,
   findEmbedRisks,
@@ -131,8 +132,18 @@ export function EmbedCode({ resource, value, defaultValue, onValueChange, onCopy
     onCopy?.(snippet)
   }
 
+  const uiState = mapFieldState({ failed: !!dangerous, passed: !dangerous })
   return (
-    <div data-slot="embed-code" data-state={dangerous ? "risky" : "ok"} className={cn("w-full max-w-md space-y-4 text-sm", className)} {...props}>
+    <div data-slot="embed-code" data-ui-state={uiState} data-state={dangerous ? "risky" : "ok"} className={cn("w-full max-w-md space-y-4 text-sm", className)} {...props}>
+      <div data-slot="embed-code-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · visitors of the other site" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · the embedded page" />
+          <BlastRadiusChip tone="warning" label="Time · while the embed is live" />
+        </div>
+        <ConsequenceSentence state="warning">The snippet runs in someone else's page.</ConsequenceSentence>
+      </div>
       <style>{`@keyframes cui-embed-code-flash { from { background-color: color-mix(in oklab, var(--color-amber-400) 30%, transparent) } }`}</style>
 
       <figure className="space-y-1.5">

@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArrowUpLeft, Bell, Camera, CircleCheck, LoaderCircle, MapPin, Mic, ShieldAlert, Smartphone } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   detectBrowser,
   PERMISSION_NOUNS,
@@ -134,9 +135,10 @@ export function PermissionPreAsk({
   const recheck = async () => settle(await query(permission))
 
   if (state === "checking") return null
+  const uiState = mapFieldState({ pending: state === "requesting", failed: state === "denied", warning: state === "prompt" || state === "dismissed" || state === "needs-install" || state === "later", passed: state === "granted" })
   if (state === "granted" || state === "later" || state === "unsupported") {
     return (
-      <div data-slot="permission-pre-ask" data-state={state} role="status" className={cn("flex min-h-9 items-center gap-2 text-sm", className)} {...props}>
+      <div data-slot="permission-pre-ask" data-ui-state={uiState} data-state={state} role="status" className={cn("flex min-h-9 flex-wrap items-center gap-2 text-sm", className)} {...props}>
         {state === "granted" ? <CircleCheck aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" /> : <Icon aria-hidden className="size-4 text-muted-foreground" />}
         <span className={cn(state !== "granted" && "text-muted-foreground")}>
           {state === "granted" ? `${noun} ${is} on.` : state === "later" ? `${noun} ${is} off.` : `This browser can't use ${noun.toLowerCase()}.`}
@@ -144,6 +146,12 @@ export function PermissionPreAsk({
         {state === "later" && (
           <button type="button" onClick={ask} className={cn(btn, "h-7 px-2 hover:bg-accent")}>{allowLabel}</button>
         )}
+        <span data-slot="permission-pre-ask-radius" className="flex basis-full flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · you" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone={state === "granted" ? "passed" : "neutral"} label={`Env · this site · ${noun.toLowerCase()}`} />
+          <BlastRadiusChip tone={state === "later" ? "warning" : "passed"} label={state === "granted" ? "Time · already on" : "Time · stays off until you allow it"} />
+        </span>
       </div>
     )
   }
@@ -156,6 +164,7 @@ export function PermissionPreAsk({
   return (
     <div
       data-slot="permission-pre-ask"
+      data-ui-state={uiState}
       data-state={state}
       role="region"
       aria-label={blocked ? blockedTitle.replace("{noun}", noun).replace("{is}", is) : title}
@@ -169,6 +178,15 @@ export function PermissionPreAsk({
       <div className="grid min-w-0 flex-1 gap-1.5">
         <p className="font-medium">{blocked ? blockedTitle.replace("{noun}", noun).replace("{is}", is) : install ? "Add this site to your Home Screen first" : title}</p>
         <div className="text-muted-foreground">{reason}</div>
+        <div data-slot="permission-pre-ask-radius" className="grid gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
+            <BlastRadiusChip tone="neutral" label="People · you" />
+            <BlastRadiusChip tone="neutral" label="Money · no charge" />
+            <BlastRadiusChip tone={blocked ? "failed" : "warning"} label={`Env · this browser · ${noun.toLowerCase()}`} />
+            <BlastRadiusChip label={state === "requesting" ? "Time · waiting on the prompt" : "Time · until you choose"} />
+          </div>
+          <ConsequenceSentence state={blocked ? "failed" : "warning"}>{reason}</ConsequenceSentence>
+        </div>
         {(blocked || install) && (
           <ol className="grid list-decimal gap-1 pt-0.5 pl-4 marker:text-muted-foreground">
             {steps.map((step) => <li key={step}>{step}</li>)}

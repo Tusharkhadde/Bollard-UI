@@ -23,6 +23,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Money sent to a mistyped account",
   "mistakes": [
     "iban validation",

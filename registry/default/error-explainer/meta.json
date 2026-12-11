@@ -21,6 +21,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Paid twice after a payment timeout error",
   "mistakes": [
     "error code meaningless",

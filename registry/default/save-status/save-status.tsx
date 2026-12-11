@@ -6,6 +6,14 @@ import * as React from "react"
 import { Check, CircleAlert, CloudOff, LoaderCircle, RotateCw } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type AutosaveStatus = "idle" | "saving" | "saved" | "offline" | "error"
 
@@ -221,13 +229,29 @@ export function SaveStatus({
   // Announce outcomes only: not every "Saving…" and not the ticking age.
   const announcement = status === "saved" ? savedLabel : status === "offline" ? offlineLabel : ""
 
-  return (
+    const uiState = mapFieldState({ pending: status === "saving", failed: status === "error", warning: status === "offline", passed: status === "saved" })
+return (
     <div
-      data-slot="save-status"
+      data-ui-state={uiState} data-slot="save-status"
       data-state={status}
       className={cn("inline-flex min-w-0 flex-wrap items-center gap-2 text-sm", className)}
       {...props}
     >
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <span className="sr-only" aria-live="polite">
         {announcement}
       </span>

@@ -3,10 +3,18 @@
 // Bollard UI — sql-guard · MIT licence · https://bollard-ui.vercel.app/components/sql-guard
 
 import * as React from "react"
-import { DatabaseZap, LoaderCircle, Play, TriangleAlert } from "lucide-react"
+import { DatabaseZap, Eye, LoaderCircle, Play } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { analyzeSql, uncommentWhere, type SqlStatementInfo } from "./sql-lint"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  IrreversibilityMeter,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
+import { analyzeSql, uncommentWhere, type SqlRisk, type SqlStatementInfo } from "./sql-lint"
 
 export { analyzeSql, tokenizeSql, uncommentWhere } from "./sql-lint"
 export type { SqlRisk, SqlStatementInfo, SqlToken } from "./sql-lint"
@@ -40,14 +48,32 @@ export interface SqlGuardProps extends Omit<React.ComponentProps<"div">, "defaul
   typeTableText?: string
   /** Label of the uncomment-WHERE fix. */
   uncommentLabel?: string
+  /** Chip on a statement that reaches every row. */
+  everyRowLabel?: string
+  /** Label of the undo meter in the confirm panel. */
+  undoLabel?: string
+  /** Chip on a WHERE hidden in a comment. */
+  ghostWhereLabel?: string
 }
 
 type Estimate = number | null | "pending" | "error"
 
 const button =
   "inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap shadow-xs outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
-const fix =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fix = fieldFixClass
+/** How hard each risk is to undo without a backup. */
+const UNDO: Record<SqlRisk["code"], number> = { drop: 1, truncate: 0.95, "no-where": 0.85, "commented-where": 0.85, "always-true": 0.85 }
+
+/** A 6×4 table outline; every cell fills when the statement reaches every row. */
+function TableFlood({ all, label }: { all: boolean; label: string }) {
+  return (
+    <span role="img" aria-label={label} data-flood={all ? "all" : "some"} className="grid w-14 shrink-0 grid-cols-6 gap-px overflow-hidden rounded-sm border border-current/30 p-px">
+      {Array.from({ length: 24 }, (_, i) => (
+        <span key={i} className={cn("h-1.5", all ? "bg-red-600 dark:bg-red-400" : i < 6 ? "bg-amber-500" : "bg-current/10")} />
+      ))}
+    </span>
+  )
+}
 
 /**
  * A query box that won't let a forgotten WHERE wipe a table. It tokenizes the
@@ -71,6 +97,9 @@ export function SqlGuard({
   productionText = "This runs on {env}.",
   typeTableText = "Type {table} to run it.",
   uncommentLabel = "Uncomment WHERE",
+  everyRowLabel = "Every row",
+  undoLabel = "Undo without a backup",
+  ghostWhereLabel = "Ghost WHERE",
   className,
   ...props
 }: SqlGuardProps) {
@@ -135,9 +164,10 @@ export function SqlGuard({
   }
 
   const danger = risky.length > 0
+  const uiState = mapFieldState({ failed: danger, warning: prodWrites.length > 0 })
+  const undo = Math.max(0, ...checked.flatMap((s) => s.risks.map((r) => UNDO[r.code])), prodWrites.length ? 0.5 : 0)
   return (
-    <div data-slot="sql-guard" data-env={env} className={cn("grid w-full max-w-lg gap-1.5", className)} {...props}>
-      <style>{"@keyframes cui-sql-guard-in{from{opacity:0;transform:translateY(-4px)}}"}</style>
+    <div data-slot="sql-guard" data-env={env} data-ui-state={uiState} className={cn("grid w-full max-w-lg gap-1.5", className)} {...props}>
       <div className="flex items-center justify-between gap-3">
         <label htmlFor={id} className="text-sm font-medium">
           {label}
@@ -165,23 +195,28 @@ export function SqlGuard({
         }}
         aria-describedby={`${id}-hint`}
         data-warning={danger ? "" : undefined}
-        className="w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-[13px] leading-5 shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
+        data-state={danger ? "warning" : undefined}
+        className={cn(fieldControlClass, "h-auto resize-y py-2 font-mono text-[13px] leading-5 md:text-[13px]")}
       />
       <div id={`${id}-hint`} aria-live="polite" className="grid min-h-6 gap-0.5 text-xs">
         {risky.flatMap((s) => s.risks).map((risk) => (
-          <p key={risk.message} className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center">
-              <TriangleAlert aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{risk.message}</span>
-              {risk.code === "commented-where" && (
-                <button type="button" onClick={() => update(uncommentWhere(sql))} className={fix}>
-                  {uncommentLabel}
-                </button>
-              )}
-            </span>
-          </p>
+          <FieldNotice
+            key={risk.message}
+            state="warning"
+            action={
+              risk.code === "commented-where" ? (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <BlastRadiusChip label={ghostWhereLabel} tone="warning" />
+                  <button type="button" onClick={() => update(uncommentWhere(sql))} className={fix}>
+                    <Eye aria-hidden className="size-3" />
+                    {uncommentLabel}
+                  </button>
+                </span>
+              ) : undefined
+            }
+          >
+            {risk.message}
+          </FieldNotice>
         ))}
       </div>
 
@@ -191,30 +226,33 @@ export function SqlGuard({
           aria-labelledby={`${id}-confirm`}
           onKeyDown={(e) => e.key === "Escape" && setConfirming(false)}
           className={cn(
-            "grid gap-3 rounded-lg border p-3 text-sm motion-safe:animate-[cui-sql-guard-in_200ms_ease-out]",
-            danger ? "border-red-500/30 bg-red-500/10 text-red-950 dark:text-red-50" : "border-amber-500/30 bg-amber-500/10 text-amber-950 dark:text-amber-50",
+            "relative grid gap-3 rounded-lg bg-muted/40 p-3 pl-4 text-sm",
+            "before:absolute before:top-3 before:bottom-3 before:left-1.5 before:w-0.5 before:rounded-full",
+            danger ? "before:bg-red-600 dark:before:bg-red-400" : "before:bg-amber-500 dark:before:bg-amber-400",
           )}
         >
-          <p id={`${id}-confirm`} className="flex items-center gap-2 font-medium">
+          <p id={`${id}-confirm`} className={cn("flex items-center gap-2 font-medium", danger ? "text-red-800 dark:text-red-200" : "text-amber-950 dark:text-amber-100")}>
             <DatabaseZap aria-hidden className={cn("size-4 shrink-0", danger ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400")} />
             {isProd ? productionText.replace("{env}", env ?? "") : danger ? "This touches every row." : ""}
           </p>
-          <ul className="grid gap-1 text-xs">
-            {checked.map((s, i) => (
-              <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <code className="min-w-0 truncate font-mono">{s.verb} {s.table ?? ""}</code>
-                <span className="tabular-nums opacity-80">
-                  {estimates[i] === "pending" ? (
-                    <LoaderCircle aria-label="Estimating rows" className="inline size-3.5 animate-spin" />
-                  ) : typeof estimates[i] === "number" ? (
-                    `≈ ${(estimates[i] as number).toLocaleString()} ${estimates[i] === 1 ? "row" : "rows"}`
-                  ) : estimates[i] === "error" ? (
-                    "rows unknown"
-                  ) : null}
-                </span>
-              </li>
-            ))}
+          <ul className="grid gap-1.5 text-xs">
+            {checked.map((s, i) => {
+              const all = s.risks.length > 0
+              const rows =
+                estimates[i] === "pending" ? null : typeof estimates[i] === "number" ? `≈ ${(estimates[i] as number).toLocaleString()} ${estimates[i] === 1 ? "row" : "rows"}` : estimates[i] === "error" ? "rows unknown" : null
+              return (
+                <li key={i} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", all ? "text-red-800 dark:text-red-200" : "text-amber-900 dark:text-amber-100")}>
+                  <TableFlood all={all} label={`${s.table ?? s.verb}: ${all ? everyRowLabel : rows ?? ""}`} />
+                  <code className="min-w-0 flex-1 truncate font-mono text-foreground">{s.verb} {s.table ?? ""}</code>
+                  {all && <BlastRadiusChip label={everyRowLabel} tone="failed" />}
+                  <span className="tabular-nums text-muted-foreground">
+                    {estimates[i] === "pending" ? <LoaderCircle aria-label="Estimating rows" className="inline size-3.5 animate-spin" /> : rows}
+                  </span>
+                </li>
+              )
+            })}
           </ul>
+          {undo > 0 && <IrreversibilityMeter value={undo} label={undoLabel} />}
           {phrase && (
             <label className="grid gap-1.5 text-xs">
               <span>

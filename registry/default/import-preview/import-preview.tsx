@@ -6,6 +6,14 @@ import * as React from "react"
 import { ChevronDown, CircleAlert, FileSpreadsheet, LoaderCircle, Rows3 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkRows, detectHeaderRow, matchColumns, type ColumnMatch, type ImportField, type RowIssue } from "./import-match"
 
 export { checkRows, detectHeaderRow, matchColumns, type ColumnMatch, type ImportField, type RowIssue } from "./import-match"
@@ -44,8 +52,7 @@ export interface ImportPreviewProps extends Omit<React.ComponentProps<"div">, "c
   requiredText?: string
 }
 
-const fix =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fix = fieldFixClass
 const select =
   "h-8 w-full min-w-0 rounded-md border bg-background px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30 aria-invalid:border-destructive"
 
@@ -111,8 +118,24 @@ export function ImportPreview({
     }
   }
 
-  return (
-    <div data-slot="import-preview" className={cn("grid w-full max-w-md gap-3 text-sm", className)} {...props}>
+    const uiState = mapFieldState({ pending: (Array.isArray(pending) ? pending.length > 0 : typeof pending === "number" ? pending > 0 : !!pending), failed: false, warning: (Array.isArray(open) ? open.length > 0 : typeof open === "number" ? open > 0 : !!open), passed: false })
+return (
+    <div data-ui-state={uiState} data-slot="import-preview" className={cn("grid w-full max-w-md gap-3 text-sm", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <FileSpreadsheet aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate font-medium">{fileName ?? "Import"}</span>

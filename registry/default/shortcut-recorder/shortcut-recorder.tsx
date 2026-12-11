@@ -3,9 +3,10 @@
 // Bollard UI — shortcut-recorder · MIT licence · https://bollard-ui.vercel.app/components/shortcut-recorder
 
 import * as React from "react"
-import { CircleX, TriangleAlert, X } from "lucide-react"
+import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   checkShortcut,
   detectPlatform,
@@ -54,8 +55,7 @@ export interface ShortcutRecorderProps
   formatIssue?: (issue: ShortcutIssue, keys: string) => string
 }
 
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 const linkClass = "h-6 rounded-md px-1.5 font-medium underline-offset-2 hover:underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 const keyframes = `@keyframes cui-shortcut-recorder-pop{0%{transform:scale(.88);opacity:.4}100%{transform:none;opacity:1}}`
 
@@ -144,9 +144,10 @@ export function ShortcutRecorder({
     formatIssue && shownKeys ? { ...issue, message: formatIssue(issue, shownKeys) } : issue,
   )
   const blocking = issues.filter((issue) => issue.blocking)
+  const uiState = recording ? "idle" : mapFieldState({ failed: blocking.length > 0, warning: issues.length > 0 })
 
   return (
-    <div data-slot="shortcut-recorder" className={cn("grid w-full max-w-xs gap-1.5", className)} {...props}>
+    <div data-slot="shortcut-recorder" data-ui-state={uiState} className={cn("grid w-full max-w-xs gap-1.5", className)} {...props}>
       <style>{keyframes}</style>
       <span id={labelId} className="w-fit text-sm font-medium">{label}</span>
       <div className="flex gap-2">
@@ -159,11 +160,12 @@ export function ShortcutRecorder({
           data-recording={recording ? "" : undefined}
           data-warning={issues.length && !blocking.length ? "" : undefined}
           data-danger={blocking.length ? "" : undefined}
+          data-state={uiState === "idle" ? undefined : uiState}
           onClick={() => (recording ? setRecording(false) : start())}
           onKeyDown={onKeyDown}
           onKeyUp={(event) => recording && isModifierKey(event.key) && setHeld("")}
           onBlur={() => setRecording(false)}
-          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md border bg-transparent px-3 text-left text-sm shadow-xs transition-[color,box-shadow,border-color] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30 data-recording:border-ring data-recording:ring-[3px] data-recording:ring-ring/50 data-warning:border-amber-500 dark:data-warning:border-amber-400 data-danger:border-red-500 dark:data-danger:border-red-400"
+          className={cn(fieldControlClass, "flex flex-1 items-center gap-2 text-left text-sm data-recording:border-ring data-recording:ring-[3px] data-recording:ring-ring/50")}
         >
           {recording ? (
             <>
@@ -197,22 +199,17 @@ export function ShortcutRecorder({
           </p>
         ) : null}
         {recording ? null : blocking.length ? (
-          <div role="alert" className="flex gap-1.5 text-red-700 dark:text-red-400">
-            <span className="flex h-6 shrink-0 items-center"><CircleX aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{blocking[0].message}</span>
-              <button type="button" onClick={start} className={linkClass}>{tryAgainLabel}</button>
-            </span>
+          <div role="alert">
+            <FieldNotice state="failed" action={<button type="button" onClick={start} className={linkClass}>{tryAgainLabel}</button>}>
+              {blocking[0].message}
+            </FieldNotice>
           </div>
         ) : issues.length ? (
-          <div className="grid gap-1 text-amber-700 dark:text-amber-400">
+          <div className="grid gap-1">
             {issues.map((issue, index) => (
-              <p key={`${issue.problem}-${index}`} className="flex gap-1.5">
-                <span className="flex h-5 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-                <span className="py-0.5">{issue.message}</span>
-              </p>
+              <FieldNotice key={`${issue.problem}-${index}`} state="warning">{issue.message}</FieldNotice>
             ))}
-            <span className="flex flex-wrap items-center gap-2 pl-5">
+            <span className="flex flex-wrap items-center gap-2 pl-6">
               {candidate ? <button type="button" onClick={() => commit(candidate.keys)} className={fixClass}>{useAnywayLabel}</button> : null}
               <button type="button" onClick={start} className={linkClass}>{tryAgainLabel}</button>
             </span>

@@ -29,17 +29,17 @@ export function RequirementChecklist({
   className?: string
 }) {
   return (
-    <ul className={cn("grid gap-1.5", className)} aria-label="NIST check list">
+    <ul className={cn("grid gap-1", className)} aria-label="NIST check list">
       {items.map((item) => (
-        <li key={item.id} className="flex items-start gap-2 text-xs">
+        <li key={item.id} className="flex items-center gap-2 text-xs leading-snug">
           {item.met ? (
-            <Check aria-hidden className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <Check aria-hidden className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
           ) : (
             <Circle
               aria-hidden
               className={cn(
-                "mt-0.5 size-3.5 shrink-0",
-                item.level === "shall" ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400",
+                "size-3.5 shrink-0",
+                item.level === "shall" ? "text-red-600 dark:text-red-400" : "text-amber-500 dark:text-amber-400",
               )}
             />
           )}

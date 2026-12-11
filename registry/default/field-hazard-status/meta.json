@@ -1,0 +1,41 @@
+{
+  "title": "Field Hazard Status",
+  "summary": "Shared consequence chrome for Bollard fields: correction rails, blast-radius chips, before/after diffs, and Fix-ready notices.",
+  "description": "Presentation helpers for security and validation fields — FieldHazardStatus, FieldNotice, BlastRadiusChip, ConsequenceSentence, RadiusDiff, IrreversibilityMeter, mapFieldState — so warnings show the blast radius without inventing a pass.",
+  "catches": [
+    "Severity shown only by colour",
+    "Busy Motion animations that lag form fields",
+    "Inconsistent warning chrome across Bollard fields",
+    "Generic 'invalid' copy that hides who or what is affected"
+  ],
+  "limits": [
+    "Presentation only; each field keeps its own validation rules",
+    "passed must be confirmed by the caller — this helper never invents it"
+  ],
+  "a11y": [
+    "A solid correction rail appears for warning, failed, and passed; icon and text also convey state",
+    "Supports prefers-reduced-motion, contrast-more, and forced-colors borders"
+  ],
+  "dependencies": [
+    "lucide-react"
+  ],
+  "stops": "Inconsistent validation field chrome",
+  "mistakes": [
+    "form validation ui pattern",
+    "inline field warning design",
+    "accessible error message stripe"
+  ],
+  "aliases": [
+    "hazard status",
+    "field notice",
+    "validation chrome",
+    "security field ui"
+  ],
+  "flows": [
+    "forms",
+    "signup-login"
+  ],
+  "fields": [
+    "text"
+  ]
+}

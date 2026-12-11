@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 
 import type { PolicyFinding } from "./policy"
 
-/** Compact timeline of open findings from the existing audit (presentation only). */
+/** Compact list of open findings (presentation only). */
 export function CheckTimeline({
   findings,
   labels,
@@ -21,22 +21,15 @@ export function CheckTimeline({
   }
 
   return (
-    <ol className={cn("relative grid gap-3 border-l border-border pl-4", className)} aria-label="Open NIST findings">
-      {findings.map((finding, index) => (
-        <li key={finding.id} className="relative">
-          <span
-            aria-hidden
-            className={cn(
-              "absolute top-1 -left-[1.28rem] size-2.5 rounded-full border-2 border-background",
-              finding.level === "shall" ? "bg-red-600" : "bg-amber-500",
-            )}
-          />
-          <p className="font-mono text-[10px] tracking-wide text-muted-foreground uppercase">
-            {index + 1}. {finding.level} · §{finding.section}
-          </p>
-          <p className="mt-0.5 text-xs text-foreground">{labels[finding.id] ?? finding.id}</p>
+    <ul className={cn("grid gap-2", className)} aria-label="Open NIST findings">
+      {findings.map((finding) => (
+        <li key={finding.id} className="grid gap-0.5 text-xs">
+          <span className="font-mono text-[10px] tracking-wide text-muted-foreground uppercase">
+            {finding.level} · §{finding.section}
+          </span>
+          <span className="text-foreground">{labels[finding.id] ?? finding.id}</span>
         </li>
       ))}
-    </ol>
+    </ul>
   )
 }

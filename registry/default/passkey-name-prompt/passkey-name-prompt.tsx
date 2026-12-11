@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleCheck, Cloud, KeyRound, LoaderCircle, ShieldAlert, Smartphone, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkPasskeyName, describeDevice, isDuplicateName, nextFreeName, passkeyLocation, passkeyProvider, suggestPasskeyName, type PasskeyProvider } from "./passkey-name"
 
 export * from "./passkey-name"
@@ -175,8 +183,24 @@ export function PasskeyNamePrompt({
     : visible === "long" ? { label: t.shorten, next: name.trim().slice(0, maxLength).trim() }
     : visible && suggestion !== name.trim() ? { label: fill(t.use, { suggestion }), next: suggestion } : null
 
-  return (
-    <form data-slot="passkey-name-prompt" onSubmit={submit} noValidate className={cn("grid w-full max-w-sm min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground shadow-xs", className)}>
+    const uiState = mapFieldState({ pending: state.status === "pending", failed: state.status === "failed", warning: !!visible, passed: state.status === "saved" || (!visible && name.trim().length > 0) })
+return (
+    <form data-ui-state={uiState} data-slot="passkey-name-prompt" onSubmit={submit} noValidate className={cn("grid w-full max-w-sm min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground shadow-xs", className)}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div className="flex items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"><KeyRound aria-hidden className="size-4" /></span>
         <div className="grid min-w-0 gap-0.5">

@@ -3,9 +3,10 @@
 // Bollard UI — csv-export-guard · MIT licence · https://bollard-ui.vercel.app/components/csv-export-guard
 
 import * as React from "react"
-import { Check, Download, FileSpreadsheet, TriangleAlert } from "lucide-react"
+import { Check, Download, FileSpreadsheet } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, RadiusDiff } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { analyzeCsv, spreadsheetIssue, toCsv, type CsvIssueKind } from "./csv-checks"
 
 export { analyzeCsv, fixCell, spreadsheetIssue, toCsv } from "./csv-checks"
@@ -64,6 +65,8 @@ export interface CsvExportGuardProps extends Omit<React.ComponentProps<"div">, "
   noProblemsLabel?: string
   /** Read before the "after" sample, e.g. "007 opens as 7". */
   opensAsLabel?: string
+  /** Consequence line while cells would still change. */
+  consequenceText?: (cells: number, formulas: number) => string
 }
 
 const button =
@@ -102,6 +105,8 @@ export function CsvExportGuard({
   columnsLabel = "Columns",
   noProblemsLabel = "No problems",
   opensAsLabel = "opens as",
+  consequenceText = (cells, formulas) =>
+    `Everyone who opens this file in a spreadsheet sees ${cells.toLocaleString()} value${cells === 1 ? "" : "s"} changed${formulas ? `, and ${formulas.toLocaleString()} cell${formulas === 1 ? "" : "s"} run as formulas on their machine` : ""}.`,
   className,
   ...props
 }: CsvExportGuardProps) {
@@ -110,7 +115,13 @@ export function CsvExportGuard({
   const [fixed, setFixed] = React.useState<Set<string>>(() => new Set(defaultFixed))
   const text = { ...DEFAULT_MESSAGES, ...messages }
   const flaggedColumns = reports.filter((r) => r.flagged > 0)
-  const unfixed = flaggedColumns.filter((r) => !fixed.has(r.key)).length
+  const open = flaggedColumns.filter((r) => !fixed.has(r.key))
+  const unfixed = open.length
+  const alteredCells = open.reduce((sum, r) => sum + r.flagged, 0)
+  const formulaCells = open.reduce((sum, r) => sum + r.issues.filter((i) => i.kind === "formula").reduce((s, i) => s + i.count, 0), 0)
+  const worst = [...open].sort((a, b) => b.flagged - a.flagged)[0]
+  const worstSample = worst ? (worst.issues[0]?.example ?? worst.samples[0] ?? "") : ""
+  const worstCell = worstSample ? spreadsheetIssue(worstSample) : null
 
   const flip = (key: string) =>
     setFixed((prev) => {
@@ -137,6 +148,22 @@ export function CsvExportGuard({
         <span className="text-xs text-muted-foreground tabular-nums">
           {sizeText(columns.length, rows.length.toLocaleString())}
         </span>
+      </div>
+
+      <div data-slot="csv-export-guard-radius" className="grid gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label={sizeText(columns.length, rows.length.toLocaleString())} />
+          {alteredCells > 0 ? (
+            <BlastRadiusChip label={`${alteredCells.toLocaleString()} cell${alteredCells === 1 ? "" : "s"} change on open`} />
+          ) : flaggedColumns.length > 0 ? (
+            <BlastRadiusChip tone="passed" label={allSafeText} />
+          ) : null}
+          {formulaCells > 0 && <BlastRadiusChip tone="failed" label={`${formulaCells.toLocaleString()} formula${formulaCells === 1 ? "" : "s"} would run`} />}
+        </div>
+        {worst && worstCell && (
+          <RadiusDiff leftLabel={`${worst.label} · your data`} rightLabel={`${worst.label} · spreadsheet ${opensAsLabel}`} left={<span className="font-mono">{worstSample}</span>} right={<span className="font-mono text-red-800 dark:text-red-300">{worstCell.becomes}</span>} />
+        )}
+        {alteredCells > 0 && <ConsequenceSentence state={formulaCells ? "failed" : "warning"}>{consequenceText(alteredCells, formulaCells)}</ConsequenceSentence>}
       </div>
 
       <ul className="grid divide-y rounded-md border" aria-label={columnsLabel}>
@@ -180,14 +207,9 @@ export function CsvExportGuard({
                 )}
               </p>
               {report.issues.length > 0 && !isFixed && (
-                <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                  <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                  <span>
-                    {report.issues
-                      .map((i) => valuesText(i.count, text[i.kind]))
-                      .join(" · ")}
-                  </span>
-                </p>
+                <FieldNotice state={report.issues.some((i) => i.kind === "formula") ? "failed" : "warning"}>
+                  {report.issues.map((i) => valuesText(i.count, text[i.kind])).join(" · ")}
+                </FieldNotice>
               )}
             </li>
           )

@@ -3,9 +3,10 @@
 // Bollard UI — tax-id-input · MIT licence · https://bollard-ui.vercel.app/components/tax-id-input
 
 import * as React from "react"
-import { CircleCheck, ExternalLink, TriangleAlert } from "lucide-react"
+import { ExternalLink } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkTaxId, cleanTaxId, groupTaxId, type TaxIdKind } from "@/registry/default/tax-id-input/tax-id"
 
 export * from "@/registry/default/tax-id-input/tax-id"
@@ -57,10 +58,11 @@ export interface TaxIdInputProps
   messages?: Partial<typeof TAX_ID_MESSAGES>
 }
 
-const fieldClass =
-  "flex h-9 w-full min-w-0 items-center rounded-md border bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(
+  fieldControlClass,
+  "flex items-center px-0 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-50",
+)
+const fixClass = fieldFixClass
 const keyframes = `@keyframes cui-tax-id-input-flash{0%{transform:scale(1.4);background-color:rgb(245 158 11 / .7)}100%{transform:scale(1)}}`
 
 const fill = (template: string, values: Record<string, string | number | undefined>) =>
@@ -169,13 +171,15 @@ export function TaxIdInput({
     </span>
   ))
 
+  const uiState = mapFieldState({ warning: !!message, passed: result.status === "valid" })
+
   return (
-    <div data-slot="tax-id-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="tax-id-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <style>{keyframes}</style>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
-      <div data-warning={message ? "" : undefined} className={fieldClass}>
+      <div data-warning={message ? "" : undefined} data-state={uiState === "idle" ? undefined : uiState} className={fieldClass}>
         <input
           ref={inputRef}
           id={inputId}
@@ -205,34 +209,28 @@ export function TaxIdInput({
       {name && <input type="hidden" name={name} value={clean} />}
       <div id={`${inputId}-status`} aria-live="polite" className="min-h-6 text-xs">
         {message ? (
-          <div className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center">
-              <TriangleAlert aria-hidden className="size-3.5" />
-            </span>
-            <div className="grid min-w-0 gap-1">
-              <p className="flex flex-wrap items-center gap-x-2">
-                <span className="py-1">{message}</span>
-                {fixLabel && (
-                  <button type="button" onClick={applyFix} className={cn(fixClass, result.code !== "swapped" && "font-mono")}>
-                    {fixLabel}
-                  </button>
-                )}
-              </p>
-              {at.length > 0 && (
-                <p aria-hidden className="w-fit rounded-md bg-amber-500/10 px-2 py-1 font-mono text-amber-950 dark:text-amber-100">
-                  {marked}
-                </p>
-              )}
-            </div>
-          </div>
+          <FieldNotice
+            state="warning"
+            action={
+              fixLabel && (
+                <button type="button" onClick={applyFix} className={cn(fixClass, result.code !== "swapped" && "font-mono")}>
+                  {fixLabel}
+                </button>
+              )
+            }
+          >
+            {message}
+            {at.length > 0 && (
+              <span aria-hidden data-suspects="" className="mt-1 block w-fit rounded-md bg-muted/60 px-2 py-1 font-mono text-foreground">
+                {marked}
+              </span>
+            )}
+          </FieldNotice>
         ) : result.status === "valid" ? (
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1 text-emerald-700 dark:text-emerald-400">
-            <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-            <span className="min-w-0 flex-1">
-              <span className="font-medium">{result.facts.join(" · ")}</span>
-              <span className="text-muted-foreground"> · {validText}</span>
-            </span>
-            {kind === "vat" && (
+          <FieldNotice
+            state="passed"
+            action={
+              kind === "vat" && (
               <a
                 href="https://ec.europa.eu/taxation_customs/vies/"
                 target="_blank"
@@ -242,8 +240,12 @@ export function TaxIdInput({
                 {text.vies}
                 <ExternalLink aria-hidden className="size-3" />
               </a>
-            )}
-          </p>
+              )
+            }
+          >
+            <span className="font-medium">{result.facts.join(" · ")}</span>
+            <span className="text-muted-foreground"> · {validText}</span>
+          </FieldNotice>
         ) : hint ? (
           <p className="py-1 text-muted-foreground">{hint}</p>
         ) : null}

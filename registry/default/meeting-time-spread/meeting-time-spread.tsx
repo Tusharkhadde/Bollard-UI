@@ -5,9 +5,9 @@
 import * as React from "react"
 import { tzOffset } from "@date-fns/tz"
 import { Clock, HeartHandshake, Moon } from "lucide-react"
-import { motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, RadiusDiff, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { dayBounds, kindestSlot, localParts, meetingPart, type Attendee, type DayPart, type PastMeeting } from "./spread"
 
@@ -29,6 +29,14 @@ export const MEETING_TIME_SPREAD_MESSAGES = {
   ooh: "{names} out of hours.|{names} out of hours.",
   spares: "Spares {name}, who took the last {count} out of hours.|Spares {name}, who took the last {count} out of hours.",
   gap: "{name} is {now} from you this week, usually {usual}: clocks changed on one side only.",
+  radiusPeople: "{count} attendee|{count} attendees",
+  radiusShifted: "{count} on another day|{count} on another day",
+  radiusWeekend: "{count} on their weekend|{count} on their weekend",
+  wokeConsequence: "{names} will be up at night for this meeting.",
+  oohConsequence: "{names} will join outside working hours.",
+  picked: "Picked · {time}",
+  kindestAt: "Kindest · {time}",
+  tally: "{night} at night · {out} out of hours",
 }
 
 type Messages = Omit<typeof MEETING_TIME_SPREAD_MESSAGES, "parts"> & { parts: Record<DayPart, string> }
@@ -102,7 +110,6 @@ export function MeetingTimeSpread({
   const raw = valueProp ?? inner
   const index = Math.min(slots - 1, Math.max(0, Math.round(((Number.isFinite(raw) ? raw : dayStart) - dayStart) / stepMs)))
   const start = dayStart + index * stepMs
-  const reduce = useReducedMotion()
   const sliderRef = React.useRef<HTMLInputElement>(null)
   const id = React.useId()
   const [status, setStatus] = React.useState("")
@@ -156,6 +163,8 @@ export function MeetingTimeSpread({
   const kindParts = kind ? attendees.filter((a) => kind.parts[a.id] !== "working") : []
   const kindNight = kindParts.filter((a) => kind?.parts[a.id] === "night").map((a) => a.name)
   const kindOoh = kindParts.filter((a) => kind?.parts[a.id] !== "night").map((a) => a.name)
+  const shifted = rows.filter((r) => r.shift !== 0).length
+  const weekend = rows.filter((r) => r.part === "weekend").length
 
   React.useEffect(() => {
     const t = setTimeout(() => setStatus(summary), 700)
@@ -178,6 +187,21 @@ export function MeetingTimeSpread({
         </span>
       </div>
 
+      <div data-slot="meeting-time-spread-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label={fill(m.radiusPeople, { count: rows.length })} />
+          {night.length > 0 && <BlastRadiusChip tone="failed" label={fill(m.atNight, { count: night.length })} />}
+          {out.length - night.length > 0 && <BlastRadiusChip label={fill(m.outOfHours, { count: out.length - night.length })} />}
+          {weekend > 0 && <BlastRadiusChip label={fill(m.radiusWeekend, { count: weekend })} />}
+          {shifted > 0 && <BlastRadiusChip tone="neutral" label={fill(m.radiusShifted, { count: shifted })} />}
+        </div>
+        {night.length > 0 ? (
+          <ConsequenceSentence state="failed">{fill(m.wokeConsequence, { names: list(night.map((r) => r.a.name), locale) })}</ConsequenceSentence>
+        ) : out.length > 0 ? (
+          <ConsequenceSentence>{fill(m.oohConsequence, { names: list(out.map((r) => r.a.name), locale) })}</ConsequenceSentence>
+        ) : null}
+      </div>
+
       <div className="grid gap-2">
         {rows.map(({ a, part, shift }, r) => (
           <div key={a.id} className="grid min-w-0 gap-1">
@@ -198,11 +222,9 @@ export function MeetingTimeSpread({
                   <span key={i} className={cn("h-full flex-1 border-r border-background/40 last:border-r-0", CELL[p])} />
                 ))}
               </div>
-              <motion.span
-                className="absolute -inset-y-1 min-w-2 rounded-sm bg-foreground/15 ring-2 ring-foreground"
-                initial={false}
-                animate={{ left, width }}
-                transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 40 }}
+              <span
+                className="absolute -inset-y-1 min-w-2 rounded-sm bg-foreground/15 ring-2 ring-foreground transition-[left,width] duration-200 ease-out motion-reduce:transition-none"
+                style={{ left, width }}
               />
             </div>
           </div>
@@ -248,12 +270,20 @@ export function MeetingTimeSpread({
                   set(kind.start)
                   requestAnimationFrame(() => sliderRef.current?.focus())
                 }}
-                className="inline-flex h-8 items-center rounded-md border bg-background px-3 text-sm font-medium shadow-xs outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                className={fieldFixClass}
               >
                 {fill(m.use, { time: fmt(kind.start, zone) })}
               </button>
             )}
           </div>
+          {kind.start !== start && (
+            <RadiusDiff
+              leftLabel={fill(m.picked, { time: fmt(start, zone) })}
+              rightLabel={fill(m.kindestAt, { time: fmt(kind.start, zone) })}
+              left={fill(m.tally, { night: night.length, out: out.length - night.length })}
+              right={fill(m.tally, { night: kindNight.length, out: kindOoh.length })}
+            />
+          )}
           <p className="text-xs text-muted-foreground">
             {kindNight.length ? fill(m.nights, { names: list(kindNight, locale) }) : m.noNight}{" "}
             {kindOoh.length > 0 && fill(m.ooh, { names: list(kindOoh, locale), count: kindOoh.length })}{" "}

@@ -21,8 +21,7 @@
     "Animations are skipped under reduced motion"
   ],
   "dependencies": [
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "stops": "Chatbot reply published as listing",
   "mistakes": [
@@ -50,5 +49,8 @@
   ],
   "fields": [
     "text"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

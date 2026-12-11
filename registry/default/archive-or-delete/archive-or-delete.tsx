@@ -6,6 +6,7 @@ import * as React from "react"
 import { Archive, Check, LoaderCircle, Minus, Trash2, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type RemovalChoice = "archive" | "delete"
 
@@ -157,6 +158,7 @@ export function ArchiveOrDelete({
   return (
     <form
       data-slot="archive-or-delete"
+      data-ui-state={mapFieldState({ pending, failed: choice === "delete", warning: choice === "archive" })}
       aria-labelledby={`${baseId}-title`}
       onSubmit={submit}
       className={cn("@container w-full max-w-lg space-y-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5", className)}
@@ -165,6 +167,7 @@ export function ArchiveOrDelete({
       <h3 id={`${baseId}-title`} className="font-medium">
         {title(name)}
       </h3>
+      <BlastRadiusChip tone={choice === "delete" ? "failed" : "warning"} label={name} />
       <div role="radiogroup" aria-labelledby={`${baseId}-title`} className="grid gap-3 @md:grid-cols-2">
         {options.map((option) => {
           const selected = choice === option.id

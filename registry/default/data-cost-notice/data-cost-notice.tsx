@@ -6,6 +6,7 @@ import * as React from "react"
 import { Feather, Signal, SignalLow, Wifi } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
 const action =
@@ -202,16 +203,29 @@ export function DataCostNotice({
   const Icon = reason === "save-data" ? Feather : reason === "cellular" ? Signal : SignalLow
   const lighterTime = lighter ? formatTransfer(estimateTransfer(lighter.bytes, connection, direction)) : ""
   const option = "flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  const uiState = mapFieldState({ pending: waiting, warning: !!reason, failed: reason === "cellular" && bytes >= 50e6 })
 
   return (
-    <div data-slot="data-cost-notice" data-state={waiting ? "waiting" : reason} className={cn("overflow-hidden rounded-lg border", tone.surface, className)} {...props}>
+    <div data-slot="data-cost-notice" data-ui-state={uiState} data-state={waiting ? "waiting" : reason} className={cn("overflow-hidden rounded-lg border", tone.surface, className)} {...props}>
       <div className={bar}>
         <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
           <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", tone.icon, waiting && "motion-safe:animate-pulse")} />
           <div className="min-w-0 flex-1" role="status">
             <p className="font-medium">{waiting ? fill(waitingText, values) : fill(title, values)}</p>
+            <div data-slot="data-cost-notice-radius" className="mt-1.5 grid gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
+                <BlastRadiusChip tone="neutral" label="People · you" />
+                <BlastRadiusChip tone={reason === "cellular" ? "warning" : "neutral"} label={`Money · ${formatBytes(bytes)} on this plan`} />
+                <BlastRadiusChip tone={reason === "cellular" ? "warning" : "neutral"} label={`Env · ${reason}`} />
+                <BlastRadiusChip label={`Time · ${time || "unmeasured"}`} />
+              </div>
+              {!waiting && <ConsequenceSentence>{fill(detailText, values)}{time ? `, ${fill(timeText, values)}` : ""}</ConsequenceSentence>}
+              {lighter && !waiting && (
+                <RadiusDiff leftLabel="Full" rightLabel="Lighter" left={`${formatBytes(bytes)}${time ? ` · ${time}` : ""}`} right={`${formatBytes(lighter.bytes)}${lighterTime ? ` · ${lighterTime}` : ""}`} />
+              )}
+            </div>
             {!waiting && (
-              <p ref={detailRef} className={cn("rounded-sm text-xs tabular-nums", tone.muted)}>
+              <p ref={detailRef} className="sr-only">
                 {fill(detailText, values)}
                 {time && `, ${fill(timeText, values)}`}
               </p>

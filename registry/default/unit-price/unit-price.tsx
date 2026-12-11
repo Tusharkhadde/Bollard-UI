@@ -3,9 +3,10 @@
 // Bollard UI — unit-price · MIT licence · https://bollard-ui.vercel.app/components/unit-price
 
 import * as React from "react"
-import { BadgeCheck, PackageMinus, Scale, Tags, TriangleAlert } from "lucide-react"
+import { PackageMinus, Scale, Tags, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type PriceUnit = "g" | "kg" | "ml" | "l" | "pc"
 export type Dimension = "mass" | "volume" | "count"
@@ -67,8 +68,7 @@ const sizeText = (size: number, unit: PriceUnit) => (unit === "pc" ? `${size} pc
 const optionLabel = (o: PriceOption) => (o.name.includes(sizeText(o.size, o.unit)) ? o.name : `${o.name} ${sizeText(o.size, o.unit)}`)
 const pct = (x: number) => `${Math.round(x * 100)}%`
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (m, k: string) => v[k] ?? m)
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 const DIMENSION_LABEL: Record<Dimension, string> = { mass: "Sold by weight", volume: "Sold by volume", count: "Sold by piece" }
 
 export interface UnitPriceProps extends Omit<React.ComponentProps<"div">, "defaultValue"> {
@@ -143,7 +143,7 @@ export function UnitPrice({
   }
 
   return (
-    <div data-slot="unit-price" className={cn("grid w-full max-w-md gap-3 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
+    <div data-slot="unit-price" data-ui-state={mapFieldState({ warning: !!picked && !picked.isCheapest, passed: !!picked?.isCheapest })} className={cn("grid w-full max-w-md gap-3 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
       <style>{"@keyframes cui-unit-price-pop{from{opacity:0;transform:scale(.8)}}"}</style>
       <div className="flex items-center gap-2">
         <Scale aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -189,19 +189,13 @@ export function UnitPrice({
                     </span>
                     {r.deal !== null && r.deal < r.single && <span className="text-muted-foreground">{money(r.deal, 2)} with {o.multiBuy!.count}-for deal</span>}
                     {r.isCheapest ? (
-                      <span key={o.id} className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 font-medium text-emerald-800 motion-safe:animate-[cui-unit-price-pop_250ms_ease-out] dark:text-emerald-300">
-                        <BadgeCheck aria-hidden className="size-3" />
-                        {cheapestLabel}
-                      </span>
+                      <BlastRadiusChip key={o.id} tone="passed" label={cheapestLabel} />
                     ) : (
-                      <span className="text-muted-foreground">+{pct(r.vsCheapest)}</span>
+                      <BlastRadiusChip tone="warning" label={`+${pct(r.vsCheapest)}`} />
                     )}
                   </span>
                   {notes.map((n) => (
-                    <span key={n.text} className="flex gap-1.5 pl-6 text-xs text-amber-700 dark:text-amber-400">
-                      <n.icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                      {n.text}
-                    </span>
+                    <FieldNotice key={n.text} state="warning" icon={<n.icon />}>{n.text}</FieldNotice>
                   ))}
                 </button>
               )
@@ -211,15 +205,12 @@ export function UnitPrice({
       ))}
       <div aria-live="polite" className="min-h-6 text-xs">
         {picked && !picked.isCheapest && saving >= 0.5 && (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{fill(pickedText, { name: optionLabel(picked.cheapestRow.option), amount: money(saving) })}</span>
-              <button type="button" onClick={() => choose(picked.cheapestRow.option.id)} className={fixClass}>
-                {fill(switchLabel, { name: optionLabel(picked.cheapestRow.option) })}
-              </button>
-            </span>
-          </p>
+          <FieldNotice
+            state="warning"
+            action={<button type="button" onClick={() => choose(picked.cheapestRow.option.id)} className={fixClass}>{fill(switchLabel, { name: optionLabel(picked.cheapestRow.option) })}</button>}
+          >
+            {fill(pickedText, { name: optionLabel(picked.cheapestRow.option), amount: money(saving) })}
+          </FieldNotice>
         )}
       </div>
     </div>

@@ -3,9 +3,10 @@
 // Bollard UI — curl-pipe-guard · MIT licence · https://bollard-ui.vercel.app/components/curl-pipe-guard
 
 import * as React from "react"
-import { Check, CircleAlert, Copy, Info, Loader2, Lock, LockOpen, Play, ShieldCheck, Terminal, TriangleAlert } from "lucide-react"
+import { ArrowRight, Check, CircleAlert, Copy, Info, Loader2, Lock, LockOpen, Play, ShieldCheck, Terminal, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { codeHostSource, parsePipeInstall, registrableDomain, reviewPipeInstall, safeInstallSteps, type PipeIssueKind, type PipeReviewOptions } from "./curl-pipe"
 
 export { codeHostSource, isIpHost, parsePipeInstall, registrableDomain, reviewPipeInstall, safeInstallSteps, type PipeInstall, type PipeIssue, type PipeIssueKind, type PipeReviewOptions } from "./curl-pipe"
@@ -41,16 +42,20 @@ export const CURL_PIPE_MESSAGES = {
   runAnyway: "Run anyway",
   running: "Running…",
   modeLabel: "How to copy it",
+  pathLabel: "What happens to the script",
+  segFetch: "{fetcher} {host}",
+  segPipe: "| {runner}: runs unseen",
+  segDownload: "Download",
+  segInspect: "Inspect",
+  segVerify: "Verify",
+  segRun: "Run",
+  chipRoot: "Root: whole machine",
+  chipInsecure: "Any server accepted",
 }
 export type CurlPipeMessages = typeof CURL_PIPE_MESSAGES
 export type CurlPipeMode = "one-line" | "steps"
 
 const fill = (template: string, values: Record<string, string | number>) => template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-const tone = {
-  danger: "text-red-700 dark:text-red-400",
-  warning: "text-amber-800 dark:text-amber-300",
-  info: "text-muted-foreground",
-}
 // `. <(curl …)` reads best as "source".
 const runnerName = (runner?: string) => (!runner ? "sh" : runner === "." ? "source" : runner)
 const icons = { danger: CircleAlert, warning: TriangleAlert, info: Info }
@@ -175,22 +180,60 @@ export function CurlPipeGuard({
             </span>
             <span className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{install.url}</span>
             {sameSite && (
-              <span className="mt-0.5 flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
-                <ShieldCheck aria-hidden className="size-3.5" />
+              <FieldNotice state="passed" icon={<ShieldCheck />} className="mt-0.5">
                 {fill(t.matchesDocs, values)}
-              </span>
+              </FieldNotice>
+            )}
+          </div>
+        )}
+
+        {install && (
+          <div data-pipe-path={current} className="grid gap-1.5 rounded-lg bg-muted/40 px-3 py-2.5">
+            <span className="text-[11px] text-muted-foreground">{t.pathLabel}</span>
+            <ol className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              {(current === "steps"
+                ? [
+                    { label: t.segDownload, tone: "passed" as const },
+                    { label: t.segInspect, tone: "passed" as const },
+                    ...(checksum || verify ? [{ label: t.segVerify, tone: "passed" as const }] : []),
+                    { label: t.segRun, tone: install.sudo ? ("warning" as const) : ("neutral" as const) },
+                  ]
+                : [
+                    { label: fill(t.segFetch, values), tone: install.scheme === "https" && !install.impliedHttp ? ("neutral" as const) : ("failed" as const) },
+                    { label: fill(t.segPipe, values), tone: risky ? ("failed" as const) : ("warning" as const) },
+                  ]
+              ).map((segment, index) => (
+                <li key={segment.label} className="flex min-w-0 items-center gap-1.5">
+                  {index > 0 && <ArrowRight aria-hidden className="size-3 shrink-0 text-muted-foreground" />}
+                  <BlastRadiusChip label={segment.label} tone={segment.tone} className="font-mono" />
+                </li>
+              ))}
+            </ol>
+            {(install.sudo || install.insecure) && (
+              <div className="flex flex-wrap gap-1.5">
+                {install.sudo && <BlastRadiusChip label={t.chipRoot} tone="failed" />}
+                {install.insecure && <BlastRadiusChip label={t.chipInsecure} tone="failed" />}
+              </div>
             )}
           </div>
         )}
 
         {issues.length > 0 && (
-          <ul id={`${id}-issues`} className="grid gap-1.5">
+          <ul id={`${id}-issues`} className="grid gap-1">
             {issues.map((issue) => {
               const Icon = icons[issue.severity]
               return (
-                <li key={issue.kind} data-kind={issue.kind} className={cn("flex gap-1.5 text-xs", tone[issue.severity])}>
-                  <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{fill(t[issue.kind as PipeIssueKind], values)}</span>
+                <li key={issue.kind} data-kind={issue.kind}>
+                  {issue.severity === "info" ? (
+                    <p className="flex gap-1.5 py-1 text-xs text-muted-foreground">
+                      <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{fill(t[issue.kind as PipeIssueKind], values)}</span>
+                    </p>
+                  ) : (
+                    <FieldNotice state={issue.severity === "danger" ? "failed" : "warning"} icon={<Icon />}>
+                      {fill(t[issue.kind as PipeIssueKind], values)}
+                    </FieldNotice>
+                  )}
                 </li>
               )
             })}
@@ -232,7 +275,11 @@ export function CurlPipeGuard({
             {install && (install.scheme === "http" || install.impliedHttp) && ` ${t.upgraded}`}
           </p>
         )}
-        {armed && <p id={`${id}-armed`} className="-mt-1.5 flex gap-1.5 text-xs font-medium text-red-700 dark:text-red-400"><TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />{t.confirmHint}</p>}
+        {armed && (
+          <div id={`${id}-armed`} className="-mt-1.5">
+            <FieldNotice state="failed" icon={<TriangleAlert />} className="font-medium">{t.confirmHint}</FieldNotice>
+          </div>
+        )}
       </div>
 
       <span role="status" className="sr-only">{status}</span>

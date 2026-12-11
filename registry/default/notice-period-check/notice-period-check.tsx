@@ -3,9 +3,10 @@
 // Bollard UI — notice-period-check · MIT licence · https://bollard-ui.vercel.app/components/notice-period-check
 
 import * as React from "react"
-import { CalendarClock, Check, Copy, Globe, LogOut, TriangleAlert } from "lucide-react"
+import { CalendarClock, Check, Copy, Globe, LogOut } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkNotice, dayOf, type Holiday, type NoticeInput, type NoticeIssue, type NoticePolicy, type NoticeResult } from "./notice"
 
 export { addMonths, checkNotice, dayOf, zonedToUtc, type Holiday, type NoticeInput, type NoticeIssue, type NoticePolicy, type NoticeResult } from "./notice"
@@ -55,12 +56,39 @@ export const NOTICE_PERIOD_MESSAGES = {
   copied: "Copied",
   copyFailed: "Couldn't copy. Select the date above and copy it yourself.",
   confirmLine: "As per my notice period, my last working day will be {date}. Please confirm.",
+  timeline: "Notice timeline",
+  shortChip: "{days} days short",
+  buyoutChip: "Buyout ≈ {amount}",
 }
 export type NoticePeriodMessages = typeof NOTICE_PERIOD_MESSAGES
 
 const fill = (s: string, v: Record<string, string | number | undefined>) => s.replace(/\{(\w+)\}/g, (m, k: string) => String(v[k] ?? m))
-const field =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
+const field = cn(fieldControlClass, "aria-invalid:border-red-500/70")
+const DAY_MS = 86_400_000
+
+/** Day-by-day strip from notice start to the last day: weekends/holidays hatched, the requested day pinned. */
+function NoticeTimeline({ start, lastDay, until, requested, isOff, label }: { start: number; lastDay: number; until: number; requested: number | null; isOff: (d: number) => boolean; label: string }) {
+  const end = Math.max(lastDay, until, requested ?? 0)
+  const span = end - start + 1
+  if (span <= 0 || span > 400) return null
+  const days = Array.from({ length: span }, (_, i) => start + i)
+  return (
+    <div aria-hidden data-notice-timeline="" title={label} className="flex h-4 gap-px">
+      {days.map((d) => (
+        <span
+          key={d}
+          className={cn(
+            "relative min-w-px flex-1 rounded-[1px]",
+            d > lastDay ? "bg-muted" : isOff(d) ? "bg-[repeating-linear-gradient(45deg,var(--color-muted-foreground)_0_1px,transparent_1px_3px)] opacity-60" : "bg-primary/70",
+            requested !== null && d > requested && d <= lastDay && "bg-red-500/60",
+            d === lastDay && "ring-1 ring-foreground",
+            d === requested && "after:absolute after:-inset-y-1 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:bg-red-600 dark:after:bg-red-400",
+          )}
+        />
+      ))}
+    </div>
+  )
+}
 
 export interface NoticePeriodCheckProps extends Omit<React.ComponentProps<"section">, "defaultValue" | "onChange"> {
   /** Notice length and the rules that move it. */
@@ -131,7 +159,7 @@ export function NoticePeriodCheck({
       type="button"
       data-fix
       onClick={() => { commit(patch); refocus() }}
-      className="inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
+      className={fieldFixClass}
     >
       {label}
     </button>
@@ -182,6 +210,12 @@ export function NoticePeriodCheck({
     }
   }
 
+  const uiState = mapFieldState({ warning: issues.length > 0, passed: !!result && issues.length === 0 })
+  const short = issues.find((i): i is Extract<NoticeIssue, { kind: "short" }> => i.kind === "short")
+  const weekendSet = new Set(policy?.weekend ?? [0, 6])
+  const holidayDays = new Set(holidays.map((h) => dayOf(h.date)))
+  const isOff = (d: number) => holidayDays.has(d) || weekendSet.has(new Date(d * DAY_MS).getUTCDay())
+
   const number = (key: "leaveToUse" | "unpaidDays", label: string, hint?: string) => (
     <div className="grid min-w-0 gap-1.5">
       <label htmlFor={`${id}-${key}`} className="text-xs font-medium">{label}{hint && <span className="font-normal text-muted-foreground"> · {hint}</span>}</label>
@@ -191,7 +225,7 @@ export function NoticePeriodCheck({
   )
 
   return (
-    <section ref={rootRef} aria-labelledby={`${id}-h`} data-slot="notice-period-check" data-state={!result ? "empty" : issues.length ? "warning" : "ok"}
+    <section ref={rootRef} aria-labelledby={`${id}-h`} data-slot="notice-period-check" data-state={!result ? "empty" : issues.length ? "warning" : "ok"} data-ui-state={uiState}
       className={cn("@container grid w-full max-w-md min-w-0 gap-3 rounded-lg border bg-card p-4 text-sm text-card-foreground shadow-xs", className)} {...props}>
       <h3 id={`${id}-h`} className="flex items-center gap-2 font-medium">
         <LogOut aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -221,20 +255,40 @@ export function NoticePeriodCheck({
               {fill(t.runs, { start: date(result.start), end: date(result.contractEnd) })}
               {result.employedUntil !== result.lastDay && <> · {fill(t.employed, { date: date(result.employedUntil) })}</>}
             </span>
+            {dayOf(result.start) !== null && dayOf(result.lastDay) !== null && (
+              <div className="mt-1.5">
+                <NoticeTimeline
+                  label={t.timeline}
+                  start={dayOf(result.start)!}
+                  lastDay={dayOf(result.lastDay)!}
+                  until={dayOf(result.employedUntil) ?? dayOf(result.lastDay)!}
+                  requested={dayOf(input.requestedLastDay)}
+                  isOff={isOff}
+                />
+                <div className="mt-1 flex justify-between text-[10px] text-muted-foreground tabular-nums">
+                  <span>{date(result.start)}</span>
+                  <span>{date(result.lastDay)}</span>
+                </div>
+              </div>
+            )}
+            {short && (
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                <BlastRadiusChip tone="failed" label={fill(t.shortChip, { days: short.days })} />
+                {short.amount !== undefined && <BlastRadiusChip label={fill(t.buyoutChip, { amount: money(short.amount) })} />}
+              </div>
+            )}
           </div>
         )}
         {issues.length > 0 && (
-          <ul className="grid gap-2">
+          <ul className="grid gap-1">
             {issues.map((issue, i) => {
               const [text, fixes] = render(issue)
-              const Icon = issue.kind === "timezone" || issue.kind === "cutoff" ? Globe : issue.kind === "monthEnd" || issue.kind === "offDay" ? CalendarClock : TriangleAlert
+              const Icon = issue.kind === "timezone" || issue.kind === "cutoff" ? Globe : issue.kind === "monthEnd" || issue.kind === "offDay" ? CalendarClock : undefined
               return (
-                <li key={`${issue.kind}-${i}`} className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                  <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                  <span className="min-w-0 space-y-1">
-                    <span className="block break-words">{text}</span>
-                    {fixes.length > 0 && <span className="flex flex-wrap gap-2">{fixes}</span>}
-                  </span>
+                <li key={`${issue.kind}-${i}`}>
+                  <FieldNotice state={issue.kind === "short" || issue.kind === "invalid" ? "failed" : "warning"} icon={Icon ? <Icon /> : undefined} action={fixes.length > 0 ? fixes : undefined}>
+                    {text}
+                  </FieldNotice>
                 </li>
               )
             })}

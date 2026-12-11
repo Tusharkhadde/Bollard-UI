@@ -5,9 +5,8 @@
 import * as React from "react"
 import NumberFlow from "@number-flow/react"
 import { HandCoins, TriangleAlert } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type TipBase = "pre-tax" | "post-tax"
 export type TipMode = "percent" | "amount"
@@ -92,9 +91,6 @@ export interface TipPickerProps extends Omit<React.ComponentProps<"fieldset">, "
 
 const chip =
   "inline-flex flex-col items-center justify-center rounded-md border px-2 py-1.5 text-sm shadow-xs outline-none transition-[color,background-color,box-shadow] hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground dark:border-input dark:bg-input/30 dark:aria-pressed:bg-primary"
-const fixClass =
-  "inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-
 /**
  * A tip selector that is honest about its maths. It says whether the percent is
  * on the pre-tax or post-tax amount (and lets the payer switch), shows every
@@ -139,7 +135,6 @@ export function TipPicker({
   const [custom, setCustom] = React.useState<{ mode: TipMode; text: string } | null>(defaultCustomText ? { mode: defaultCustomMode, text: defaultCustomText } : null)
   const [confirmed, setConfirmed] = React.useState<number | null>(null)
   const id = React.useId()
-  const reduceMotion = useReducedMotion()
   const inputRef = React.useRef<HTMLInputElement>(null)
   const tipBase = baseProp ?? innerBase
   const baseAmount = tipBase === "pre-tax" ? subtotal : subtotal + tax
@@ -156,7 +151,7 @@ export function TipPicker({
         value={n}
         locales={locale}
         format={{ style: "currency", currency, minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }}
-        animated={!reduceMotion}
+        animated={false}
       />
     </>
   )
@@ -198,8 +193,18 @@ export function TipPicker({
   const total = subtotal + tax + (serviceCharge?.amount ?? 0) + (pending ? 0 : amount)
   const service = (serviceCharge?.amount ?? 0) + (pending ? 0 : amount)
 
+  const uiState = mapFieldState({ warning: !!pending, passed: !pending && amount >= 0 })
   return (
-    <fieldset data-slot="tip-picker" className={cn("w-full min-w-0 max-w-sm space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+    <fieldset data-slot="tip-picker" data-ui-state={uiState} className={cn("w-full min-w-0 max-w-sm space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+      <div data-slot="tip-picker-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the server" />
+          <BlastRadiusChip tone="neutral" label="Money · the tip on this bill" />
+          <BlastRadiusChip tone="warning" label="Env · this check" />
+          <BlastRadiusChip tone="warning" label="Time · this payment" />
+        </div>
+        <ConsequenceSentence state="warning">The tip is extra money on top of the bill.</ConsequenceSentence>
+      </div>
       <legend className="sr-only">{legend}</legend>
       <p className="font-medium" aria-hidden>{legend}</p>
 
@@ -221,13 +226,7 @@ export function TipPicker({
               onClick={() => switchBase(b)}
               className="relative rounded-md px-2 py-1.5 text-muted-foreground outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-checked:text-foreground"
             >
-              {tipBase === b && (
-                <motion.span
-                  layoutId={`${id}-base`}
-                  transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 38 }}
-                  className="absolute inset-0 rounded-md bg-background shadow-xs"
-                />
-              )}
+              {tipBase === b && <span className="absolute inset-0 rounded-md bg-background shadow-xs" />}
               <span className="relative">
                 % of <span className="font-medium tabular-nums">{money(b === "pre-tax" ? subtotal : subtotal + tax)}</span> {b === "pre-tax" ? "before tax" : "after tax"}
               </span>
@@ -279,16 +278,8 @@ export function TipPicker({
             </div>
           </div>
           <div id={`${id}-hint`} aria-live="polite" className="min-h-6 text-xs">
-            <AnimatePresence initial={false}>
-              {pending && (
-                <motion.p
-                  key="warning"
-                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0, y: -4 }}
-                  animate={{ opacity: 1, height: "auto", y: 0 }}
-                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                  transition={{ duration: reduceMotion ? 0.1 : 0.22, ease: [0.2, 0, 0, 1] }}
-                  className="flex gap-1.5 overflow-hidden pt-1.5 text-amber-700 dark:text-amber-400"
-                >
+            {pending && (
+                <p className="flex gap-1.5 overflow-hidden pt-1.5 text-amber-700 dark:text-amber-400">
                   <TriangleAlert aria-hidden className="mt-1 size-3.5 shrink-0" />
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="py-1">
@@ -299,14 +290,14 @@ export function TipPicker({
                           : highText(money(pending.amount), pct((pending.amount / baseAmount) * 100))}
                     </span>
                     {pending.fix !== undefined && (
-                      <button type="button" className={fixClass} onClick={() => {
+                      <button type="button" className={fieldFixClass} onClick={() => {
                         editCustom(pending.kind === "amountInPercent" ? { mode: "amount", text: String(pending.fix) } : { mode: "percent", text: String(typed) })
                         inputRef.current?.focus() // the fix buttons disappear; keep focus on the field
                       }}>
                         Use {money(pending.fix)}
                       </button>
                     )}
-                    <button type="button" className={fixClass} onClick={() => {
+                    <button type="button" className={fieldFixClass} onClick={() => {
                         setConfirmed(pending.amount)
                         commit(pending.amount)
                         inputRef.current?.focus()
@@ -314,9 +305,8 @@ export function TipPicker({
                       {keepLabel(money(pending.amount))}
                     </button>
                   </span>
-                </motion.p>
+                </p>
               )}
-            </AnimatePresence>
           </div>
         </div>
       )}

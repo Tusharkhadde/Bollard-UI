@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, Keyboard, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface ParsedShortcut {
   mod: boolean
@@ -174,6 +175,7 @@ export function ShortcutConfirm({
     <div
       data-slot="shortcut-confirm"
       data-state={phase}
+      data-ui-state={mapFieldState({ warning: phase === "armed", passed: phase === "done", failed: !enabled })}
       aria-live="polite"
       className={cn(
         "relative flex min-h-8 items-center gap-1.5 overflow-hidden rounded-md px-2 text-xs transition-colors",
@@ -186,6 +188,7 @@ export function ShortcutConfirm({
       {...props}
     >
       <Icon aria-hidden className="size-3.5 shrink-0" />
+      <BlastRadiusChip tone={phase === "done" ? "passed" : phase === "armed" ? "failed" : "neutral"} label={action} />
       <span>
         {before}
         {after !== undefined && (

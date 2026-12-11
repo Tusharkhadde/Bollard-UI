@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, Copy, TextCursorInput, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** `<YOUR_API_KEY>`, `<project-id>` and `{{project_id}}`, but not HTML tags like `<div>`. */
 export const PLACEHOLDER = /<([A-Z][A-Z0-9_]*|[a-z][a-z0-9]*(?:[-_][a-z0-9]+)+)>|\{\{\s*([A-Za-z_][\w.-]*)\s*\}\}/g
@@ -145,8 +146,18 @@ export function FillBeforeCopy({
   const blocked = missing.length > 0 && unfilled === "block"
   const seen = new Set<string>()
 
+  const uiState = mapFieldState({ failed: blocked, warning: missing.length > 0 && !blocked, passed: missing.length === 0 })
   return (
-    <div data-slot="fill-before-copy" className={cn("grid w-full min-w-0 gap-1.5", className)} {...props}>
+    <div data-slot="fill-before-copy" data-ui-state={uiState} className={cn("grid w-full min-w-0 gap-1.5", className)} {...props}>
+      <div data-slot="fill-before-copy-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · whoever you paste this to" />
+          <BlastRadiusChip tone="neutral" label="Money · blank merge fields" />
+          <BlastRadiusChip tone="warning" label="Env · this template" />
+          <BlastRadiusChip tone="warning" label="Time · before you copy" />
+        </div>
+        <ConsequenceSentence state="warning">Unfilled placeholders go out as-is.</ConsequenceSentence>
+      </div>
       <div className="overflow-hidden rounded-lg border bg-muted/40 dark:bg-input/20">
         <div className="flex h-11 items-center justify-between gap-2 border-b pr-1.5 pl-3">
           <span className="truncate text-xs font-medium text-muted-foreground">{title}</span>

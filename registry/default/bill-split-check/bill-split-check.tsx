@@ -4,10 +4,10 @@
 
 import * as React from "react"
 import NumberFlow from "@number-flow/react"
-import { CircleCheck, Info, TriangleAlert, Undo2 } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { CircleCheck, Info, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { splitBill, type Receipt, type SplitPerson, type SplitProblem, type SplitValue } from "./split"
 
@@ -68,8 +68,7 @@ function radioKeys<T>(e: React.KeyboardEvent<HTMLElement>, options: readonly T[]
   const group = e.currentTarget
   requestAnimationFrame(() => group.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus())
 }
-const fixClass =
-  "inline-flex min-h-6 max-w-full items-center py-0.5 text-left rounded-md border border-amber-500/40 px-2 text-xs font-medium text-amber-900 outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
+const fixClass = cn(fieldFixClass, "h-auto min-h-7 max-w-full py-0.5 text-left")
 const TONES = ["bg-sky-600", "bg-violet-600", "bg-emerald-600", "bg-rose-600", "bg-amber-600", "bg-cyan-700", "bg-fuchsia-600", "bg-lime-700"]
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?"
 const EMPTY: SplitValue = { claims: {}, tip: 0, mode: "items", taxInclusive: false, service: true, adjust: 0 }
@@ -126,7 +125,6 @@ export function BillSplitCheck({
   const rootRef = React.useRef<HTMLDivElement>(null)
   const tipRef = React.useRef<HTMLInputElement>(null)
   const id = React.useId()
-  const reduce = useReducedMotion()
   const digits = (() => {
     try {
       return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2
@@ -210,6 +208,8 @@ export function BillSplitCheck({
   const row = "flex items-center justify-between gap-2"
   const printed = Math.max(0, (Number(receipt?.total) || 0) - (value.service !== false ? 0 : Number(receipt?.serviceCharge) || 0))
   const matches = printed > 0 && !r.problems.some((p) => p.kind === "wrongTotal" || p.kind === "taxTwice")
+  const unclaimedTotal = r.problems.reduce((sum, p) => sum + (p.kind === "unclaimed" ? p.amount : 0), 0)
+  const gap = r.problems.reduce((sum, p) => sum + (p.kind === "wrongTotal" && !p.rounding ? p.gap : 0), 0)
 
   return (
     <div ref={rootRef} data-slot="bill-split-check" className={cn("@container w-full min-w-0 max-w-md space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
@@ -292,26 +292,33 @@ export function BillSplitCheck({
         </div>
       </div>
 
+      <div data-slot="bill-split-check-radius" className="flex flex-wrap gap-1.5">
+        <BlastRadiusChip tone="neutral" label={`${people.length} ${people.length === 1 ? "person" : "people"} · ${money(r.toPay)}`} />
+        {unclaimedTotal > 0 && <BlastRadiusChip tone="failed" label={`${money(unclaimedTotal)} unclaimed`} />}
+        {gap !== 0 && <BlastRadiusChip label={`${money(Math.abs(gap))} ${gap > 0 ? "short of" : "over"} the receipt`} />}
+      </div>
+
       <div>
-        <AnimatePresence initial={false}>
-          {r.problems.map((p) => {
-            const info = p.kind === "nobodyItems"
+        {r.problems.map((p) => {
+          if (p.kind === "nobodyItems")
             return (
-              <motion.div key={p.kind} initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} transition={{ duration: reduce ? 0.1 : 0.22, ease: [0.2, 0, 0, 1] }} className="overflow-hidden">
-                <div className={cn("mt-1.5 flex items-start gap-2 text-xs", info ? "text-muted-foreground" : "text-amber-800 dark:text-amber-300")}>
-                  {info ? <Info aria-hidden className="mt-px size-3.5 shrink-0" /> : <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />}
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="min-w-0 flex-1 basis-40 break-words">
-                    {text(p)}
-                    {p.kind === "tipOnService" && note && <span className="mt-0.5 block text-muted-foreground">{t.serviceNote}</span>}
-                  </span>
-                  {fixes(p).map((f) => <button key={f.label} type="button" data-fix={p.kind} onClick={f.run} className={fixClass}>{f.label}</button>)}
-                  </div>
-                </div>
-              </motion.div>
+              <div key={p.kind} className="mt-1.5 flex items-start gap-2 text-xs text-muted-foreground">
+                <Info aria-hidden className="mt-px size-3.5 shrink-0" />
+                <span className="min-w-0 flex-1 break-words">{text(p)}</span>
+              </div>
             )
-          })}
-        </AnimatePresence>
+          return (
+            <FieldNotice
+              key={p.kind}
+              state={p.kind === "unclaimed" ? "failed" : "warning"}
+              className="mt-1"
+              action={fixes(p).length ? <span className="flex flex-wrap gap-1.5">{fixes(p).map((f) => <button key={f.label} type="button" data-fix={p.kind} onClick={f.run} className={fixClass}>{f.label}</button>)}</span> : undefined}
+            >
+              {text(p)}
+              {p.kind === "tipOnService" && note && <span className="mt-0.5 block text-muted-foreground">{t.serviceNote}</span>}
+            </FieldNotice>
+          )
+        })}
         {undo && (
           <button type="button" onClick={() => { commit(undo); setUndo(null) }} className="mt-1.5 inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <Undo2 aria-hidden className="size-3.5" />
@@ -324,7 +331,7 @@ export function BillSplitCheck({
         <div role="radiogroup" aria-label={t.mode} onKeyDown={(e) => radioKeys(e, ["items", "equal"] as const, value.mode, (m) => commit({ ...value, mode: m }))} className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-xs">
           {(["items", "equal"] as const).map((m) => (
             <button key={m} type="button" role="radio" aria-checked={value.mode === m} tabIndex={value.mode === m ? 0 : -1} onClick={() => commit({ ...value, mode: m })} className="relative rounded-md px-2 py-1.5 text-muted-foreground outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-checked:text-foreground">
-              {value.mode === m && <motion.span layoutId={`${id}-mode`} transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 38 }} className="absolute inset-0 rounded-md bg-background shadow-xs" />}
+              {value.mode === m && <span className="absolute inset-0 rounded-md bg-background shadow-xs" />}
               <span className="relative">{m === "items" ? t.byItem : t.equally}</span>
             </button>
           ))}

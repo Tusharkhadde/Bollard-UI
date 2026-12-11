@@ -1,0 +1,75 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "field-hazard-status",
+  "title": "Field Hazard Status",
+  "description": "Presentation helpers for security and validation fields — FieldHazardStatus, FieldNotice, BlastRadiusChip, ConsequenceSentence, RadiusDiff, IrreversibilityMeter, mapFieldState — so warnings show the blast radius without inventing a pass.",
+  "dependencies": [
+    "lucide-react"
+  ],
+  "files": [
+    {
+      "path": "registry/default/field-hazard-status/consequence.tsx",
+      "content": "\"use client\"\r\n\r\n// Bollard UI — field-hazard-status · MIT licence · https://bollard-ui.vercel.app/components/field-hazard-status\r\n\r\nimport * as React from \"react\"\r\n\r\nimport { cn } from \"@/lib/utils\"\r\n\r\nimport type { FieldValidationState } from \"./validation-state\"\r\n\r\n/** Who / what / how far an action reaches — the blast radius chip. */\r\nexport function BlastRadiusChip({\r\n  label,\r\n  tone = \"warning\",\r\n  className,\r\n}: {\r\n  label: string\r\n  tone?: \"warning\" | \"failed\" | \"neutral\" | \"passed\"\r\n  className?: string\r\n}) {\r\n  return (\r\n    <span\r\n      data-blast-radius={tone}\r\n      className={cn(\r\n        \"inline-flex max-w-full items-center truncate rounded-md border px-2 py-0.5 text-[11px] font-medium\",\r\n        tone === \"warning\" && \"border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100\",\r\n        tone === \"failed\" && \"border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200\",\r\n        tone === \"passed\" && \"border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300\",\r\n        tone === \"neutral\" && \"border-border bg-muted/50 text-muted-foreground\",\r\n        className,\r\n      )}\r\n    >\r\n      {label}\r\n    </span>\r\n  )\r\n}\r\n\r\n/** One plain sentence naming the consequence (not “invalid”). */\r\nexport function ConsequenceSentence({\r\n  children,\r\n  state = \"warning\",\r\n  className,\r\n}: {\r\n  children: React.ReactNode\r\n  state?: Extract<FieldValidationState, \"warning\" | \"failed\" | \"passed\">\r\n  className?: string\r\n}) {\r\n  return (\r\n    <p\r\n      data-consequence={state}\r\n      className={cn(\r\n        \"text-xs leading-snug\",\r\n        state === \"failed\" && \"text-red-800 dark:text-red-200\",\r\n        state === \"warning\" && \"text-amber-950 dark:text-amber-100\",\r\n        state === \"passed\" && \"text-emerald-800 dark:text-emerald-300\",\r\n        className,\r\n      )}\r\n    >\r\n      {children}\r\n    </p>\r\n  )\r\n}\r\n\r\n/** Side-by-side before / after or typed / usual comparison. */\r\nexport function RadiusDiff({\r\n  leftLabel,\r\n  rightLabel,\r\n  left,\r\n  right,\r\n  className,\r\n}: {\r\n  leftLabel: string\r\n  rightLabel: string\r\n  left: React.ReactNode\r\n  right: React.ReactNode\r\n  className?: string\r\n}) {\r\n  return (\r\n    <div data-radius-diff=\"\" className={cn(\"grid gap-2 sm:grid-cols-2\", className)}>\r\n      <div className=\"min-w-0 rounded-md bg-muted/40 px-2.5 py-2\">\r\n        <p className=\"text-[10px] font-medium uppercase tracking-wide text-muted-foreground\">{leftLabel}</p>\r\n        <div className=\"mt-1 text-xs text-foreground [overflow-wrap:anywhere]\">{left}</div>\r\n      </div>\r\n      <div className=\"min-w-0 rounded-md bg-muted/40 px-2.5 py-2\">\r\n        <p className=\"text-[10px] font-medium uppercase tracking-wide text-muted-foreground\">{rightLabel}</p>\r\n        <div className=\"mt-1 text-xs text-foreground [overflow-wrap:anywhere]\">{right}</div>\r\n      </div>\r\n    </div>\r\n  )\r\n}\r\n\r\n/** 0–1 how hard it is to undo. Text still names the risk. */\r\nexport function IrreversibilityMeter({\r\n  value,\r\n  label,\r\n  className,\r\n}: {\r\n  value: number\r\n  label: string\r\n  className?: string\r\n}) {\r\n  const clamped = Math.min(1, Math.max(0, value))\r\n  return (\r\n    <div data-irreversibility={clamped.toFixed(2)} className={cn(\"space-y-1\", className)}>\r\n      <div className=\"flex items-center justify-between gap-2 text-[11px]\">\r\n        <span className=\"text-muted-foreground\">{label}</span>\r\n        <span className=\"font-mono tabular-nums text-foreground\">{Math.round(clamped * 100)}%</span>\r\n      </div>\r\n      <div className=\"h-1.5 overflow-hidden rounded-full bg-muted\" role=\"meter\" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamped * 100)} aria-label={label}>\r\n        <div\r\n          className={cn(\r\n            \"h-full rounded-full\",\r\n            clamped < 0.34 && \"bg-emerald-500\",\r\n            clamped >= 0.34 && clamped < 0.67 && \"bg-amber-500\",\r\n            clamped >= 0.67 && \"bg-red-500\",\r\n          )}\r\n          style={{ width: `${clamped * 100}%` }}\r\n        />\r\n      </div>\r\n    </div>\r\n  )\r\n}\r\n\r\n/** Two-column “gets in / stays out” style board used by consequence-first components. */\r\nexport function ConsequenceBoard({\r\n  leftTitle,\r\n  rightTitle,\r\n  left,\r\n  right,\r\n  className,\r\n  \"aria-label\": ariaLabel,\r\n}: {\r\n  leftTitle: string\r\n  rightTitle: string\r\n  left: React.ReactNode\r\n  right: React.ReactNode\r\n  className?: string\r\n  \"aria-label\"?: string\r\n}) {\r\n  return (\r\n    <div role=\"group\" aria-label={ariaLabel} data-consequence-board=\"\" className={cn(\"grid gap-3 sm:grid-cols-2\", className)}>\r\n      <div className=\"min-w-0\">\r\n        <p className=\"text-[11px] text-muted-foreground\">{leftTitle}</p>\r\n        <div className=\"mt-1.5 space-y-2\">{left}</div>\r\n      </div>\r\n      <div className=\"min-w-0\">\r\n        <p className=\"text-[11px] text-muted-foreground\">{rightTitle}</p>\r\n        <div className=\"mt-1.5 space-y-2\">{right}</div>\r\n      </div>\r\n    </div>\r\n  )\r\n}\r\n",
+      "type": "registry:ui",
+      "target": "@components/field-hazard-status/consequence.tsx"
+    },
+    {
+      "path": "registry/default/field-hazard-status/field-hazard-status.tsx",
+      "content": "\"use client\"\r\n\r\n// Bollard UI — field-hazard-status · MIT licence · https://bollard-ui.vercel.app/components/field-hazard-status\r\n\r\nimport * as React from \"react\"\r\nimport { CircleCheck, Loader2, ShieldAlert, TriangleAlert } from \"lucide-react\"\r\n\r\nimport { cn } from \"@/lib/utils\"\r\n\r\nimport { type FieldValidationState } from \"./validation-state\"\r\n\r\nexport type { FieldValidationState } from \"./validation-state\"\r\nexport { mapFieldState } from \"./validation-state\"\r\nexport {\r\n  BlastRadiusChip,\r\n  ConsequenceBoard,\r\n  ConsequenceSentence,\r\n  IrreversibilityMeter,\r\n  RadiusDiff,\r\n} from \"./consequence\"\r\n\r\n/** Shared input chrome for Bollard security fields. */\r\nexport const fieldControlClass =\r\n  \"h-9 w-full min-w-0 rounded-lg border bg-transparent px-3 text-base shadow-xs outline-none transition-[color,box-shadow,border-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-[state=warning]:border-amber-500/70 dark:data-[state=warning]:border-amber-400/70 data-[state=failed]:border-red-500/70 dark:data-[state=failed]:border-red-400/70 data-[state=passed]:border-emerald-500/55 dark:data-[state=passed]:border-emerald-400/55\"\r\n\r\n/** One-tap Fix / Use / Trim control next to a finding. */\r\nexport const fieldFixClass =\r\n  \"inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-amber-500/40 bg-background/80 px-2 text-[11px] font-medium text-amber-950 outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-100\"\r\n\r\n/** Solid correction rail — the one mark these fields share. Text still carries the meaning. */\r\nfunction CorrectionRail({ state }: { state: FieldValidationState }) {\r\n  if (state !== \"failed\" && state !== \"warning\" && state !== \"passed\") return null\r\n  return (\r\n    <span\r\n      aria-hidden\r\n      className={cn(\r\n        \"mt-0.5 w-0.5 shrink-0 self-stretch rounded-full\",\r\n        state === \"failed\" && \"bg-red-600 dark:bg-red-400\",\r\n        state === \"warning\" && \"bg-amber-500 dark:bg-amber-400\",\r\n        state === \"passed\" && \"bg-emerald-600 dark:bg-emerald-400\",\r\n      )}\r\n    />\r\n  )\r\n}\r\n\r\n/**\r\n * Compact status card with sparse hazard stripes (warning/failed only).\r\n * Conveys severity with icon + text, never colour alone.\r\n */\r\nexport function FieldHazardStatus({\r\n  state,\r\n  title,\r\n  detail,\r\n  className,\r\n  summaryRef,\r\n  children,\r\n}: {\r\n  state: FieldValidationState\r\n  title: string\r\n  detail?: string\r\n  className?: string\r\n  /** Focus target after Apply / Fix-all style actions. */\r\n  summaryRef?: boolean\r\n  children?: React.ReactNode\r\n}) {\r\n  const Icon =\r\n    state === \"checking\" ? Loader2 : state === \"passed\" ? CircleCheck : state === \"warning\" ? TriangleAlert : ShieldAlert\r\n\r\n  return (\r\n    <div\r\n      data-hazard-status={state}\r\n      data-summary={summaryRef ? \"\" : undefined}\r\n      tabIndex={summaryRef ? -1 : undefined}\r\n      className={cn(\r\n        \"relative flex items-stretch gap-3 rounded-lg bg-muted/40 px-3 py-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50\",\r\n        className,\r\n      )}\r\n    >\r\n      <CorrectionRail state={state} />\r\n      <Icon\r\n        aria-hidden\r\n        className={cn(\r\n          \"mt-0.5 size-4 shrink-0\",\r\n          state === \"checking\" && \"animate-spin text-muted-foreground motion-reduce:animate-none\",\r\n          state === \"passed\" && \"text-emerald-600 dark:text-emerald-400\",\r\n          state === \"warning\" && \"text-amber-600 dark:text-amber-400\",\r\n          state === \"failed\" && \"text-red-600 dark:text-red-400\",\r\n          state === \"idle\" && \"text-muted-foreground\",\r\n        )}\r\n      />\r\n      <div className=\"min-w-0 flex-1\">\r\n        <p\r\n          className={cn(\r\n            \"text-sm font-medium tracking-tight\",\r\n            state === \"passed\" && \"text-emerald-800 dark:text-emerald-300\",\r\n            state === \"warning\" && \"text-amber-950 dark:text-amber-100\",\r\n            state === \"failed\" && \"text-red-800 dark:text-red-200\",\r\n          )}\r\n        >\r\n          {title}\r\n        </p>\r\n        {detail && <p className=\"mt-0.5 text-[11px] leading-snug text-muted-foreground\">{detail}</p>}\r\n        {children}\r\n      </div>\r\n    </div>\r\n  )\r\n}\r\n\r\n/**\r\n * Under-field finding row: stripe + icon + message + optional Fix.\r\n * Prefer short copy; put long explanations in a checklist / popover.\r\n */\r\nexport function FieldNotice({\r\n  state,\r\n  children,\r\n  action,\r\n  icon,\r\n  className,\r\n}: {\r\n  state: Extract<FieldValidationState, \"warning\" | \"failed\" | \"passed\">\r\n  children: React.ReactNode\r\n  action?: React.ReactNode\r\n  icon?: React.ReactNode\r\n  className?: string\r\n}) {\r\n  const DefaultIcon = state === \"passed\" ? CircleCheck : state === \"failed\" ? ShieldAlert : TriangleAlert\r\n\r\n  return (\r\n    <div\r\n      data-field-notice={state}\r\n      className={cn(\r\n        \"flex items-start gap-2.5 py-1 text-xs\",\r\n        state === \"failed\" && \"text-red-800 dark:text-red-200\",\r\n        state === \"warning\" && \"text-amber-950 dark:text-amber-100\",\r\n        state === \"passed\" && \"text-emerald-800 dark:text-emerald-300\",\r\n        className,\r\n      )}\r\n    >\r\n      <CorrectionRail state={state} />\r\n      <span aria-hidden className=\"mt-0.5 flex size-3.5 shrink-0 items-center justify-center [&_svg]:size-3.5\">\r\n        {icon ?? <DefaultIcon />}\r\n      </span>\r\n      <div className=\"flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1\">\r\n        <span className=\"min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]\">{children}</span>\r\n        {action}\r\n      </div>\r\n    </div>\r\n  )\r\n}\r\n\r\n/** @deprecated Prefer FieldHazardStatus — kept as an alias for password-policy migration. */\r\nexport const HazardStatusCard = FieldHazardStatus\r\n",
+      "type": "registry:ui",
+      "target": "@ui/field-hazard-status.tsx"
+    },
+    {
+      "path": "registry/default/field-hazard-status/validation-state.ts",
+      "content": "// Bollard UI — field-hazard-status · MIT licence · https://bollard-ui.vercel.app/components/field-hazard-status\r\n\r\n/**\r\n * Presentation states for security / validation field chrome.\r\n * Never invent `passed` — only return it when the caller has confirmed clear.\r\n */\r\nexport type FieldValidationState = \"idle\" | \"checking\" | \"passed\" | \"warning\" | \"failed\"\r\n\r\n/** Maps advisory / hard findings to chrome. `passed` only when explicitly confirmed. */\r\nexport function mapFieldState(input: {\r\n  pending?: boolean\r\n  failed?: boolean\r\n  warning?: boolean\r\n  /** Set only when validation has positively cleared (e.g. empty audit, confirmed fix). */\r\n  passed?: boolean\r\n}): FieldValidationState {\r\n  if (input.pending) return \"checking\"\r\n  if (input.failed) return \"failed\"\r\n  if (input.warning) return \"warning\"\r\n  if (input.passed) return \"passed\"\r\n  return \"idle\"\r\n}\r\n",
+      "type": "registry:ui",
+      "target": "@components/field-hazard-status/validation-state.ts"
+    }
+  ],
+  "meta": {
+    "stops": "Inconsistent validation field chrome",
+    "mistakes": [
+      "form validation ui pattern",
+      "inline field warning design",
+      "accessible error message stripe"
+    ],
+    "aliases": [
+      "hazard status",
+      "field notice",
+      "validation chrome",
+      "security field ui"
+    ],
+    "flows": [
+      "forms",
+      "signup-login"
+    ],
+    "fields": [
+      "text"
+    ],
+    "summary": "Shared consequence chrome for Bollard fields: correction rails, blast-radius chips, before/after diffs, and Fix-ready notices.",
+    "catches": [
+      "Severity shown only by colour",
+      "Busy Motion animations that lag form fields",
+      "Inconsistent warning chrome across Bollard fields",
+      "Generic 'invalid' copy that hides who or what is affected"
+    ],
+    "limits": [
+      "Presentation only; each field keeps its own validation rules",
+      "passed must be confirmed by the caller — this helper never invents it"
+    ],
+    "a11y": [
+      "A solid correction rail appears for warning, failed, and passed; icon and text also convey state",
+      "Supports prefers-reduced-motion, contrast-more, and forced-colors borders"
+    ],
+    "usage": "import { FieldHazardStatus } from \"@/components/ui/field-hazard-status\"",
+    "runtimeDependencies": [
+      "lucide-react"
+    ],
+    "zeroRuntimeDependencies": false
+  },
+  "docs": "https://bollard-ui.vercel.app/components/field-hazard-status",
+  "categories": [
+    "More"
+  ],
+  "type": "registry:ui"
+}

@@ -3,9 +3,10 @@
 // Bollard UI — coordinate-input · MIT licence · https://bollard-ui.vercel.app/components/coordinate-input
 
 import * as React from "react"
-import { ExternalLink, MapPin, TriangleAlert } from "lucide-react"
+import { ExternalLink, MapPin } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   distanceKm,
   findCoordinateSlip,
@@ -58,10 +59,8 @@ export interface CoordinateInputProps
   messages?: Partial<typeof COORDINATE_MESSAGES>
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 aria-invalid:border-destructive data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = fieldControlClass
+const fixClass = fieldFixClass
 const keyframes = `@keyframes cui-coordinate-input-flash{0%{background-color:rgb(16 185 129 / .3)}100%{background-color:transparent}}`
 
 const fill = (template: string, values: Record<string, string>) =>
@@ -124,9 +123,10 @@ export function CoordinateInput({
     }
   } else if (point && expectedArea && distanceKm(point, expectedArea) > expectedArea.radiusKm) warning = { message: fill(t.outside, values) }
   const error = result.kind === "error" && !result.fix ? t[result.code] : null
+  const uiState = mapFieldState({ failed: !!error, warning: !!warning })
 
   return (
-    <div data-slot="coordinate-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="coordinate-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <style>{keyframes}</style>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
@@ -144,15 +144,13 @@ export function CoordinateInput({
         aria-invalid={error ? true : undefined}
         aria-describedby={`${inputId}-status`}
         data-warning={warning ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         className={fieldClass}
         {...props}
       />
       <div id={`${inputId}-status`} aria-live="polite" className="grid min-h-6 gap-1 text-xs">
         {error ? (
-          <p className="flex gap-1.5 py-1 text-destructive">
-            <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-            {error}
-          </p>
+          <FieldNotice state="failed">{error}</FieldNotice>
         ) : point && result.kind === "ok" ? (
           <div
             key={flash}
@@ -184,19 +182,18 @@ export function CoordinateInput({
           <p className="py-1 text-muted-foreground">{hint}</p>
         ) : null}
         {warning && (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center">
-              <TriangleAlert aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{warning.message}</span>
-              {warning.fix && (
+          <FieldNotice
+            state="warning"
+            action={
+              warning.fix && (
                 <button type="button" onClick={() => apply(warning.fix as LatLon)} className={fixClass}>
                   {warning.fixLabel}
                 </button>
-              )}
-            </span>
-          </p>
+              )
+            }
+          >
+            {warning.message}
+          </FieldNotice>
         )}
       </div>
     </div>

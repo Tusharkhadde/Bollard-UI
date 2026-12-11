@@ -3,9 +3,17 @@
 // Bollard UI — env-paste · MIT licence · https://bollard-ui.vercel.app/components/env-paste
 
 import * as React from "react"
-import { CircleAlert, CircleCheck, TriangleAlert, WandSparkles } from "lucide-react"
+import { CircleCheck, TriangleAlert, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { applyEnvFix, fixAllEnv, isSafeFix, parseEnv, type EnvIssue, type EnvTarget } from "@/registry/default/env-paste/parse-env"
 
 export { applyEnvFix, fixAllEnv, parseEnv, toEnvKey, type EnvEntry, type EnvIssue, type EnvTarget } from "@/registry/default/env-paste/parse-env"
@@ -19,13 +27,7 @@ export function maskSecret(value: string) {
   return `${prefix}${"•".repeat(4)}${value.slice(-2)}`
 }
 
-const fixClass = (severity: EnvIssue["severity"]) =>
-  cn(
-    "inline-flex min-h-6 max-w-full items-center gap-1 rounded-md border px-2 text-left font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    severity === "error"
-      ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200"
-      : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
-  )
+const fixClass = fieldFixClass
 
 export interface EnvPasteProps extends Omit<React.ComponentProps<"textarea">, "value" | "defaultValue" | "onChange"> {
   /** Visible label. */
@@ -90,6 +92,12 @@ export function EnvPaste({
   const errors = issues.filter((issue) => issue.severity === "error").length
   const safe = issues.filter(isSafeFix).length
   const masked = (key: string) => maskSecrets && SECRET_KEY.test(key)
+  const disagreed = entries.filter((entry) => entry.issues.some((issue) => issue.fix !== undefined || issue.severity === "error"))
+  const uiState = mapFieldState({
+    failed: errors > 0,
+    warning: issues.length > 0,
+    passed: entries.length > 0 && issues.length === 0,
+  })
 
   /** Selects the source line in the textarea so the user sees exactly what is meant. */
   const reveal = (line: number) => {
@@ -101,15 +109,13 @@ export function EnvPaste({
   }
 
   return (
-    <div data-slot="env-paste" className={cn("grid w-full max-w-xl gap-1.5", className)}>
+    <div data-slot="env-paste" data-ui-state={uiState} className={cn("grid w-full max-w-xl gap-1.5", className)}>
       <div className="flex items-center justify-between gap-2">
         <label htmlFor={inputId} className="text-sm font-medium">
           {label}
         </label>
         {environment && (
-          <span className={cn("rounded-md border px-1.5 py-0.5 font-mono text-xs", environment === "production" ? "border-red-500/40 text-red-700 dark:text-red-300" : "text-muted-foreground")}>
-            {environment}
-          </span>
+          <BlastRadiusChip label={environment} tone={environment === "production" ? "failed" : "neutral"} />
         )}
       </div>
       <textarea
@@ -124,7 +130,8 @@ export function EnvPaste({
         wrap="off"
         placeholder={placeholder}
         aria-invalid={errors > 0 || undefined}
-        className="w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-xs leading-5 shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto resize-y py-2 font-mono text-xs leading-5 aria-invalid:border-destructive")}
         {...props}
       />
       <div aria-live="polite" className="mt-1.5 flex min-h-6 items-center justify-between gap-2 text-xs">
@@ -135,7 +142,7 @@ export function EnvPaste({
               {problemsText.replace("{errors}", String(errors)).replace("{warnings}", String(issues.length - errors))}
             </span>
             {safe > 0 && (
-              <button type="button" onClick={() => update(fixAllEnv(text, environment))} className={fixClass("warning")}>
+              <button type="button" onClick={() => update(fixAllEnv(text, environment))} className={fixClass}>
                 <WandSparkles aria-hidden className="size-3.5" />
                 {fixAllLabel.replace("{count}", String(safe))}
               </button>
@@ -148,6 +155,14 @@ export function EnvPaste({
           </span>
         )}
       </div>
+      {disagreed.length > 0 && (
+        <RadiusDiff
+          leftLabel="Pasted"
+          rightLabel="Loader reads"
+          left={disagreed.map((entry) => `${entry.key}=${masked(entry.key) ? maskSecret(entry.value) : entry.value || "(empty)"}`).join("\n")}
+          right={disagreed.map((entry) => entry.issues[0]?.message ?? entry.key).join(" · ")}
+        />
+      )}
       {entries.length > 0 && (
         <ul aria-label="Parsed variables, as the loader will read them" className="divide-y overflow-hidden rounded-md border text-xs">
           {entries.map((entry) => (
@@ -163,19 +178,20 @@ export function EnvPaste({
                   </span>
                 </div>
                 {entry.issues.map((issue, index) => (
-                  <p key={index} className={cn("mt-1 flex gap-1.5", issue.severity === "error" ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400")}>
-                    <span className="flex h-6 shrink-0 items-center">
-                      {issue.severity === "error" ? <CircleAlert aria-hidden className="size-3.5" /> : <TriangleAlert aria-hidden className="size-3.5" />}
-                    </span>
-                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="py-1">{issue.message}</span>
-                      {issue.fix !== undefined && (
-                        <button type="button" onClick={() => update(applyEnvFix(text, entry.line, issue.fix ?? null))} className={fixClass(issue.severity)}>
+                  <FieldNotice
+                    key={index}
+                    state={issue.severity === "error" ? "failed" : "warning"}
+                    className="mt-1"
+                    action={
+                      issue.fix !== undefined ? (
+                        <button type="button" onClick={() => update(applyEnvFix(text, entry.line, issue.fix ?? null))} className={fixClass}>
                           {issue.fixLabel}
                         </button>
-                      )}
-                    </span>
-                  </p>
+                      ) : undefined
+                    }
+                  >
+                    {issue.message}
+                  </FieldNotice>
                 ))}
               </div>
             </li>

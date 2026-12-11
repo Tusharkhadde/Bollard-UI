@@ -3,9 +3,16 @@
 // Bollard UI — glob-input · MIT licence · https://bollard-ui.vercel.app/components/glob-input
 
 import * as React from "react"
-import { Check, Minus, TriangleAlert } from "lucide-react"
+import { Check, Minus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkGlob, globstarHint, matchFiles, splitPatterns, type GlobIssue } from "@/registry/default/glob-input/glob"
 
 export * from "@/registry/default/glob-input/glob"
@@ -44,10 +51,8 @@ export interface GlobInputProps extends Omit<React.ComponentProps<"input">, "val
   messages?: Partial<typeof GLOB_MESSAGES>
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-mono font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "font-mono")
+const fixClass = fieldFixClass
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
 
@@ -110,9 +115,10 @@ export function GlobInput({
     : hint
       ? { text: fill(t.shallow, { pattern: hint.pattern, count: hint.added.length }), fix: hint.fix, id: "shallow" }
       : null
+  const uiState = mapFieldState({ warning: !!warning, passed: !!text.trim() && !warning })
 
   return (
-    <div data-slot="glob-input" className={cn("grid w-full min-w-0 max-w-sm grid-cols-1 content-start gap-1.5", className)}>
+    <div data-slot="glob-input" data-ui-state={uiState} className={cn("grid w-full min-w-0 max-w-sm grid-cols-1 content-start gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
@@ -128,24 +134,34 @@ export function GlobInput({
         onChange={(event) => commit(event.target.value)}
         aria-describedby={`${inputId}-status`}
         data-warning={warning ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         className={fieldClass}
         {...props}
       />
       <div id={`${inputId}-status`} aria-live="polite" className="grid min-h-6 grid-cols-1 gap-1 text-xs">
         {warning && (
-          <p data-warning-id={warning.id} className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1 [overflow-wrap:anywhere]">{warning.text}</span>
-              {warning.fix && (
-                <button type="button" onClick={() => commit(warning.fix as string)} className={cn(fixClass, "min-w-0 max-w-full")}>
+          <FieldNotice
+            state="warning"
+            className="font-sans"
+            action={
+              warning.fix ? (
+                <button type="button" onClick={() => commit(warning.fix as string)} className={cn(fixClass, "min-w-0 max-w-full font-mono")}>
                   <span className="truncate">{fill(t.use, { fix: warning.fix })}</span>
                 </button>
-              )}
-            </span>
+              ) : undefined
+            }
+          >
+            <span data-warning-id={warning.id}>{warning.text}</span>
+          </FieldNotice>
+        )}
+        {text.trim() && (
+          <p className="flex flex-wrap items-center gap-2 py-1">
+            <BlastRadiusChip
+              label={fill(t.summary, { count, total: files.length })}
+              tone={warning?.id === "all" ? "failed" : warning ? "warning" : "passed"}
+            />
           </p>
         )}
-        {text.trim() && <p className="py-1 text-muted-foreground">{fill(t.summary, { count, total: files.length })}</p>}
       </div>
       <ul ref={listRef} aria-label={t.list} className="max-h-60 overflow-auto rounded-md border py-1 font-mono text-xs">
         {results.map(({ file, match, excludedBy }) => (

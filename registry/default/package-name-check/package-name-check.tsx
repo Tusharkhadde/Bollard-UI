@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, Info, LoaderCircle, Package, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkPackageName, judgeLookup, parseInstall, POPULAR_PACKAGES, replacePackage, type Ecosystem, type PackageInfo, type PackageRef, type PackageVerdict } from "@/registry/default/package-name-check/package-names"
 
 export { checkPackageName, distance, judgeLookup, NODE_BUILTINS, normalizePypi, parseInstall, POPULAR_PACKAGES, PYPI_IMPORT_NAMES, PYTHON_STDLIB, replacePackage, type Ecosystem, type PackageInfo, type PackageRef, type PackageVerdict, type PackageVerdictKind, type ParsedInstall } from "@/registry/default/package-name-check/package-names"
@@ -182,8 +190,24 @@ export function PackageNameCheck({ value, defaultValue = "", onValueChange, ecos
     return fill(t[key], { ...verdict.detail, ecosystem: t[parsed.ecosystem] })
   }
 
-  return (
-    <div data-slot="package-name-check" className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    const uiState = mapFieldState({ pending: (Array.isArray(pending) ? pending.length > 0 : typeof pending === "number" ? pending > 0 : !!pending), failed: false, warning: (Array.isArray(flagged) ? flagged.length > 0 : typeof flagged === "number" ? flagged > 0 : !!flagged), passed: false })
+return (
+    <div data-ui-state={uiState} data-slot="package-name-check" className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div className="flex flex-wrap items-end justify-between gap-2">
         <label htmlFor={inputId} className="flex w-fit items-center gap-1.5 font-medium">
           <Package aria-hidden className="size-4 text-muted-foreground" />

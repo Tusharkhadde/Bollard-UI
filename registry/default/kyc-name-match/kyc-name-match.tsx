@@ -3,9 +3,17 @@
 // Bollard UI — kyc-name-match · MIT licence · https://bollard-ui.vercel.app/components/kyc-name-match
 
 import * as React from "react"
-import { CircleCheck, IdCard, TriangleAlert } from "lucide-react"
+import { CircleCheck, IdCard } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldHazardStatus,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkPanName, compareNames, nameTokens, notLatin, recordConflicts, type IdRecord, type MatchLevel, type NameComparison, type PanNameFinding } from "./name-match"
 
 export { PAN_HOLDER_TYPES, checkPanName, compareNames, nameTokens, notLatin, recordConflicts, type IdRecord, type MatchLevel, type NameComparison, type PanNameFinding, type RecordConflict } from "./name-match"
@@ -46,9 +54,6 @@ const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
 const title = (w: string) => w.charAt(0) + w.slice(1).toLowerCase()
 const list = (words: string[], and: string) => words.map(title).join(and)
-
-const fixClass =
-  "inline-flex h-6 shrink-0 items-center rounded-md border border-amber-500/40 px-2 text-xs font-medium text-amber-900 outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
 
 export interface KycNameMatchProps extends Omit<React.ComponentProps<"input">, "value" | "defaultValue" | "onChange" | "size"> {
   /** Controlled name as the user will submit it. */
@@ -139,10 +144,10 @@ export function KycNameMatch({ value, defaultValue, onValueChange, records, wrap
     requestAnimationFrame(() => (rootRef.current?.querySelector<HTMLElement>("[data-fix]") ?? inputRef.current)?.focus())
   }
 
-  const tone = { fail: "text-red-700 dark:text-red-400", minor: "text-amber-800 dark:text-amber-300", ok: "text-emerald-700 dark:text-emerald-400", empty: "text-amber-800 dark:text-amber-300" }[severity]
+  const uiState = mapFieldState({ failed: severity === "fail", warning: severity === "minor" || (typed && notLatin(name)), passed: severity === "ok" && !notLatin(name) })
 
   return (
-    <div ref={rootRef} data-slot="kyc-name-match" data-state={severity} className={cn("w-full max-w-md space-y-3", wrapperClassName)}>
+    <div ref={rootRef} data-slot="kyc-name-match" data-state={severity} data-ui-state={uiState} className={cn("w-full max-w-md space-y-3", wrapperClassName)}>
       <div>
         <label htmlFor={id} className="text-sm font-medium">{t.label}</label>
         <input
@@ -154,38 +159,50 @@ export function KycNameMatch({ value, defaultValue, onValueChange, records, wrap
           spellCheck={false}
           aria-invalid={failing.length > 0 || !!panBad || undefined}
           aria-describedby={[describedBy, `${id}-hint`, summary ? `${id}-summary` : ""].filter(Boolean).join(" ")}
-          className={cn("mt-1.5 h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30 md:text-sm", className)}
+          data-state={uiState === "idle" ? undefined : uiState}
+          className={cn(fieldControlClass, "mt-1.5", className)}
           {...props}
         />
         <p id={`${id}-hint`} className="mt-1.5 text-xs text-muted-foreground">{t.hint}</p>
       </div>
 
       {docs.length > 0 && (
-        <ul className="divide-y rounded-md border bg-card text-sm">
+        <ul className="divide-y rounded-lg border bg-card text-sm">
           {results.map(({ doc, cmp }) => {
             const show = typed ? cmp.level : "exact"
+            const rowState = show === "exact" ? "passed" : show === "different" ? "failed" : "warning"
             return (
-              <li key={doc.id} className="space-y-1 p-3">
+              <li key={doc.id} data-match={typed ? show : undefined} className="space-y-1.5 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><IdCard aria-hidden className="size-3.5 shrink-0" />{doc.label}</span>
-                  {typed && (
-                    <span className={cn("inline-flex h-5 items-center gap-1 rounded-full px-2 text-xs font-medium", show === "exact" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : show === "different" ? "bg-red-500/10 text-red-700 dark:text-red-400" : "bg-amber-500/10 text-amber-800 dark:text-amber-300")}>
-                      {show === "exact" ? <CircleCheck aria-hidden className="size-3" /> : <TriangleAlert aria-hidden className="size-3" />}
-                      {t.levels[show]}
-                    </span>
-                  )}
+                  {typed && <BlastRadiusChip label={t.levels[show]} tone={rowState} />}
                 </div>
-                <p className="font-medium break-words">
+                <p className="leading-7 font-medium break-words">
                   {doc.name.trim().split(/\s+/).map((word, i) => {
                     const differs = typed && show !== "exact" && nameTokens(word).some((w) => cmp.differing.includes(w))
-                    return <React.Fragment key={i}>{i > 0 && " "}{differs ? <mark className="rounded-sm bg-amber-200/70 px-0.5 text-inherit dark:bg-amber-400/25">{word}</mark> : word}</React.Fragment>
+                    return (
+                      <React.Fragment key={i}>
+                        {i > 0 && " "}
+                        <span
+                          data-differs={differs || undefined}
+                          className={cn(
+                            "inline-block rounded-md border border-transparent px-1.5 leading-6",
+                            differs ? (show === "different" ? "border-red-500/40 bg-red-500/10" : "border-amber-500/40 bg-amber-500/15") : "bg-muted/50",
+                          )}
+                        >
+                          {word}
+                        </span>
+                      </React.Fragment>
+                    )
                   })}
                 </p>
                 {typed && show !== "exact" && (
-                  <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs", show === "different" ? "text-red-700 dark:text-red-400" : "text-amber-800 dark:text-amber-300")}>
-                    <span id={`${id}-${doc.id}`} className="min-w-0 flex-1 basis-48 break-words">{explain(cmp, doc)}</span>
-                    <button type="button" data-fix onClick={() => use(doc)} aria-describedby={`${id}-${doc.id}`} className={fixClass}>{t.useName}</button>
-                  </div>
+                  <FieldNotice
+                    state={show === "different" ? "failed" : "warning"}
+                    action={<button type="button" data-fix onClick={() => use(doc)} aria-describedby={`${id}-${doc.id}`} className={fieldFixClass}>{t.useName}</button>}
+                  >
+                    <span id={`${id}-${doc.id}`}>{explain(cmp, doc)}</span>
+                  </FieldNotice>
                 )}
               </li>
             )
@@ -194,23 +211,32 @@ export function KycNameMatch({ value, defaultValue, onValueChange, records, wrap
       )}
 
       {(panFinding || conflicts.length > 0) && (
-        <ul className="space-y-1.5 text-xs">
+        <ul className="space-y-0.5">
           {panFinding && (
-            <li className={cn("flex items-start gap-1.5", panFinding.kind === "ok" ? "text-muted-foreground" : panFinding.kind === "surnameElsewhere" ? "text-amber-800 dark:text-amber-300" : "text-red-700 dark:text-red-400")}>
-              {panFinding.kind === "ok" ? <CircleCheck aria-hidden className="mt-px size-3.5 shrink-0" /> : <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />}
-              <span className="min-w-0 break-words">{panText(panFinding)}</span>
+            <li>
+              {panFinding.kind === "ok" ? (
+                <p className="flex items-start gap-2.5 py-1 pl-3 text-xs text-muted-foreground">
+                  <CircleCheck aria-hidden className="mt-px size-3.5 shrink-0" />
+                  <span className="min-w-0 break-words">{panText(panFinding)}</span>
+                </p>
+              ) : (
+                <FieldNotice state={panFinding.kind === "surnameElsewhere" ? "warning" : "failed"}>{panText(panFinding)}</FieldNotice>
+              )}
             </li>
           )}
           {conflicts.map((c) => (
-            <li key={c.kind + c.b} className="flex items-start gap-1.5 text-red-700 dark:text-red-400">
-              <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-              <span className="min-w-0 break-words">{fill(c.kind === "dob" ? t.dob : t.gender, { a: labelOf(c.a), b: labelOf(c.b) })}</span>
+            <li key={c.kind + c.b}>
+              <FieldNotice state="failed">{fill(c.kind === "dob" ? t.dob : t.gender, { a: labelOf(c.a), b: labelOf(c.b) })}</FieldNotice>
             </li>
           ))}
         </ul>
       )}
 
-      {summary && <p id={`${id}-summary`} className={cn("text-sm font-medium", tone)}>{summary}</p>}
+      {summary && (
+        <div id={`${id}-summary`}>
+          <FieldHazardStatus state={uiState === "idle" ? "warning" : uiState} title={summary} />
+        </div>
+      )}
       <span role="status" className="sr-only">{status}</span>
     </div>
   )

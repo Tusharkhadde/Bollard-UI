@@ -6,6 +6,7 @@ import * as React from "react"
 import { FileText, LoaderCircle, TriangleAlert, Upload } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface UploadFileInfo {
   name: string
@@ -202,9 +203,10 @@ export function ReplaceFile({
   )
 
   return (
-    <form data-slot="replace-file" aria-labelledby={`${baseId}-title`} onSubmit={submit} className={cn("w-full max-w-lg space-y-3 rounded-xl border bg-card p-4 text-card-foreground sm:p-5", className)} {...props}>
+    <form data-slot="replace-file" data-ui-state={mapFieldState({ pending, failed: riskyReplace.length > 0, warning: conflicts.length > 0 })} aria-labelledby={`${baseId}-title`} onSubmit={submit} className={cn("w-full max-w-lg space-y-3 rounded-xl border bg-card p-4 text-card-foreground sm:p-5", className)} {...props}>
       <div>
         <h3 id={`${baseId}-title`} className="font-medium">{title(conflicts.length)}</h3>
+        <BlastRadiusChip tone={riskyReplace.length ? "failed" : "warning"} label={`${conflicts.length} ${conflicts.length === 1 ? "file" : "files"} in the way`} className="mt-1" />
         {otherCount > 0 && <p className="text-xs text-muted-foreground">{othersText(otherCount)}</p>}
       </div>
 

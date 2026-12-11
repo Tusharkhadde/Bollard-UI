@@ -19,6 +19,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Timesheet logs 1.5 as 1h50",
   "mistakes": [
     "1.5 hours vs 1:30",

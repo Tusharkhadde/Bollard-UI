@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleCheck, Heading, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface OutlineHeading {
   level: number
@@ -156,8 +164,7 @@ export const HEADING_OUTLINE_MESSAGES = {
   missingH1: "No H1. Screen reader users jump to it to learn what the page is about.",
 }
 
-const fixClass =
-  "inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 
 export interface HeadingOutlineProps extends Omit<React.ComponentProps<"nav">, "children"> {
   /** Markdown to outline. With `onMarkdownChange`, problems get one-tap fixes. */
@@ -259,8 +266,24 @@ export function HeadingOutline({
     el.focus({ preventScroll: true })
   }
 
-  return (
-    <nav aria-label={label} data-slot="heading-outline" data-state={problems ? "issues" : "ok"} className={cn("w-full max-w-md rounded-lg border p-3 text-sm", className)} {...props}>
+    const uiState = mapFieldState({ pending: false, failed: false, warning: (Array.isArray(problems) ? problems.length > 0 : typeof problems === "number" ? problems > 0 : !!problems), passed: false })
+return (
+    <nav aria-label={label} data-ui-state={uiState} data-slot="heading-outline" data-state={problems ? "issues" : "ok"} className={cn("w-full max-w-md rounded-lg border p-3 text-sm", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <style>{`@keyframes cui-heading-outline-pop { from { transform: scale(.8); opacity: .4 } }`}</style>
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 font-medium">

@@ -6,6 +6,14 @@ import * as React from "react"
 import { Hash, History, LoaderCircle, RotateCcw } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { diffWords, summarizeDiff } from "@/registry/default/text-diff/text-diff"
 
 export interface Version {
@@ -150,8 +158,24 @@ export function VersionScrubber({
     }
   }
 
-  return (
-    <div data-slot="version-scrubber" className={cn("w-full max-w-xl rounded-lg border bg-card text-sm text-card-foreground", className)} {...props}>
+    const uiState = mapFieldState({ pending: status === "pending", failed: status === "error" })
+return (
+    <div data-ui-state={uiState} data-slot="version-scrubber" className={cn("w-full max-w-xl rounded-lg border bg-card text-sm text-card-foreground", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <style>{"@keyframes cui-version-scrubber-in{from{opacity:.35}}@keyframes cui-version-scrubber-mark{from{box-shadow:0 0 0 3px rgb(245 158 11/.45)}}"}</style>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2.5">
         <History aria-hidden className="size-4 text-muted-foreground" />

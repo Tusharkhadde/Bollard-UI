@@ -5,9 +5,8 @@
 import * as React from "react"
 import type { CountryCode } from "libphonenumber-js/max"
 import { Ban, Globe, Phone, PhoneMissed, ShieldAlert, TriangleAlert } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkCallback, countryName, type CallbackFindingKind } from "./callback"
 
 export { checkCallback, countryName } from "./callback"
@@ -108,7 +107,6 @@ export function CallbackNumberCheck({
 }: CallbackNumberCheckProps) {
   const [detected, setDetected] = React.useState<CountryCode>()
   const [armed, setArmed] = React.useState(false)
-  const reduceMotion = useReducedMotion()
   const statusId = React.useId()
   const m = {
     ...CALLBACK_NUMBER_CHECK_MESSAGES,
@@ -139,11 +137,10 @@ export function CallbackNumberCheck({
     area: national.slice(0, 3),
     name: officialName ?? "the organisation",
   }
-  const spring = reduceMotion ? { duration: 0.12 } : { type: "spring" as const, stiffness: 420, damping: 32 }
-
+  const uiState = mapFieldState({ failed: risk === "stop", warning: check.findings.length > 0 && risk !== "stop", passed: check.findings.length === 0 && !!check.e164 })
   return (
     <div
-      data-slot="callback-number-check"
+      data-slot="callback-number-check" data-ui-state={uiState}
       data-risk={risk}
       className={cn(
         "grid w-full min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground",
@@ -152,6 +149,15 @@ export function CallbackNumberCheck({
       )}
       {...props}
     >
+      <div data-slot="callback-number-check-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the person you call back" />
+          <BlastRadiusChip tone="neutral" label="Money · a scam callback" />
+          <BlastRadiusChip tone="warning" label="Env · this phone call" />
+          <BlastRadiusChip tone="warning" label="Time · before you dial" />
+        </div>
+        <ConsequenceSentence state="warning">Calling the wrong number can move money or a code.</ConsequenceSentence>
+      </div>
       <div className="flex min-w-0 items-start gap-3">
         {/* The ISO code, not a flag emoji: Windows has no flag glyphs and would show the same letters anyway. */}
         <span
@@ -191,17 +197,11 @@ export function CallbackNumberCheck({
 
       {check.findings.length > 0 ? (
         <ul aria-label={m.findingsLabel} className="grid gap-1.5">
-          <AnimatePresence initial={false}>
-            {check.findings.map((finding, index) => {
+          {check.findings.map((finding) => {
               const Icon = finding.kind === "not-official" ? ShieldAlert : finding.severity === "stop" ? Ban : TriangleAlert
               return (
-                <motion.li
+                <li
                   key={finding.kind}
-                  layout={!reduceMotion}
-                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                  transition={{ ...spring, delay: reduceMotion ? 0 : index * 0.05 }}
                   className={cn(
                     "flex gap-2 rounded-md px-2.5 py-1.5 text-xs",
                     finding.severity === "stop"
@@ -211,10 +211,9 @@ export function CallbackNumberCheck({
                 >
                   <Icon aria-hidden className="mt-px size-3.5 shrink-0" />
                   <span>{fill(m.findings[finding.kind], values)}</span>
-                </motion.li>
+                </li>
               )
             })}
-          </AnimatePresence>
         </ul>
       ) : (
         <p className="text-xs text-muted-foreground">{m.safe}</p>
@@ -231,9 +230,7 @@ export function CallbackNumberCheck({
               {m.dontCall}
             </button>
           )}
-          <motion.a
-            layout={!reduceMotion}
-            transition={spring}
+          <a
             href={`tel:${check.e164}`}
             aria-describedby={armed ? statusId : undefined}
             onClick={(event) => {
@@ -250,18 +247,8 @@ export function CallbackNumberCheck({
             )}
           >
             <Phone aria-hidden className="size-4" />
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={armed ? "armed" : "idle"}
-                initial={{ opacity: 0, y: reduceMotion ? 0 : 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: reduceMotion ? 0 : -10 }}
-                transition={spring}
-              >
-                {armed ? m.callAnyway : m.call}
-              </motion.span>
-            </AnimatePresence>
-          </motion.a>
+            <span>{armed ? m.callAnyway : m.call}</span>
+          </a>
         </div>
       )}
       <p id={statusId} role="status" className={cn("text-right text-xs text-muted-foreground", !armed && "sr-only")}>

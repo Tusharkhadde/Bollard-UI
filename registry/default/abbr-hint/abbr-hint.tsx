@@ -4,9 +4,9 @@
 
 import * as React from "react"
 import { FloatingArrow, FloatingPortal, arrow, autoUpdate, flip, offset, shift, useFloating } from "@floating-ui/react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** A glossary entry: just the expansion, or an expansion plus a plain-language definition. */
 export type GlossaryEntry = string | { expansion: string; definition?: string }
@@ -112,7 +112,6 @@ export function AbbrHint({
   const fromPointer = React.useRef(false)
   const leaveTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined)
   const descriptionId = React.useId()
-  const reduceMotion = useReducedMotion()
   const open = Boolean(full) && (pinned || focused || hovered)
 
   const { refs, floatingStyles, context, placement } = useFloating({
@@ -191,16 +190,11 @@ export function AbbrHint({
         {meaning ? `. ${meaning}` : ""}
       </span>
       <FloatingPortal>
-        <AnimatePresence>
           {open && (
             <div ref={refs.setFloating} style={floatingStyles} className="z-50" onPointerEnter={enter} onPointerLeave={leave}>
-              <motion.span
+              <span
                 aria-hidden
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: above ? 4 : -4, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: above ? 2 : -2, scale: 0.98 }}
-                transition={reduceMotion ? { duration: 0.1 } : { type: "spring", stiffness: 520, damping: 32, mass: 0.6 }}
-                style={{ transformOrigin: above ? "50% 100%" : "50% 0%" }}
+                data-side={above ? "top" : "bottom"}
                 className="block w-max max-w-64 rounded-md border bg-popover px-2.5 py-1.5 text-left text-xs leading-snug font-normal whitespace-normal text-popover-foreground not-italic shadow-md"
               >
                 <FloatingArrow
@@ -212,14 +206,12 @@ export function AbbrHint({
                   stroke="var(--color-border)"
                   strokeWidth={1}
                 />
-                <span className="font-semibold">{children}</span>
-                <span className="text-muted-foreground">: </span>
+                <BlastRadiusChip tone="neutral" label={children} className="mr-1.5 font-mono" />
                 <span>{full}</span>
                 {meaning && <span className="mt-0.5 block text-muted-foreground">{meaning}</span>}
-              </motion.span>
+              </span>
             </div>
           )}
-        </AnimatePresence>
       </FloatingPortal>
     </span>
   )

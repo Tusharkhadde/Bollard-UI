@@ -5,9 +5,16 @@
 import * as React from "react"
 import { differenceInCalendarDays } from "date-fns"
 import { CalendarCheck, CalendarSearch, PencilLine } from "lucide-react"
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
+
 import { fromIsoDay, readRelativeDate, toIsoDay, type DateReading, type Day } from "./relative-date"
 
 export { fromIsoDay, readRelativeDate, toIsoDay, type DateReading, type Day, type RelativeDateOptions, type RelativeDateResult } from "./relative-date"
@@ -25,6 +32,8 @@ export const RELATIVE_DATE_MESSAGES = {
   writeOut: "Write it as {date}",
   past: "That's in the past.",
   future: "That's in the future.",
+  /** `{days}`: gap between the two readings. */
+  apart: "{days} days apart",
   basis: {
     "this-week": "this week",
     "next-week": "next week",
@@ -64,10 +73,7 @@ export interface RelativeDateInputProps extends Omit<React.ComponentProps<"input
 }
 
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m)
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const enter = "transition-[opacity,translate] duration-150 starting:translate-x-2 starting:opacity-0 motion-reduce:transition-none"
 
 /**
  * A date field that takes the way people say dates ("next Fri", "in 2 weeks", "the 15th") and
@@ -94,7 +100,6 @@ export function RelativeDateInput({
   ...props
 }: RelativeDateInputProps) {
   const say = { ...RELATIVE_DATE_MESSAGES, ...messages, basis: { ...RELATIVE_DATE_MESSAGES.basis, ...messages?.basis } }
-  const reduce = useReducedMotion()
   const [inner, setInner] = React.useState(defaultValue)
   const [deviceToday, setDeviceToday] = React.useState<string>()
   const [choice, setChoice] = React.useState<{ text: string; iso: string }>()
@@ -138,9 +143,12 @@ export function RelativeDateInput({
   }
   const optionText = (r: DateReading) => [long(r.date), say.basis[r.basis]].filter(Boolean).join(" · ")
   const wrongSide = chosen && today && expect && (expect === "future" ? chosen.date < today : chosen.date > today)
+  const warning = (ambiguous && !chosen) || showProblem || !!wrongSide
+  const uiState = mapFieldState({ warning, passed: !!chosen && ambiguous })
+  const gap = ambiguous ? Math.abs(differenceInCalendarDays(result.readings[1].date, result.readings[0].date)) : 0
 
   return (
-    <div data-slot="relative-date-input" className={cn("grid w-full max-w-sm min-w-0 gap-1.5", className)}>
+    <div data-slot="relative-date-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm min-w-0 gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
       <input
         ref={inputRef}
@@ -151,17 +159,17 @@ export function RelativeDateInput({
         spellCheck={false}
         aria-invalid={showProblem || undefined}
         aria-describedby={cn(`${inputId}-status`, describedBy)}
-        data-warning={(ambiguous && !chosen) || showProblem || wrongSide ? "" : undefined}
+        data-warning={warning ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         onChange={(event) => setText(event.target.value)}
         onBlur={(event) => {
           setSettled(text)
           onBlur?.(event)
         }}
-        className={fieldClass}
+        className={fieldControlClass}
         {...props}
       />
       {ambiguous && (
-        <LayoutGroup id={`${inputId}-pick`}>
           <div role="radiogroup" aria-label={fill(say.ambiguous, { text: text.trim() })} className="grid grid-cols-2 gap-1.5">
             {result.readings.map((reading, index) => {
               const key = toIsoDay(reading.date)
@@ -183,64 +191,55 @@ export function RelativeDateInput({
                     event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-option="${1 - index}"]`)?.focus()
                   }}
                   className={cn(
-                    "relative isolate min-h-9 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                    on ? "border-primary text-primary-foreground" : "hover:bg-accent",
+                    "min-h-9 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
+                    on ? "border-primary bg-primary text-primary-foreground" : !chosen ? "border-amber-500/40 hover:bg-amber-500/10" : "hover:bg-accent",
                   )}
                 >
-                  {on && (
-                    <motion.span
-                      layoutId={reduce ? undefined : "pick"}
-                      transition={{ type: "spring", stiffness: 500, damping: 38 }}
-                      aria-hidden
-                      className="absolute inset-0 -z-10 rounded-[5px] bg-primary"
-                    />
-                  )}
                   {optionText(reading)}
                 </button>
               )
             })}
           </div>
-        </LayoutGroup>
       )}
       <div id={`${inputId}-status`} aria-live="polite" className="grid min-h-6 gap-1 text-xs">
         {ambiguous && !chosen && (
-          <p className="flex items-center gap-1.5 py-1 text-amber-700 dark:text-amber-400">
-            <CalendarSearch aria-hidden className="size-3.5 shrink-0" />
+          <FieldNotice state="warning" icon={<CalendarSearch />} action={gap > 0 ? <BlastRadiusChip label={fill(say.apart, { days: String(gap) })} /> : undefined}>
             {fill(say.ambiguous, { text: text.trim() })}
-          </p>
+          </FieldNotice>
         )}
-        {chosen && (
-          <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-            <CalendarCheck aria-hidden className="size-3.5 shrink-0" />
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={iso}
-                initial={reduce ? false : { opacity: 0, x: 8 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: -8 }}
-                transition={{ type: "spring", stiffness: 480, damping: 34 }}
-                className="py-1 font-medium text-foreground"
-              >
-                {fill(say.readback, { date: long(chosen.date), relative: relative(chosen.date) })}
-              </motion.span>
-            </AnimatePresence>
-            {ambiguous && (
+        {chosen && ambiguous && (
+          <FieldNotice
+            state="passed"
+            icon={<CalendarCheck />}
+            action={
               <button
                 type="button"
                 onClick={() => {
                   setText(long(chosen.date))
                   inputRef.current?.focus()
                 }}
-                className={fixClass}
+                className={fieldFixClass}
               >
                 <PencilLine aria-hidden className="size-3.5" />
                 {fill(say.writeOut, { date: long(chosen.date) })}
               </button>
-            )}
+            }
+          >
+            <span key={iso} className={cn("inline-block font-medium text-foreground", enter)}>
+              {fill(say.readback, { date: long(chosen.date), relative: relative(chosen.date) })}
+            </span>
+          </FieldNotice>
+        )}
+        {chosen && !ambiguous && (
+          <p className="flex min-w-0 items-center gap-2 py-1 text-muted-foreground">
+            <CalendarCheck aria-hidden className="size-3.5 shrink-0" />
+            <span key={iso} className={cn("font-medium text-foreground", enter)}>
+              {fill(say.readback, { date: long(chosen.date), relative: relative(chosen.date) })}
+            </span>
           </p>
         )}
-        {wrongSide && <p className="py-1 text-amber-700 dark:text-amber-400">{expect === "future" ? say.past : say.future}</p>}
-        {showProblem && <p className="py-1 text-amber-700 dark:text-amber-400">{result.numeric ? say.numeric : say.unreadable}</p>}
+        {wrongSide && <FieldNotice state="warning">{expect === "future" ? say.past : say.future}</FieldNotice>}
+        {showProblem && <FieldNotice state="warning">{result.numeric ? say.numeric : say.unreadable}</FieldNotice>}
       </div>
     </div>
   )

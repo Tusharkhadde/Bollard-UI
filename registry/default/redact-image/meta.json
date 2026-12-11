@@ -24,6 +24,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Redacted screenshot still readable",
   "mistakes": [
     "blur can be reversed",

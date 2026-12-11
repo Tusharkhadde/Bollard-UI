@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArrowUpRight, BellOff, Sunset } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, IrreversibilityMeter, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { dayIn, formatTimeLeft, readSunsetHeaders, sunsetPhase, type HeaderSource, type SunsetPhase } from "./sunset-headers"
 
 export * from "./sunset-headers"
@@ -197,6 +198,8 @@ export function SunsetNotice({
   const span = sunset && deprecation instanceof Date ? sunset.getTime() - deprecation.getTime() : 0
   const elapsed = span > 0 && deprecation instanceof Date ? Math.min(1, Math.max(0, (now - deprecation.getTime()) / span)) : undefined
 
+  const uiState = mapFieldState({ failed: phase === "past" || phase === "final", warning: phase === "soon" || phase === "announced", passed: false })
+
   const snooze = () => {
     if (nextMark === undefined) return
     storage.set(key, nextMark)
@@ -205,12 +208,20 @@ export function SunsetNotice({
   }
 
   return (
-    <div data-slot="sunset-notice" data-state={phase} role="region" aria-label={fill(title, values)} className={cn("overflow-hidden rounded-lg border", tone.surface, className)} {...props}>
+    <div data-slot="sunset-notice" data-ui-state={uiState} data-state={phase} role="region" aria-label={fill(title, values)} className={cn("overflow-hidden rounded-lg border", tone.surface, className)} {...props}>
       <div className={bar}>
         <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
           <Sunset aria-hidden className={cn("mt-0.5 size-4 shrink-0", tone.icon)} />
           <div className="min-w-0 flex-1" role={phase === "past" ? "alert" : "status"}>
             <p className="font-medium tabular-nums">{fill(title, values)}</p>
+            <div data-slot="sunset-notice-radius" className="mt-1.5 flex flex-wrap gap-1.5">
+              <BlastRadiusChip tone="neutral" label={`People · callers of ${subject}`} />
+              <BlastRadiusChip tone={phase === "past" ? "failed" : "neutral"} label="Money · integrations that still call this" />
+              <BlastRadiusChip tone={phase === "past" || phase === "final" ? "failed" : "warning"} label={`Env · ${phase}`} />
+              <BlastRadiusChip tone={phase === "past" || phase === "final" ? "failed" : "warning"} label={`Time · ${values.left || values.date || "no date"}`} />
+            </div>
+            <ConsequenceSentence className="mt-1" state={phase === "past" || phase === "final" ? "failed" : "warning"}>{fill(title, values)}</ConsequenceSentence>
+            {(phase === "past" || phase === "final") && <IrreversibilityMeter className="mt-1" value={phase === "past" ? 1 : 0.8} label={phase === "past" ? "Already gone" : "Almost gone"} />}
             {detail && <p className={cn("text-xs", tone.muted)}>{detail}</p>}
           </div>
         </div>

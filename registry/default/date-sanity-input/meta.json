@@ -15,12 +15,13 @@
   ],
   "a11y": [
     "Visible <label>; aria-describedby to an aria-live=\"polite\" status",
-    "Fix returns focus to the input",
-    "Motion respects prefers-reduced-motion"
+    "Fix returns focus to the input"
   ],
   "dependencies": [
-    "lucide-react",
-    "motion"
+    "lucide-react"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Booked on the wrong date",
   "mistakes": [

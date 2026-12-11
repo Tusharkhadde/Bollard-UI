@@ -3,9 +3,10 @@
 // Bollard UI — card-expiry-input · MIT licence · https://bollard-ui.vercel.app/components/card-expiry-input
 
 import * as React from "react"
-import { CalendarClock, CircleX, TriangleAlert } from "lucide-react"
+import { CalendarClock } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkExpiry, formatExpiry, timeLeft } from "@/registry/default/card-expiry-input/card-expiry"
 
 export * from "@/registry/default/card-expiry-input/card-expiry"
@@ -46,10 +47,7 @@ export interface CardExpiryInputProps
   messages?: Partial<typeof CARD_EXPIRY_MESSAGES>
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 aria-invalid:border-destructive data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "font-mono tabular-nums placeholder:font-sans")
 const keyframes = `@keyframes cui-card-expiry-input-flash{0%{background-color:rgb(16 185 129 / .3)}100%{background-color:transparent}}`
 
 const fill = (template: string, values: Record<string, string | number>) =>
@@ -107,10 +105,11 @@ export function CardExpiryInput({
   let line: React.ReactNode = null
   if (result.kind === "error") {
     line = (
-      <p role="alert" className="flex items-center gap-1.5 py-1 text-destructive">
-        <CircleX aria-hidden className="size-3.5 shrink-0" />
-        {result.issue === "month" ? fill(t.month, { month: result.month ?? "" }) : fill(t.past, { date: result.expires ? date(result.expires) : "" })}
-      </p>
+      <div role="alert">
+        <FieldNotice state="failed">
+          {result.issue === "month" ? fill(t.month, { month: result.month ?? "" }) : fill(t.past, { date: result.expires ? date(result.expires) : "" })}
+        </FieldNotice>
+      </div>
     )
   } else if (result.kind === "warning") {
     const message = {
@@ -120,27 +119,29 @@ export function CardExpiryInput({
       renewal: renewsOn ? fill(t.renewal, { renewal: date(renewsOn) }) : "",
     }[result.issue]
     line = (
-      <p data-warning-id={result.issue} className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-        <span className="flex h-6 shrink-0 items-center">
-          <TriangleAlert aria-hidden className="size-3.5" />
-        </span>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="py-1">{message}</span>
-          {result.fix && (
-            <button type="button" onClick={() => apply(result.fix as string)} className={cn(fixClass, "font-mono")}>
-              {fill(t.use, { fix: result.fix })}
-            </button>
-          )}
-        </span>
-      </p>
+      <div data-warning-id={result.issue}>
+        <FieldNotice
+          state="warning"
+          action={
+            result.fix && (
+              <button type="button" onClick={() => apply(result.fix as string)} className={cn(fieldFixClass, "font-mono")}>
+                {fill(t.use, { fix: result.fix })}
+              </button>
+            )
+          }
+        >
+          {message}
+        </FieldNotice>
+      </div>
     )
   }
 
   const expires = result.kind === "ok" || (result.kind === "warning" && result.issue === "renewal") ? result.expires : undefined
   const invalid = result.kind === "error"
+  const uiState = mapFieldState({ failed: invalid, warning: result.kind === "warning" })
 
   return (
-    <div data-slot="card-expiry-input" className={cn("grid content-start w-full max-w-[16rem] gap-1.5", className)}>
+    <div data-slot="card-expiry-input" data-ui-state={uiState} className={cn("grid content-start w-full max-w-[16rem] gap-1.5", className)}>
       <style>{keyframes}</style>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
@@ -158,6 +159,7 @@ export function CardExpiryInput({
         aria-invalid={invalid || undefined}
         aria-describedby={`${inputId}-status`}
         data-warning={result.kind === "warning" ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         className={fieldClass}
         {...props}
       />

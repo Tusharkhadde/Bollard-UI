@@ -6,6 +6,14 @@ import * as React from "react"
 import { Check, CircleAlert, LoaderCircle, Paperclip, RotateCcw } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type UploadStatus = "uploading" | "done" | "error"
 
@@ -154,8 +162,24 @@ export function UploadWait({
     else if (ref) ref.current = node
   }
 
-  return (
-    <form ref={setRefs} data-slot="upload-wait" data-state={paused ? "paused" : phase} onSubmit={handleSubmit} className={cn("grid w-full gap-3", className)} {...props}>
+    const uiState = mapFieldState({ pending: phase === "queued", failed: failed.length > 0, warning: paused, passed: phase === "idle" && failed.length === 0 })
+return (
+    <form ref={setRefs} data-ui-state={uiState} data-slot="upload-wait" data-state={paused ? "paused" : phase} onSubmit={handleSubmit} className={cn("grid w-full gap-3", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       {children}
       {uploads.length > 0 && (
         <ul aria-label={listLabel} className="grid gap-1.5">

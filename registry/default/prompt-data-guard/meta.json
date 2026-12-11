@@ -21,12 +21,12 @@
   ],
   "server": "Apply DLP and redaction on the server or gateway before data reaches the model provider.",
   "dependencies": [
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "registryDependencies": [
     "https://bollard-ui.vercel.app/r/pii-post-guard.json",
-    "https://bollard-ui.vercel.app/r/secret-paste-guard.json"
+    "https://bollard-ui.vercel.app/r/secret-paste-guard.json",
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Helps keep a customer list out of an AI chat",
   "mistakes": [

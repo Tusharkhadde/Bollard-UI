@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleCheck, CircleX, CopyX, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type ListEntryStatus = "valid" | "duplicate" | "invalid"
 
@@ -154,6 +162,12 @@ export function ListPaste({
   const count = (status: ListEntryStatus) => entries.filter((entry) => entry.status === status).length
   const [valid, duplicates, invalid] = [count("valid"), count("duplicate"), count("invalid")]
   const problems = entries.filter((entry) => entry.status !== "valid")
+  const uiState = mapFieldState({
+    failed: invalid > 0,
+    warning: duplicates > 0,
+    passed: entries.length > 0 && invalid === 0 && duplicates === 0,
+  })
+  const firstGap = problems[0]
 
   const update = (next: string) => {
     if (value === undefined) setInner(next)
@@ -169,7 +183,7 @@ export function ListPaste({
     "inline-flex h-6 items-center rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
   return (
-    <div data-slot="list-paste" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="list-paste" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
@@ -182,23 +196,21 @@ export function ListPaste({
         }}
         spellCheck={false}
         aria-describedby={`${inputId}-summary`}
-        className="min-h-28 w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto min-h-28 resize-y py-2 font-mono")}
         {...props}
       />
       <div id={`${inputId}-summary`} aria-live="polite" className="grid gap-1.5 text-xs">
         {entries.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span data-count="valid" className={cn(chip, "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400")}>
-              <CircleCheck aria-hidden className="size-3.5" />
-              {plural(validLabel, valid)}
-            </span>
+            <BlastRadiusChip label={plural(validLabel, valid)} tone={valid ? "passed" : "neutral"} />
             {duplicates > 0 && (
               <span className="inline-flex items-center gap-1">
                 <span data-count="duplicate" className={cn(chip, "bg-amber-500/10 text-amber-700 dark:text-amber-400")}>
                   <CopyX aria-hidden className="size-3.5" />
                   {plural(duplicatesLabel, duplicates)}
                 </span>
-                <button type="button" onClick={() => remove("duplicate")} aria-label={`${removeLabel} ${plural(duplicatesLabel, duplicates)}`} className={cn(removeClass, "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200")}>
+                <button type="button" onClick={() => remove("duplicate")} aria-label={`${removeLabel} ${plural(duplicatesLabel, duplicates)}`} className={fieldFixClass}>
                   {removeLabel}
                 </button>
               </span>
@@ -209,7 +221,7 @@ export function ListPaste({
                   <CircleX aria-hidden className="size-3.5" />
                   {plural(invalidLabel, invalid)}
                 </span>
-                <button type="button" onClick={() => remove("invalid")} aria-label={`${removeLabel} ${plural(invalidLabel, invalid)}`} className={cn(removeClass, "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")}>
+                <button type="button" onClick={() => remove("invalid")} aria-label={`${removeLabel} ${plural(invalidLabel, invalid)}`} className={fieldFixClass}>
                   {removeLabel}
                 </button>
               </span>
@@ -222,13 +234,16 @@ export function ListPaste({
             )}
           </div>
         )}
+        {firstGap && firstGap.raw !== firstGap.value && (
+          <RadiusDiff leftLabel="Pasted" rightLabel="Imports as" left={firstGap.raw} right={firstGap.value || firstGap.reason || "—"} />
+        )}
         {problems.length > 0 && (
           <ul className="grid gap-0.5 text-muted-foreground">
             {problems.slice(0, maxProblems).map((entry) => (
-              <li key={`${entry.line}-${entry.raw}`} className="flex min-w-0 gap-1.5">
-                <span className="shrink-0 tabular-nums">Line {entry.line}</span>
-                <span className={cn("truncate font-mono", entry.status === "invalid" ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400")}>{entry.raw}</span>
-                <span className="shrink-0">· {entry.reason}</span>
+              <li key={`${entry.line}-${entry.raw}`}>
+                <FieldNotice state={entry.status === "invalid" ? "failed" : "warning"}>
+                  Line {entry.line}: {entry.raw} · {entry.reason}
+                </FieldNotice>
               </li>
             ))}
             {problems.length > maxProblems && <li>and {problems.length - maxProblems} more</li>}

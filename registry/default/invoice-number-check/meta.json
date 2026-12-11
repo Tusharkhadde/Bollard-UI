@@ -33,6 +33,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Helps catch a GST invoice number the rules don't allow",
   "mistakes": [
     "gst invoice number format",

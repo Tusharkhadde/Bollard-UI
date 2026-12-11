@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, LoaderCircle, RotateCcw, WifiOff } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -166,11 +167,13 @@ export function OfflineBanner({
   }[phase]
   const tone = tones[phase === "offline" ? "warning" : phase === "syncing" ? "info" : phase === "failed" ? "danger" : "success"]
   const Icon = { online: CircleCheck, offline: WifiOff, syncing: LoaderCircle, synced: CircleCheck, failed: CircleAlert }[phase]
+  const uiState = mapFieldState({ pending: phase === "syncing", failed: phase === "failed", warning: phase === "offline", passed: phase === "synced" })
 
   return (
     <div
       data-slot="offline-banner"
       data-state={phase}
+      data-ui-state={uiState}
       className={cn(
         "grid w-full transition-[grid-template-rows,opacity] duration-300 motion-reduce:transition-none",
         visible ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
@@ -187,6 +190,14 @@ export function OfflineBanner({
             <Icon aria-hidden className={cn("mr-2 inline size-4 align-[-3px]", tone.icon, phase === "syncing" && "animate-spin")} />
             {message}
           </p>
+          {visible && (
+            <div data-slot="offline-banner-radius" className="flex basis-full flex-wrap justify-center gap-1.5">
+              <BlastRadiusChip tone="neutral" label="People · you" />
+              <BlastRadiusChip tone={queued > 0 ? "warning" : "neutral"} label={queued > 0 ? "Money · unsynced changes stay on this device" : "Money · nothing waiting"} />
+              <BlastRadiusChip tone={phase === "failed" ? "failed" : phase === "offline" ? "warning" : "neutral"} label={`Env · ${phase}`} />
+              <BlastRadiusChip tone={queued > 0 ? "warning" : "passed"} label={`Time · ${count} waiting`} />
+            </div>
+          )}
           {phase === "failed" && onRetry && (
             <button type="button" onClick={onRetry} className={cn(action, tone.solid)}>
               <RotateCcw aria-hidden className="size-4" />

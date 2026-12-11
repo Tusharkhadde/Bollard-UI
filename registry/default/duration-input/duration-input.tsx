@@ -3,9 +3,10 @@
 // Bollard UI — duration-input · MIT licence · https://bollard-ui.vercel.app/components/duration-input
 
 import * as React from "react"
-import { Timer, TriangleAlert } from "lucide-react"
+import { Timer } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   compactDuration,
   formatDuration,
@@ -54,10 +55,8 @@ export interface DurationInputProps
   messages?: Partial<typeof DURATION_MESSAGES>
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 aria-invalid:border-destructive data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = fieldControlClass
+const fixClass = fieldFixClass
 const keyframes = `@keyframes cui-duration-input-flash{0%{background-color:rgb(16 185 129 / .3)}100%{background-color:transparent}}`
 
 const fill = (template: string, values: Record<string, string | number>) =>
@@ -145,8 +144,10 @@ export function DurationInput({
     )
   }
 
+  const uiState = mapFieldState({ failed: result.kind === "error", warning: warning != null, passed: seconds !== null && warning == null })
+
   return (
-    <div data-slot="duration-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="duration-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <style>{keyframes}</style>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
@@ -164,40 +165,29 @@ export function DurationInput({
         aria-invalid={result.kind === "error" ? true : undefined}
         aria-describedby={`${inputId}-status`}
         data-warning={warning ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         className={fieldClass}
         {...props}
       />
       <div id={`${inputId}-status`} aria-live="polite" className="grid min-h-6 gap-1 text-xs">
         {result.kind === "error" ? (
-          <p className="flex items-center gap-1.5 py-1 text-destructive">
-            <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-            {t.error}
-          </p>
+          <FieldNotice state="failed">{t.error}</FieldNotice>
         ) : seconds !== null ? (
-          <p
-            key={flash}
-            className={cn(
-              "flex w-fit items-center gap-1.5 rounded-sm py-1 pr-1 text-muted-foreground",
-              flash > 0 && "motion-safe:animate-[cui-duration-input-flash_400ms_ease-out]",
-            )}
-          >
-            <Timer aria-hidden className="size-3.5 shrink-0" />
-            <span>
-              <span className="font-medium text-foreground">{words(seconds)}</span>
+          <ConsequenceSentence state={warning ? "warning" : "passed"}>
+            <span key={flash} className={cn("inline-flex items-center gap-1.5", flash > 0 && "motion-safe:animate-[cui-duration-input-flash_400ms_ease-out]")}>
+              <Timer aria-hidden className="size-3.5 shrink-0" />
+              <span className="font-medium">{words(seconds)}</span>
+              <BlastRadiusChip tone={warning ? "warning" : "passed"} label={words(seconds)} />
               {result.kind === "ok" && result.decimal && <> · {t.decimal}</>}
               {days && hoursPerDay !== 24 && <> · {fill(t.perDay, { hours: hoursPerDay })}</>}
             </span>
-          </p>
+          </ConsequenceSentence>
         ) : !warning && hint ? (
           <p className="py-1 text-muted-foreground">{hint}</p>
         ) : null}
-        {warning && (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center">
-              <TriangleAlert aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">{warning}</span>
-          </p>
+        {warning && <FieldNotice state="warning">{warning}</FieldNotice>}
+        {result.kind === "ok" && result.clockMinutes !== undefined && (
+          <RadiusDiff leftLabel="Read as hours" rightLabel="Read as clock" left={<span className="font-mono">{words(seconds ?? 0)}</span>} right={<span className="font-mono">{words(result.clockMinutes)}</span>} />
         )}
       </div>
     </div>

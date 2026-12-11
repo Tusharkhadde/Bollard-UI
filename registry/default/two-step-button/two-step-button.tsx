@@ -6,6 +6,7 @@ import * as React from "react"
 import { LoaderCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const variants = {
   default: "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
@@ -56,8 +57,8 @@ export function TwoStepButton({
   guard = 300,
   variant = "destructive",
   size = "default",
-  armedLabel = "Click again to confirm",
-  armedHint = "Press again to confirm, or Escape to cancel.",
+  armedLabel = "Click again to run this",
+  armedHint = "Press again to run this, or Escape to cancel.",
   pendingLabel = "Working…",
   confirmedLabel = "Done",
   resetAfter = 1600,
@@ -114,12 +115,16 @@ export function TwoStepButton({
 
   const disarm = () => setPhase((current) => (current === "armed" ? "idle" : current))
 
+  const uiState = mapFieldState({ pending: phase === "pending", warning: phase === "armed", passed: phase === "confirmed" })
+  const radius = phase === "armed" ? (typeof armedLabel === "string" ? armedLabel : "Second click runs this") : phase === "confirmed" ? (typeof confirmedLabel === "string" ? confirmedLabel : "Done") : "First click only arms this"
+
   return (
-    <>
+    <span className="inline-flex flex-col items-start gap-1">
       <button
         type="button"
         data-slot="two-step-button"
         data-state={phase}
+        data-ui-state={uiState}
         disabled={disabled}
         aria-busy={phase === "pending" || undefined}
         onClick={() => void handleClick()}
@@ -179,9 +184,10 @@ export function TwoStepButton({
           }}
         />
       </button>
+      <BlastRadiusChip tone={phase === "confirmed" ? "passed" : phase === "armed" ? "failed" : "warning"} label={radius} />
       <span aria-live="polite" className="sr-only">
         {phase === "armed" ? armedHint : ""}
       </span>
-    </>
+    </span>
   )
 }

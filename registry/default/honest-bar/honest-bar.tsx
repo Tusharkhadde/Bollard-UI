@@ -3,9 +3,8 @@
 // Bollard UI — honest-bar · MIT licence · https://bollard-ui.vercel.app/components/honest-bar
 
 import * as React from "react"
-import { TriangleAlert } from "lucide-react"
-
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, RadiusDiff, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type HonestBarDatum = { label: string; value: number }
 
@@ -71,6 +70,22 @@ export interface HonestBarProps extends Omit<React.ComponentProps<"figure">, "ch
   fixLabel?: string
   /** Button text that restores the original axis. */
   undoLabel?: string
+  /** Lie-factor callout labels. `{n}` is filled in. */
+  looksLabel?: string
+  reallyLabel?: string
+  lieFactorText?: string
+  /** Confirmation once the axis starts at 0. */
+  zeroedText?: string
+}
+
+/** Two bars: how much bigger the longest bar looks against how much bigger it is. */
+function LieBars({ drawn, real }: { drawn: number; real: number }) {
+  const top = Math.max(drawn, real)
+  return (
+    <span aria-hidden className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted">
+      <span className="block h-full rounded-full bg-current" style={{ width: `${(Math.min(drawn, top) / top) * 100}%` }} />
+    </span>
+  )
 }
 
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 })
@@ -96,6 +111,10 @@ export function HonestBar({
   clippedText = "{count} past the edge of the scale, labelled with the real value.",
   fixLabel = "Start at 0",
   undoLabel = "Undo",
+  looksLabel = "Looks",
+  reallyLabel = "Really",
+  lieFactorText = "Lie factor {n}×",
+  zeroedText = "Axis starts at 0: bar lengths now match the values.",
   className,
   ...props
 }: HonestBarProps) {
@@ -145,9 +164,12 @@ export function HonestBar({
 
   const tip = active !== undefined ? data[active] : undefined
   const tipAt = tip && active !== undefined ? at(pos(Math.max(0, tip.value)), active * band + band / 2) : undefined
+  const askedLie = asked.truncated ? exaggeration(values, asked.lo) : null
+  const finiteLie = askedLie && Number.isFinite(askedLie.drawn) ? askedLie : null
+  const uiState = mapFieldState({ warning: (truncated && !zeroed) || clipped > 0, passed: zeroed })
 
   return (
-    <figure data-slot="honest-bar" className={cn("grid w-full min-w-0 max-w-md grid-cols-[minmax(0,1fr)] gap-2 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
+    <figure data-slot="honest-bar" data-ui-state={uiState} className={cn("grid w-full min-w-0 max-w-md grid-cols-[minmax(0,1fr)] gap-2 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
       <style>{"@keyframes cui-honest-bar-grow-y{from{transform:scale(1,0)}}@keyframes cui-honest-bar-grow-x{from{transform:scale(0,1)}}"}</style>
       <figcaption className="text-sm font-medium">{label}</figcaption>
       <div ref={boxRef} className="relative min-w-0">
@@ -233,23 +255,48 @@ export function HonestBar({
         )}
       </div>
       {(truncated || zeroed || clipped > 0) && (
-        <div aria-live="polite" className="grid gap-1 text-xs">
-          {(truncated || zeroed) && (
-            <p className={cn("flex gap-1.5", zeroed ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}>
-              {!zeroed && <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>}
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                {!zeroed && <span className="py-1">{fill(lie && Number.isFinite(lie.drawn) ? truncatedText : cutOffText, { min: format(asked.lo), drawn: lie ? ratio(lie.drawn) : "", real: lie ? ratio(lie.real) : "" })}</span>}
-                <button
-                  type="button"
-                  onClick={() => setZeroed((z) => !z)}
-                  className="inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                >
-                  {zeroed ? undoLabel : fixLabel}
-                </button>
-              </span>
-            </p>
+        <div aria-live="polite" className="grid gap-1.5 text-xs">
+          {finiteLie && (
+            <RadiusDiff
+              leftLabel={looksLabel}
+              rightLabel={reallyLabel}
+              left={
+                <span className={cn("block", zeroed ? "text-muted-foreground line-through" : "text-amber-700 dark:text-amber-400")}>
+                  <span className="font-mono font-semibold tabular-nums">{ratio(finiteLie.drawn)}×</span>
+                  <LieBars drawn={finiteLie.drawn} real={Math.max(finiteLie.drawn, finiteLie.real)} />
+                </span>
+              }
+              right={
+                <span className="block text-emerald-700 dark:text-emerald-400">
+                  <span className="font-mono font-semibold tabular-nums">{ratio(finiteLie.real)}×</span>
+                  <LieBars drawn={finiteLie.real} real={Math.max(finiteLie.drawn, finiteLie.real)} />
+                </span>
+              }
+            />
           )}
-          {clipped > 0 && <p className="text-amber-700 dark:text-amber-400">{fill(clippedText, { count: clipped })}</p>}
+          {(truncated || zeroed) && (
+            zeroed ? (
+              <FieldNotice
+                state="passed"
+                action={<button type="button" onClick={() => setZeroed(false)} className={fieldFixClass}>{undoLabel}</button>}
+              >
+                {zeroedText}
+              </FieldNotice>
+            ) : (
+              <FieldNotice
+                state="warning"
+                action={
+                  <>
+                    {finiteLie && <BlastRadiusChip label={fill(lieFactorText, { n: ratio(finiteLie.drawn / finiteLie.real) })} />}
+                    <button type="button" onClick={() => setZeroed(true)} className={fieldFixClass}>{fixLabel}</button>
+                  </>
+                }
+              >
+                {fill(lie && Number.isFinite(lie.drawn) ? truncatedText : cutOffText, { min: format(asked.lo), drawn: lie ? ratio(lie.drawn) : "", real: lie ? ratio(lie.real) : "" })}
+              </FieldNotice>
+            )
+          )}
+          {clipped > 0 && <FieldNotice state="warning">{fill(clippedText, { count: clipped })}</FieldNotice>}
         </div>
       )}
     </figure>

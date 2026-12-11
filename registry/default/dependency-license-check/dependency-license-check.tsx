@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleCheck, Loader2, Package, Pin, Scale, ShieldAlert, Trash2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { licenseText, reviewDependency, type DependencyInfo, type LicenseCategory, type LicenseLevel, type LicensePolicy, type LicenseReason } from "./license"
 
 export { categorize, CUSTOM_LICENSE, licenseText, readLicense, reviewDependency, type DependencyInfo, type LicenseField, type LicenseCategory, type LicenseLevel, type LicensePolicy, type LicenseReading, type LicenseReason, type LicenseReview } from "./license"
@@ -69,8 +77,7 @@ const TEXT: Record<LicenseLevel, string> = {
   warn: "text-amber-700 dark:text-amber-400",
   block: "text-red-700 dark:text-red-400",
 }
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 const blockFixClass =
   "inline-flex h-6 items-center gap-1 rounded-md border border-red-500/40 px-2 font-medium text-red-800 transition-colors hover:bg-red-500/10 dark:text-red-300 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 const ghostClass =
@@ -155,8 +162,24 @@ export function DependencyLicenseCheck({ value, defaultValue = [], onValueChange
     }
   }
 
-  return (
-    <div ref={rootRef} tabIndex={-1} data-slot="dependency-license-check" data-state={blocked ? "blocked" : toReview ? "review" : "ok"} className={cn("w-full max-w-md space-y-3 text-sm outline-none", className)} {...props}>
+    const uiState = mapFieldState({ pending: (Array.isArray(pending) ? pending.length > 0 : typeof pending === "number" ? pending > 0 : !!pending), failed: false, warning: (Array.isArray(open) ? open.length > 0 : typeof open === "number" ? open > 0 : !!open), passed: false })
+return (
+    <div ref={rootRef} tabIndex={-1} data-ui-state={uiState} data-slot="dependency-license-check" data-state={blocked ? "blocked" : toReview ? "review" : "ok"} className={cn("w-full max-w-md space-y-3 text-sm outline-none", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="font-medium">{t.heading}</h3>
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

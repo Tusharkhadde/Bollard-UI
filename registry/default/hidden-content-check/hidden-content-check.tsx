@@ -4,9 +4,9 @@
 
 import * as React from "react"
 import { Check, ChevronDown, EyeOff, FileWarning, Loader2, ShieldCheck, Trash2 } from "lucide-react"
-import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { inspectHiddenContent, type HiddenFinding, type HiddenKind, type HiddenReport } from "./inspect"
 
@@ -108,7 +108,6 @@ export function HiddenContentCheck({ file, fileName, audience, onShare, onRemove
   const shareRef = React.useRef<HTMLButtonElement>(null)
   const reportRef = React.useRef(onReportChange)
   reportRef.current = onReportChange
-  const reduce = useReducedMotion()
   const id = React.useId()
   const name = fileName ?? (file instanceof File ? file.name : "This file")
 
@@ -194,7 +193,8 @@ export function HiddenContentCheck({ file, fileName, audience, onShare, onRemove
     if (!report || sharing) return
     if ((open_.length || unchecked) && !armed) {
       setArmed(true)
-      if (!reduce && rootRef.current) animate(rootRef.current, { x: [0, -6, 6, -3, 0] }, { duration: 0.3 })
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        rootRef.current?.animate([{ transform: "translateX(0)" }, { transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(0)" }], { duration: 300 })
       if (open_.length) rootRef.current?.querySelector<HTMLElement>(`[data-finding="${CSS.escape(open_[0].id)}"] button`)?.focus()
       return
     }
@@ -231,21 +231,24 @@ export function HiddenContentCheck({ file, fileName, audience, onShare, onRemove
         </p>
       )}
 
+      {report && (findings.length > 0 || audience) && (
+        <div data-slot="hidden-content-check-radius" className="flex flex-wrap gap-1.5">
+          {audience && <BlastRadiusChip tone="neutral" label={`→ ${audience}`} />}
+          {open_.length > 0 && <BlastRadiusChip tone={open_.some((f) => f.severity === "high") ? "failed" : "warning"} label={`${open_.length} hidden ${open_.length === 1 ? "item" : "items"} still going out`} />}
+          {findings.length > 0 && open_.length === 0 && <BlastRadiusChip tone="neutral" label={`${findings.length} reviewed`} />}
+        </div>
+      )}
+
       {findings.length > 0 && (
         <ul className="grid gap-2">
-          <AnimatePresence initial={false}>
             {findings.map((f, i) => {
               const isKept = kept.has(f.id)
               const showing = open === f.id
               const table = f.kind.startsWith("hidden-sheet") || f.kind === "hidden-rows" || f.kind === "hidden-columns"
               return (
-                <motion.li
+                <li
                   key={f.id}
-                  layout={!reduce}
                   data-finding={f.id}
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0, transition: { delay: reduce ? 0 : i * 0.05 } }}
-                  exit={{ opacity: 0, transition: { duration: 0.15 } }}
                   className={cn("grid min-w-0 gap-2 rounded-md border p-2.5", isKept ? tone.low : tone[f.severity])}
                 >
                   <div className="flex min-w-0 items-start gap-2">
@@ -255,16 +258,8 @@ export function HiddenContentCheck({ file, fileName, audience, onShare, onRemove
                       {f.veryHidden && <span className="text-xs text-muted-foreground">{m.veryHidden}</span>}
                     </div>
                   </div>
-                  <AnimatePresence initial={false}>
                     {showing && f.preview.length > 0 && (
-                      <motion.div
-                        id={`${id}-${i}`}
-                        initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                        transition={{ duration: 0.2, ease: "easeOut" }}
-                        className="overflow-hidden"
-                      >
+                      <div id={`${id}-${i}`} className="overflow-hidden">
                         {table ? (
                           <div tabIndex={0} role="region" aria-label={fill(m.kind[f.kind], { count: fmt(f.count), where: f.where ?? "" })} className="overflow-x-auto rounded-sm border bg-background outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
                             <table className="w-full font-mono text-[11px]">
@@ -290,9 +285,8 @@ export function HiddenContentCheck({ file, fileName, audience, onShare, onRemove
                             ))}
                           </ul>
                         )}
-                      </motion.div>
+                      </div>
                     )}
-                  </AnimatePresence>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {f.preview.length > 0 && (
                       <button type="button" aria-expanded={showing} aria-controls={showing ? `${id}-${i}` : undefined} onClick={() => setOpen(showing ? null : f.id)} className={chip}>
@@ -318,11 +312,10 @@ export function HiddenContentCheck({ file, fileName, audience, onShare, onRemove
                       </button>
                     )}
                   </div>
-                  {notes[f.id] && <p role="alert" className="text-xs text-red-700 dark:text-red-400">{notes[f.id]}</p>}
-                </motion.li>
+                  {notes[f.id] && <div role="alert"><FieldNotice state="failed">{notes[f.id]}</FieldNotice></div>}
+                </li>
               )
             })}
-          </AnimatePresence>
         </ul>
       )}
 
@@ -345,9 +338,9 @@ export function HiddenContentCheck({ file, fileName, audience, onShare, onRemove
             <span className="truncate">{sharing ? m.sharing : warn ? (open_.length ? fill(m.shareAnyway, { count: open_.length }) : m.shareUnchecked) : fill(m.share, { file: name })}</span>
           </button>
           {warn && (
-            <p id={`${id}-blocked`} role="alert" className="text-xs text-amber-700 dark:text-amber-400">
-              {open_.length ? fill(m.blocked, { count: open_.length }) : m.blockedUnchecked}
-            </p>
+            <div id={`${id}-blocked`} role="alert">
+              <FieldNotice state="warning">{open_.length ? fill(m.blocked, { count: open_.length }) : m.blockedUnchecked}</FieldNotice>
+            </div>
           )}
         </div>
       )}

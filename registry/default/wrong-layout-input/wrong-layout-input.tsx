@@ -3,9 +3,17 @@
 // Bollard UI — wrong-layout-input · MIT licence · https://bollard-ui.vercel.app/components/wrong-layout-input
 
 import * as React from "react"
-import { Check, Languages, X } from "lucide-react"
+import { Languages, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { detectWrongLayout, KEYBOARD_LAYOUTS, type KeyboardLayout, type LayoutFix } from "./layouts"
 
 export {
@@ -52,13 +60,32 @@ export interface WrongLayoutInputProps
   keepLabel?: string
   /** Label of the button that restores the text as typed. */
   undoLabel?: string
+  /** Heading over the text as typed. `typed` is the keyboard it was typed on. */
+  typedLabel?: (typed: string) => string
+  /** Heading over the retyped text. `meant` is the language it reads as. */
+  meantLabel?: (meant: string) => string
+  /** Chip naming how many words would be retyped. */
+  wordsLabel?: (count: number) => string
 }
 
 const EMPTY: string[] = []
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const smallButton =
-  "inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+
+/** The text as typed, with each word that would be retyped struck through. */
+function Typed({ text, fix }: { text: string; fix: LayoutFix }) {
+  const parts: React.ReactNode[] = []
+  let at = 0
+  for (const change of fix.changes) {
+    parts.push(text.slice(at, change.index))
+    parts.push(
+      <span key={change.index} className="rounded-sm bg-muted px-px text-muted-foreground line-through decoration-amber-600/80">
+        {change.from}
+      </span>,
+    )
+    at = change.index + change.from.length
+  }
+  parts.push(text.slice(at))
+  return <bdi className="font-mono">{parts}</bdi>
+}
 
 /** The fixed text with each retyped word marked, in the language it was meant in. */
 function Preview({ fix }: { fix: LayoutFix }) {
@@ -79,7 +106,7 @@ function Preview({ fix }: { fix: LayoutFix }) {
   parts.push(fix.text.slice(at))
   const lang = fix.direction === "toLayout" ? fix.layout.lang : "en"
   return (
-    <bdi lang={lang} className="min-w-0 truncate">
+    <bdi lang={lang} className="min-w-0 font-medium">
       {parts}
     </bdi>
   )
@@ -107,6 +134,9 @@ export function WrongLayoutInput({
   useLabel = "Use",
   keepLabel = "Keep as typed",
   undoLabel = "Undo",
+  typedLabel = (typed) => `Typed on ${typed} keys`,
+  meantLabel = (meant) => `Reads as ${meant}`,
+  wordsLabel = (count) => (count === 1 ? "1 word on the wrong layout" : `${count} words on the wrong layout`),
   id,
   className,
   onBlur,
@@ -157,8 +187,10 @@ export function WrongLayoutInput({
   const names = (f: LayoutFix) =>
     f.direction === "toLayout" ? { typed: latinName, meant: f.layout.name } : { typed: f.layout.name, meant: latinName }
 
+  const uiState = mapFieldState({ warning: Boolean(fix), passed: Boolean(!fix && done) })
+
   return (
-    <div data-slot="wrong-layout-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="wrong-layout-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
@@ -176,46 +208,49 @@ export function WrongLayoutInput({
         }}
         aria-describedby={hintId}
         data-warning={fix ? "" : undefined}
-        className={fieldClass}
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={fieldControlClass}
         {...props}
       />
-      <div id={hintId} aria-live="polite" className="min-h-6 text-xs">
+      <div id={hintId} aria-live="polite" className="min-h-7 space-y-1.5 text-xs">
         {fix ? (
-          <div className="grid gap-1 text-amber-700 dark:text-amber-400">
-            <p className="flex gap-1.5">
-              <span className="flex h-6 shrink-0 items-center">
-                <Languages aria-hidden className="size-3.5" />
-              </span>
-              <span className="py-1">{warning(names(fix).typed, names(fix).meant)}</span>
-            </p>
-            <div className="flex min-w-0 items-center gap-1 pl-5">
-              <button
-                type="button"
-                onClick={() => apply(fix)}
-                aria-label={`${useLabel} ${fix.text}`}
-                className={cn(smallButton, "min-w-0 border border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200")}
-              >
-                <span aria-hidden>{useLabel}</span>
-                <Preview fix={fix} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setDismissed(text)}
-                aria-label={keepLabel}
-                title={keepLabel}
-                className="grid size-6 shrink-0 place-items-center rounded-md transition-colors hover:bg-amber-500/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              >
-                <X aria-hidden className="size-3.5" />
-              </button>
+          <>
+            <div aria-hidden>
+              <RadiusDiff
+                leftLabel={typedLabel(names(fix).typed)}
+                rightLabel={meantLabel(names(fix).meant)}
+                left={<Typed text={text} fix={fix} />}
+                right={<Preview fix={fix} />}
+              />
             </div>
-          </div>
+            <FieldNotice
+              state="warning"
+              icon={<Languages />}
+              action={
+                <span className="flex items-center gap-1">
+                  <button type="button" onClick={() => apply(fix)} aria-label={`${useLabel} ${fix.text}`} className={fieldFixClass}>
+                    {useLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDismissed(text)}
+                    aria-label={keepLabel}
+                    title={keepLabel}
+                    className="grid size-7 shrink-0 place-items-center rounded-md transition-colors hover:bg-amber-500/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  >
+                    <X aria-hidden className="size-3.5" />
+                  </button>
+                </span>
+              }
+            >
+              {warning(names(fix).typed, names(fix).meant)}
+            </FieldNotice>
+            <BlastRadiusChip label={wordsLabel(fix.changes.length)} className="ml-3" />
+          </>
         ) : done ? (
-          <p className="flex gap-1.5 text-muted-foreground">
-            <span className="flex h-6 shrink-0 items-center">
-              <Check aria-hidden className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{converted(names(done.fix).meant, names(done.fix).typed)}</span>
+          <FieldNotice
+            state="passed"
+            action={
               <button
                 type="button"
                 onClick={() => {
@@ -224,12 +259,14 @@ export function WrongLayoutInput({
                   setUndo(undefined)
                   inputRef.current?.focus()
                 }}
-                className={cn(smallButton, "border hover:bg-accent")}
+                className={cn(fieldFixClass, "border-border text-foreground hover:bg-accent dark:text-foreground")}
               >
                 {undoLabel}
               </button>
-            </span>
-          </p>
+            }
+          >
+            {converted(names(done.fix).meant, names(done.fix).typed)}
+          </FieldNotice>
         ) : hint ? (
           <p className="py-1 text-muted-foreground">{hint}</p>
         ) : null}

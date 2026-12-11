@@ -4,10 +4,13 @@
 
 import * as React from "react"
 import NumberFlow from "@number-flow/react"
-import { TriangleAlert } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import {
+  FieldNotice,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
 const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
@@ -263,9 +266,7 @@ export interface AmountInputProps
 }
 
 const fieldClass =
-  "flex h-9 w-full min-w-0 items-center rounded-md border bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  "flex h-9 w-full min-w-0 items-center rounded-lg border bg-transparent shadow-xs transition-[color,box-shadow,border-color] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-50 dark:bg-input/30 data-[state=warning]:border-amber-500/70 dark:data-[state=warning]:border-amber-400/70 data-warning:border-amber-500/70 dark:data-warning:border-amber-400/70"
 
 /**
  * A money field that makes an extra (or missing) zero hard to miss: live
@@ -303,7 +304,6 @@ export function AmountInput({
   ...props
 }: AmountInputProps) {
   const info = React.useMemo(() => formatInfo(locale, currency), [locale, currency])
-  const reduce = useReducedMotion()
   const toRaw = (v: number | string | null | undefined) => {
     if (v == null || (typeof v === "number" && !Number.isFinite(v))) return ""
     const s = typeof v === "number" ? Math.abs(v).toFixed(info.fraction) : v.replace(/[^\d.]/g, "")
@@ -392,7 +392,7 @@ export function AmountInput({
     spelled = wordsFormatter({ whole, minor, decimal: exact, currency, locale, system })
   }
 
-  let warning: { text: string; fix?: string } | null = null
+  let warning: { text: string; fix?: string; zeros: number } | null = null
   if (typical && typical > 0 && amount && amount > 0) {
     const ratio = amount / typical
     const limit = Math.max(threshold, 1)
@@ -405,19 +405,21 @@ export function AmountInput({
       warning = {
         text: ratio >= 1 ? tooHighMessage(`${info.ratio.format(ratio)}×`, usual, zeros) : tooLowMessage(`1/${info.ratio.format(1 / ratio)} of`, usual, zeros),
         fix: fixable ? (moved.frac ? `${moved.int}.${moved.frac}` : moved.int) : undefined,
+        zeros,
       }
     }
   }
 
   const hasNotice = Boolean(warning || truncated || paste)
+  const uiState = mapFieldState({ warning: Boolean(warning || paste) })
   const describedByIds = [spelled ? `${inputId}-words` : "", hasNotice ? `${inputId}-warning` : "", describedBy ?? ""].filter(Boolean).join(" ") || undefined
 
   return (
-    <div data-slot="amount-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
-      <label htmlFor={inputId} className="w-fit text-sm font-medium">
+    <div data-slot="amount-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-2", className)}>
+      <label htmlFor={inputId} className="w-fit text-sm font-medium tracking-tight">
         {label}
       </label>
-      <div data-warning={warning || paste ? "" : undefined} className={fieldClass}>
+      <div data-warning={warning || paste ? "" : undefined} data-state={uiState === "idle" ? undefined : uiState} className={fieldClass}>
         <span aria-hidden className="pl-3 text-sm text-muted-foreground">
           {info.symbol}
         </span>
@@ -445,9 +447,15 @@ export function AmountInput({
         )}
       </div>
       {name && <input type="hidden" name={name} value={padded(raw)} />}
-      <div className="min-h-6 text-xs">
+      <div className="min-h-7 space-y-1.5 text-xs">
         {spelled && (
-          <p id={`${inputId}-words`} className="py-1 text-muted-foreground">
+          <p
+            id={`${inputId}-words`}
+            className={cn(
+              "border-b border-dashed border-foreground/15 px-0.5 pb-1.5 pt-0.5 text-[13px] leading-snug text-foreground/80",
+              warning && "border-amber-500/40 text-foreground",
+            )}
+          >
             {readback && amount !== null && Number.isFinite(amount) && (
               <>
                 <NumberFlow
@@ -463,53 +471,55 @@ export function AmountInput({
             {spelled}
           </p>
         )}
-        <div id={`${inputId}-warning`} aria-live="polite">
-          {truncated && <p className="py-1 text-muted-foreground">{truncatedMessage(truncated, truncated === "digits" ? maxDigits : info.fraction)}</p>}
+        <div id={`${inputId}-warning`} aria-live="polite" className="space-y-1.5">
+          {truncated && <p className="px-0.5 py-1 text-muted-foreground">{truncatedMessage(truncated, truncated === "digits" ? maxDigits : info.fraction)}</p>}
           {paste && (
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1 text-amber-700 dark:text-amber-400">
-              <span>{pasteMessage(paste.text)}</span>
-              {[paste.swapped, paste.usual].map((choice) => (
-                <button key={choice} type="button" className={fixClass} onClick={() => {
-                    commit(choice)
-                    setPaste(null)
-                    inputRef.current?.focus()
-                  }}>
-                  {formatRaw(choice)}
-                </button>
-              ))}
-            </p>
-          )}
-          <AnimatePresence initial={false}>
-          {warning && (
-            <motion.p
-              key="warning"
-              initial={reduce ? false : { opacity: 0, height: 0, x: -6 }}
-              animate={{ opacity: 1, height: "auto", x: 0 }}
-              exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, height: 0 }}
-              transition={{ type: "spring", stiffness: 420, damping: 30 }}
-              className="flex gap-1.5 overflow-hidden text-amber-700 dark:text-amber-400"
+            <FieldNotice
+              state="warning"
+              action={
+                <span className="flex flex-wrap gap-1">
+                  {[paste.swapped, paste.usual].map((choice) => (
+                    <button
+                      key={choice}
+                      type="button"
+                      className={fieldFixClass}
+                      onClick={() => {
+                        commit(choice)
+                        setPaste(null)
+                        inputRef.current?.focus()
+                      }}
+                    >
+                      {formatRaw(choice)}
+                    </button>
+                  ))}
+                </span>
+              }
             >
-              <span className="flex h-6 shrink-0 items-center">
-                <TriangleAlert aria-hidden className="size-3.5" />
-              </span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                <span className="py-1">{warning.text}</span>
-                {warning.fix !== undefined && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (warning.fix !== undefined) commit(warning.fix)
-                      inputRef.current?.focus()
-                    }}
-                    className={fixClass}
-                  >
-                    {fixLabel(formatRaw(warning.fix))}
-                  </button>
-                )}
-              </span>
-            </motion.p>
+              {pasteMessage(paste.text)}
+            </FieldNotice>
           )}
-          </AnimatePresence>
+          {warning && (
+            <div className="space-y-2">
+              <p className="sr-only">{warning.text}</p>
+              {warning.zeros !== 0 && amount !== null && typical ? (
+                <PlaceCompare typed={Math.round(Math.abs(amount))} usual={Math.round(Math.abs(typical))} extra={warning.zeros} />
+              ) : (
+                <p className="text-amber-950 dark:text-amber-100">{warning.text}</p>
+              )}
+              {warning.fix !== undefined && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (warning.fix !== undefined) commit(warning.fix)
+                    inputRef.current?.focus()
+                  }}
+                  className={fieldFixClass}
+                >
+                  {fixLabel(formatRaw(warning.fix))}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -3,9 +3,10 @@
 // Bollard UI — ai-paste-guard · MIT licence · https://bollard-ui.vercel.app/components/ai-paste-guard
 
 import * as React from "react"
-import { EyeOff, ShieldAlert } from "lucide-react"
+import { EyeOff } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldHazardStatus, FieldNotice, RadiusDiff, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { decodeTagCharacters, scanPaste, type HiddenKind, type PasteScan } from "./paste-scan"
 
 export { decodeTagCharacters, findInjection, scanPaste, type HiddenKind, type HiddenPassage, type PasteScan } from "./paste-scan"
@@ -37,6 +38,10 @@ export const AI_PASTE_MESSAGES = {
   pastedAll: "Pasted everything, hidden text included.",
   undo: "Undo",
   held: "Paste held: {count} hidden passages found.",
+  youSaw: "You saw",
+  aiReads: "The AI also reads",
+  hiddenChars: "{count} hidden characters",
+  nothingVisible: "(nothing visible)",
 }
 
 export type AiPasteMessages = typeof AI_PASTE_MESSAGES
@@ -85,7 +90,7 @@ export function AiPasteGuard({ label, value, defaultValue = "", onValueChange, r
   const [inner, setInner] = React.useState(defaultValue)
   const text = typeof (value ?? inner) === "string" ? (value ?? inner) : ""
   const [held, setHeld] = React.useState<Held | null>(null)
-  const [done, setDone] = React.useState<{ note: string; before: string; caret: number } | null>(null)
+  const [done, setDone] = React.useState<{ note: string; before: string; caret: number; choice: "visible" | "all" } | null>(null)
   const [status, setStatus] = React.useState("")
   const fieldRef = React.useRef<HTMLTextAreaElement>(null)
   const panelRef = React.useRef<HTMLDivElement>(null)
@@ -125,7 +130,7 @@ export function AiPasteGuard({ label, value, defaultValue = "", onValueChange, r
     const end = Math.min(Math.max(held.end, start), text.length)
     const next = text.slice(0, start) + piece + text.slice(end)
     commit(next)
-    setDone({ note: choice === "visible" ? fill(t.pastedVisible, { count: held.scan.hidden.length }) : t.pastedAll, before: text, caret: start })
+    setDone({ note: choice === "visible" ? fill(t.pastedVisible, { count: held.scan.hidden.length }) : t.pastedAll, before: text, caret: start, choice })
     setStatus(choice === "visible" ? fill(t.pastedVisible, { count: held.scan.hidden.length }) : t.pastedAll)
     setHeld(null)
     focusAt(start + piece.length)
@@ -197,20 +202,33 @@ export function AiPasteGuard({ label, value, defaultValue = "", onValueChange, r
           role="group"
           aria-labelledby={`${fieldId}-held`}
           onKeyDown={(e) => e.key === "Escape" && cancel()}
-          className={cn("mt-1.5 space-y-2 rounded-md border p-3", danger ? "border-red-500/30 bg-red-500/5" : "border-amber-500/30 bg-amber-500/5")}
+          className="mt-1.5 space-y-2.5 motion-safe:animate-[cui-ai-paste-guard-in_200ms_ease-out]"
         >
-          <p id={`${fieldId}-held`} className={cn("flex gap-1.5 font-medium", danger ? "text-red-800 dark:text-red-300" : "text-amber-800 dark:text-amber-300")}>
-            <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-            <span className="min-w-0">{danger ? t.injectionTitle : held.scan.hidden.length === 1 ? t.heldTitleOne : fill(t.heldTitle, { count: held.scan.hidden.length })}</span>
-          </p>
-          <p className="text-xs text-muted-foreground">{t.intro}</p>
+          <div id={`${fieldId}-held`}>
+            <FieldHazardStatus
+              state={danger ? "failed" : "warning"}
+              title={danger ? t.injectionTitle : held.scan.hidden.length === 1 ? t.heldTitleOne : fill(t.heldTitle, { count: held.scan.hidden.length })}
+              detail={t.intro}
+            />
+          </div>
+          <RadiusDiff
+            leftLabel={t.youSaw}
+            rightLabel={t.aiReads}
+            left={<span className="line-clamp-3 whitespace-pre-wrap">{held.scan.visibleText || t.nothingVisible}</span>}
+            right={
+              <BlastRadiusChip
+                tone={danger ? "failed" : "warning"}
+                label={fill(t.hiddenChars, { count: held.scan.hidden.reduce((n, h) => n + h.text.length, 0) })}
+              />
+            }
+          />
           <ul className="space-y-2">
             {held.scan.hidden.map((h, i) => (
-              <li key={i} className="grid gap-1 border-t border-current/10 pt-2 text-xs">
+              <li key={i} className="grid gap-1 border-t pt-2 text-xs">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-medium">{t.kinds[h.kind]}{h.attribute ? ` (${h.attribute})` : ""}</span>
-                  {h.injection.length > 0 && <span className="rounded border border-red-500/40 px-1 text-[11px] font-medium text-red-700 dark:text-red-300">{t.injection}</span>}
-                  {h.inPlainText && <span className="rounded border px-1 text-[11px] text-muted-foreground">{t.reaches}</span>}
+                  {h.injection.length > 0 && <BlastRadiusChip tone="failed" label={t.injection} />}
+                  {h.inPlainText && <BlastRadiusChip tone="neutral" label={t.reaches} />}
                 </div>
                 <p className="line-clamp-4 rounded bg-background/70 px-2 py-1 font-mono break-words whitespace-pre-wrap">{mark(h.text, h.injection)}</p>
               </li>
@@ -228,21 +246,27 @@ export function AiPasteGuard({ label, value, defaultValue = "", onValueChange, r
       )}
 
       {done && (
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <span className="min-w-0">{done.note}</span>
-          <button
-            type="button"
-            onClick={() => {
-              commit(done.before)
-              setDone(null)
-              focusAt(done.caret)
-            }}
-            className="rounded-md px-1.5 py-0.5 font-medium text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            {t.undo}
-          </button>
-        </p>
+        <FieldNotice
+          state={done.choice === "visible" ? "passed" : "warning"}
+          className="mt-1.5"
+          action={
+            <button
+              type="button"
+              onClick={() => {
+                commit(done.before)
+                setDone(null)
+                focusAt(done.caret)
+              }}
+              className={fieldFixClass}
+            >
+              {t.undo}
+            </button>
+          }
+        >
+          {done.note}
+        </FieldNotice>
       )}
+      <style>{"@keyframes cui-ai-paste-guard-in{from{opacity:0;transform:translateY(-4px)}}"}</style>
     </div>
   )
 }

@@ -15,11 +15,16 @@
   "a11y": [
     "Visible label; input is described by the hint and warnings",
     "Peek button has an aria-label, aria-pressed and title; hold works with Space or Enter",
-    "Focus returns to the input after a fix"
+    "Focus returns to the input after a fix",
+    "Hazard stripes appear only while warnings are open; severity is also conveyed with icon and text",
+    "Supports prefers-reduced-motion for any decorative motion"
   ],
   "server": "Rate-limit sign-in attempts on the server; these warnings only reduce honest mistakes.",
   "dependencies": [
     "lucide-react"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Lockout caused by Caps Lock",
   "mistakes": [

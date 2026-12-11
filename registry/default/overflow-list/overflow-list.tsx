@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface OverflowItem {
   id: string
@@ -123,7 +124,7 @@ export function OverflowList({
   const names = hidden.slice(0, 5).map((item) => item.label).join(", ")
 
   return (
-    <div data-slot="overflow-list" className={cn("flex flex-wrap items-center gap-2", className)} {...props}>
+    <div data-slot="overflow-list" data-ui-state={mapFieldState({ warning: hidden.length > 0 && !expanded, passed: hidden.length === 0 })} className={cn("flex flex-wrap items-center gap-2", className)} {...props}>
       <ul id={listId} aria-label={label} className={cn("flex flex-wrap items-center", avatars ? "-space-x-1 pl-0.5" : "gap-1.5")}>
         {shown.map((item, i) => {
           const tone = item.tone ?? "default"
@@ -160,6 +161,7 @@ export function OverflowList({
           )
         })}
       </ul>
+      {hidden.length > 0 && <BlastRadiusChip tone={expanded ? "neutral" : "warning"} label={summary} />}
       {hidden.length ? (
         <button
           type="button"

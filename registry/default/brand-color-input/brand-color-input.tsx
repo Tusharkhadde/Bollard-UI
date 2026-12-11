@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, Pipette } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { readColor, SAME_COLOR, type ColorIssue, type ColorReading } from "./color"
 
 export { cleanColor, colorDistance, NEAR_COLOR, nearestToken, readColor, SAME_COLOR, toHex, toOklab, type ColorIssue, type ColorReading, type RGBA } from "./color"
@@ -53,10 +54,8 @@ export interface BrandColorInputProps extends Omit<React.ComponentProps<"input">
 }
 
 const NO_PALETTE: Record<string, string> = {}
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent pr-3 pl-10 font-mono text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 aria-invalid:border-destructive data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1.5 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "pl-10 font-mono")
+const fixClass = cn(fieldFixClass, "gap-1.5")
 // Checkerboard under the swatch so alpha is visible instead of silently blending into the page.
 const checker = "bg-[conic-gradient(#ccc_25%,#fff_0_50%,#ccc_0_75%,#fff_0)] bg-[length:8px_8px]"
 
@@ -137,9 +136,11 @@ export function BrandColorInput({
   }
 
   const message = issue ? (issue.kind === "near" ? m.near(issue, reading) : m[issue.kind](issue)) : null
+  const invalid = issue?.kind === "unreadable" || (issue?.kind === "digits" && !issue.fix)
+  const uiState = mapFieldState({ failed: invalid, warning: !!issue, passed: !!reading.nearest?.exact })
 
   return (
-    <div data-slot="brand-color-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="brand-color-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
@@ -157,21 +158,20 @@ export function BrandColorInput({
           value={text}
           onChange={(event) => update(event.target.value)}
           aria-describedby={hintId}
-          aria-invalid={issue?.kind === "unreadable" || (issue?.kind === "digits" && !issue.fix) || undefined}
+          aria-invalid={invalid || undefined}
           data-warning={issue && issue.kind !== "unreadable" ? "" : undefined}
+          data-state={uiState === "idle" ? undefined : uiState}
           className={fieldClass}
           {...props}
         />
       </div>
       <div id={hintId} aria-live="polite" className="min-h-6 text-xs">
         {issue ? (
-          <div className={cn("flex gap-1.5", issue.kind === "unreadable" ? "text-destructive" : "text-amber-700 dark:text-amber-400")}>
-            <span className="flex h-6 shrink-0 items-center">
-              <Pipette aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{message}</span>
-              {issue.fix ? (
+          <FieldNotice
+            state={invalid ? "failed" : "warning"}
+            icon={<Pipette />}
+            action={
+              issue.fix ? (
                 <button
                   type="button"
                   onClick={() => apply(issue.fix!)}
@@ -191,19 +191,19 @@ export function BrandColorInput({
                     <span className="font-mono">{issue.fix}</span>
                   )}
                 </button>
-              ) : null}
-            </span>
-          </div>
+              ) : null
+            }
+          >
+            {message}
+          </FieldNotice>
+        ) : reading.nearest?.exact && reading.rgba ? (
+          <FieldNotice state="passed" icon={<Check />}>{m.exact(reading)}</FieldNotice>
         ) : reading.nearest && reading.rgba ? (
           <p className="flex gap-1.5 text-muted-foreground">
             <span className="flex h-6 shrink-0 items-center">
-              {reading.nearest.exact ? (
-                <Check aria-hidden className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-              ) : (
-                <Swatch color={reading.nearest.hex} className="size-3.5" />
-              )}
+              <Swatch color={reading.nearest.hex} className="size-3.5" />
             </span>
-            <span className="py-1">{reading.nearest.exact ? m.exact(reading) : m.nearest(reading)}</span>
+            <span className="py-1">{m.nearest(reading)}</span>
           </p>
         ) : null}
       </div>

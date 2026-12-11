@@ -5,6 +5,15 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+
+const REASON_LABEL: Record<ShieldReason, string> = {
+  appeared: "Just appeared under the pointer",
+  moved: "Moved under the pointer",
+  changed: "Label just changed",
+  returned: "Tab just came back",
+  focused: "Focus was moved here",
+}
 
 /** Why the shield went up: the target just mounted, shifted, relabelled, the tab came back, or focus was moved onto it by code. */
 export type ShieldReason = "appeared" | "moved" | "changed" | "returned" | "focused"
@@ -151,6 +160,7 @@ export function ClickShield({ duration, enabled, onBlockedClick, className, chil
     <span
       ref={ref}
       data-slot="click-shield"
+      data-ui-state={mapFieldState({ warning: shielded, passed: enabled !== false && !shielded })}
       data-shielded={shielded || undefined}
       data-reason={reason ?? undefined}
       className={cn(
@@ -162,6 +172,7 @@ export function ClickShield({ duration, enabled, onBlockedClick, className, chil
       {...handlers}
     >
       {children}
+      {shielded && reason && <BlastRadiusChip tone="warning" label={REASON_LABEL[reason]} />}
     </span>
   )
 }

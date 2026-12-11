@@ -3,9 +3,10 @@
 // Bollard UI — redirect-rule-input · MIT licence · https://bollard-ui.vercel.app/components/redirect-rule-input
 
 import * as React from "react"
-import { ArrowRight, CircleAlert, CircleCheck, Info, Repeat, TriangleAlert, WandSparkles } from "lucide-react"
+import { ArrowRight, Info, Repeat, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, IrreversibilityMeter, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   applyRedirectFix,
   checkRedirects,
@@ -101,14 +102,13 @@ export const REDIRECT_RULE_INPUT_MESSAGES = {
 export type RedirectRuleInputMessages = typeof REDIRECT_RULE_INPUT_MESSAGES
 
 const fill = (text: string, values: Record<string, string | number | undefined>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-const tones = { error: "text-red-700 dark:text-red-400", warning: "text-amber-700 dark:text-amber-400", info: "text-muted-foreground" }
-const icons = { error: CircleAlert, warning: TriangleAlert, info: Info }
 const fixClass = (error: boolean) =>
-  cn(
-    "inline-flex min-h-6 max-w-full items-center gap-1 rounded-md border px-2 text-left font-medium [overflow-wrap:anywhere] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    error ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
-  )
-const field = "w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-xs dark:bg-input/30"
+  cn(fieldFixClass, "h-auto min-h-7 max-w-full text-left [overflow-wrap:anywhere]", error && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")
+const field = cn(fieldControlClass, "font-mono placeholder:font-sans md:text-xs")
+const REDIRECT_RADIUS: Partial<Record<RedirectIssue["kind"], number>> = {
+  loop: 1, "open-redirect": 0.95, "too-many": 0.9, "slash-loop": 0.85, "vercel-conflict": 0.7,
+  insecure: 0.6, "permanent-temporary": 0.55, "default-permanent": 0.5, "method-change": 0.5, chain: 0.4, shadowed: 0.35,
+}
 
 /** Announces `text` only after typing settles, so screen readers don't chatter on every keystroke. */
 function useSettled(text: string, delay = 900) {
@@ -208,6 +208,7 @@ export function RedirectRuleInput({
   const fixable = counted.filter((issue) => issue.fix)
   const summary = !text.trim() ? "" : counted.length ? fill(t.problems, { errors, warnings: counted.length - errors }) : fill(t.clean, { count: parsed.rules.length })
   const announced = useSettled(summary)
+  const radius = counted.reduce((max, issue) => Math.max(max, REDIRECT_RADIUS[issue.kind] ?? (issue.severity === "error" ? 0.6 : 0.3)), 0)
   const lineOf = (index?: number) => (index === undefined ? undefined : parsed.rules[index]?.line)
 
   // A fix removes its own button, so focus moves to the next fix (or the editor) instead of the page.
@@ -255,14 +256,15 @@ export function RedirectRuleInput({
     return fill(result.hops.length === 1 ? t.landedOne : t.landedMany, { to: result.end, count: result.hops.length })
   }
   const bad = result.outcome === "loop" || result.outcome === "too-many" || result.outcome === "cycle"
+  const uiState = mapFieldState({ failed: errors > 0 || bad, warning: counted.length > errors || result.hops.length > 1, passed: !!text.trim() && parsed.rules.length > 0 && counted.length === 0 && !bad })
 
   return (
-    <div data-slot="redirect-rule-input" className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    <div data-slot="redirect-rule-input" data-ui-state={uiState} className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label htmlFor={inputId} className="w-fit font-medium">
           {t.label}
         </label>
-        {text.trim() && <span className="rounded-md border px-1.5 py-0.5 text-[11px] text-muted-foreground">{fill(t.detected, { format: t[parsed.format] })}</span>}
+        {text.trim() && <BlastRadiusChip tone="neutral" label={fill(t.detected, { format: t[parsed.format] })} />}
       </div>
       <textarea
         ref={textarea}
@@ -278,7 +280,8 @@ export function RedirectRuleInput({
         placeholder={t.placeholder}
         aria-invalid={errors > 0 || undefined}
         aria-describedby={[describedBy, `${inputId}-note`, `${inputId}-status`].filter(Boolean).join(" ")}
-        className={cn(field, "resize-y overflow-x-auto py-2 leading-5 whitespace-pre aria-invalid:border-destructive")}
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(field, "h-auto resize-y overflow-x-auto py-2 leading-5 whitespace-pre")}
         {...props}
       />
       <p id={`${inputId}-note`} className="flex gap-1.5 text-xs text-muted-foreground">
@@ -289,12 +292,7 @@ export function RedirectRuleInput({
         {announced}
       </span>
       <div id={`${inputId}-status`} className="mt-1.5 flex min-h-6 flex-wrap items-center justify-between gap-2 text-xs empty:hidden">
-        {summary && (
-          <span className={cn("flex items-center gap-1.5", counted.length ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
-            {counted.length ? <TriangleAlert aria-hidden className="size-3.5 text-amber-600 dark:text-amber-400" /> : <CircleCheck aria-hidden className="size-3.5" />}
-            {summary}
-          </span>
-        )}
+        {summary && <BlastRadiusChip tone={errors || bad ? "failed" : counted.length ? "warning" : "passed"} label={summary} />}
         {fixable.length > 1 && (
           <button type="button" onClick={fixAll} className={fixClass(false)}>
             <WandSparkles aria-hidden className="size-3.5" />
@@ -302,28 +300,36 @@ export function RedirectRuleInput({
           </button>
         )}
       </div>
+      {counted.length > 0 && <IrreversibilityMeter value={radius} label="How hard a bad redirect is to take back" />}
       {issues.length > 0 && (
-        <ul ref={list} className="grid gap-1.5 text-xs">
+        <ul ref={list} className="grid gap-1 text-xs">
           {issues.map((issue, index) => {
-            const Icon = issue.kind === "loop" ? Repeat : icons[issue.severity]
+            const action = issue.fix ? (
+              <button type="button" data-fix="" onClick={(event) => fix(issue, event.currentTarget)} className={fixClass(issue.severity === "error")}>
+                {fixLabel(issue)}
+              </button>
+            ) : undefined
+            const body = (
+              <span className="grid min-w-0 gap-1">
+                <span>
+                  {issue.line !== undefined && <span className="mr-1 rounded border px-1 font-mono text-[11px] text-muted-foreground">{fill(t.line, { line: issue.line })}</span>} {describe(issue)}
+                </span>
+                {issue.path && <HopPath path={issue.path} />}
+              </span>
+            )
             return (
-              <li key={`${issue.kind}-${issue.rule ?? "x"}-${index}`} className={cn("flex gap-1.5", tones[issue.severity])}>
-                <span className="flex h-6 shrink-0 items-center">
-                  <Icon aria-hidden className="size-3.5" />
-                </span>
-                <span className="grid min-w-0 gap-1 py-1">
-                  <span>
-                    {issue.line !== undefined && <span className="mr-1 rounded border px-1 font-mono text-[11px] text-muted-foreground">{fill(t.line, { line: issue.line })}</span>} {describe(issue)}
-                  </span>
-                  {issue.path && <HopPath path={issue.path} />}
-                  {issue.fix && (
-                    <span>
-                      <button type="button" data-fix="" onClick={(event) => fix(issue, event.currentTarget)} className={fixClass(issue.severity === "error")}>
-                        {fixLabel(issue)}
-                      </button>
-                    </span>
-                  )}
-                </span>
+              <li key={`${issue.kind}-${issue.rule ?? "x"}-${index}`}>
+                {issue.severity === "info" ? (
+                  <div className="flex items-start gap-2.5 py-1 text-muted-foreground">
+                    <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                    <span className="min-w-0 flex-1">{body}</span>
+                    {action}
+                  </div>
+                ) : (
+                  <FieldNotice state={issue.severity === "error" ? "failed" : "warning"} icon={issue.kind === "loop" ? <Repeat /> : undefined} action={action}>
+                    {body}
+                  </FieldNotice>
+                )}
               </li>
             )
           })}
@@ -386,11 +392,21 @@ export function RedirectRuleInput({
               </li>
             ))}
           </ol>
+          {traceUrl.trim() && result.end && (
+            <RadiusDiff
+              leftLabel="Requested"
+              rightLabel={bad ? "Stops at" : "Lands on"}
+              left={<span className="font-mono">{traceUrl}</span>}
+              right={<span className="font-mono">{result.end}</span>}
+            />
+          )}
+          {result.hops.length > 0 && <BlastRadiusChip tone={bad ? "failed" : result.hops.length > 1 ? "warning" : "neutral"} label={`${result.hops.length} ${result.hops.length === 1 ? "hop" : "hops"}`} />}
           {ending() && (
-            <p className={cn("flex items-center gap-1.5", bad ? "font-medium text-red-700 dark:text-red-400" : "text-muted-foreground")}>
-              {bad ? <CircleAlert aria-hidden className="size-3.5 shrink-0" /> : <CircleCheck aria-hidden className="size-3.5 shrink-0" />}
-              {ending()}
-            </p>
+            bad ? (
+              <FieldNotice state="failed">{ending()}</FieldNotice>
+            ) : (
+              <ConsequenceSentence state={result.hops.length > 1 ? "warning" : "passed"}>{ending()}</ConsequenceSentence>
+            )
           )}
         </section>
       )}

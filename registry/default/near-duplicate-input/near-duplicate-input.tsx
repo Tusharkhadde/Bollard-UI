@@ -6,6 +6,7 @@ import * as React from "react"
 import { CopyX, LoaderCircle, Plus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** How a typed name relates to an existing one, closest first. */
 export type DuplicateReason = "exact" | "spacing" | "case" | "punctuation" | "plural" | "typo"
@@ -183,7 +184,7 @@ export function NearDuplicateInput({
     : null
 
   return (
-    <div data-slot="near-duplicate-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="near-duplicate-input" data-ui-state={match ? "warning" : "idle"} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
@@ -204,7 +205,8 @@ export function NearDuplicateInput({
           }}
           aria-describedby={`${inputId}-hint`}
           data-warning={match ? "" : undefined}
-          className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
+          data-state={match ? "warning" : undefined}
+          className={fieldControlClass}
           {...props}
         />
         <button
@@ -220,22 +222,22 @@ export function NearDuplicateInput({
       </div>
       <div id={`${inputId}-hint`} aria-live="polite" className="min-h-6 text-xs">
         {match && (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center">
-              <CopyX aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{message}</span>
+          <FieldNotice
+            state="warning"
+            icon={<CopyX />}
+            action={
               <button
                 type="button"
                 onClick={() => useExisting(match.item)}
                 aria-label={`${useExistingLabel}: ${match.item}`}
-                className="inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className={fieldFixClass}
               >
                 {useExistingLabel}
               </button>
-            </span>
-          </p>
+            }
+          >
+            {message}
+          </FieldNotice>
         )}
       </div>
     </div>

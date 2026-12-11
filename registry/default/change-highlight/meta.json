@@ -30,6 +30,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Price changed and nobody noticed",
   "mistakes": [
     "missed live price change",

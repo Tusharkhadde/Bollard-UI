@@ -6,6 +6,7 @@ import * as React from "react"
 import { Camera, CircleCheck, Clock, ImageUp, Images, LoaderCircle, MapPin, UserRound } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   formatCoordinates,
   hasRevealingMetadata,
@@ -194,8 +195,18 @@ export function PhotoLocationGuard({
   const justCleaned = cleaned?.file === file && data !== undefined && !warn
   const href = gps ? mapUrl(gps.latitude, gps.longitude) : ""
 
+  const uiState = mapFieldState({ warning: !!warn, passed: justCleaned || (!!data && !warn) })
   return (
-    <div data-slot="photo-location-guard" className={cn("grid w-full max-w-md gap-1.5 text-sm", className)} {...props}>
+    <div data-slot="photo-location-guard" data-ui-state={uiState} className={cn("grid w-full max-w-md gap-1.5 text-sm", className)} {...props}>
+      <div data-slot="photo-location-guard-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · anyone who sees the photo" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · the place stored in the file" />
+          <BlastRadiusChip tone="warning" label="Time · it stays in the file until stripped" />
+        </div>
+        <ConsequenceSentence state="warning">The photo can reveal where it was taken.</ConsequenceSentence>
+      </div>
       <style>{`@keyframes cui-photo-location-guard-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}`}</style>
       <label htmlFor={id} className="w-fit font-medium">
         {label}

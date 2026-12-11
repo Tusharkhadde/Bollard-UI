@@ -20,6 +20,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "03/04 read as March instead of April",
   "mistakes": [
     "dd mm vs mm dd",

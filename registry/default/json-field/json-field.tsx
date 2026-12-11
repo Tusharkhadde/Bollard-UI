@@ -3,9 +3,16 @@
 // Bollard UI — json-field · MIT licence · https://bollard-ui.vercel.app/components/json-field
 
 import * as React from "react"
-import { Braces, CircleCheck, TriangleAlert } from "lucide-react"
+import { Braces } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkJson, fixJson, type JsonIssue, type JsonMistake } from "./json-check"
 
 export { checkJson, fixJson, lineColumn } from "./json-check"
@@ -49,8 +56,7 @@ export interface JsonFieldProps
   formatPosition?: (line: number, column: number) => string
 }
 
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 const keyframes = `@keyframes cui-json-field-caret{0%{transform:translateY(-4px);opacity:0}100%{transform:none;opacity:1}}`
 
 /** A one-line code frame: the offending line (trimmed to fit) with a caret under the exact column. */
@@ -116,6 +122,10 @@ export function JsonField({
   const issue = React.useMemo(() => checkJson(text), [text])
   const shown = settled === text ? issue : null
   const labels = { ...DEFAULT_FIX_LABELS, ...fixLabels }
+  const uiState = mapFieldState({
+    failed: !!shown,
+    passed: !!text.trim() && settled === text && !issue,
+  })
 
   const update = (next: string, settle = false) => {
     if (value === undefined) setInner(next)
@@ -134,7 +144,7 @@ export function JsonField({
   }
 
   return (
-    <div data-slot="json-field" className={cn("grid w-full max-w-md gap-1.5", className)}>
+    <div data-slot="json-field" data-ui-state={uiState} className={cn("grid w-full max-w-md gap-1.5", className)}>
       <style>{keyframes}</style>
       <div className="flex items-center justify-between gap-2">
         <label htmlFor={fieldId} className="text-sm font-medium">
@@ -167,38 +177,35 @@ export function JsonField({
         aria-invalid={shown ? true : undefined}
         aria-describedby={`${fieldId}-status`}
         data-warning={shown ? "" : undefined}
-        className="w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-sm leading-5 shadow-xs transition-[color,box-shadow] outline-none [tab-size:2] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto resize-y py-2 font-mono text-sm leading-5 [tab-size:2]")}
         {...props}
       />
       <div id={`${fieldId}-status`} aria-live="polite" className="min-h-6 text-xs">
         {shown ? (
           <div className="grid gap-1.5">
-            <div className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-              <span className="flex h-6 shrink-0 items-center">
-                <TriangleAlert aria-hidden className="size-3.5" />
-              </span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="py-1">
-                  <span className="font-medium">{formatPosition(shown.line, shown.column)}</span>{" "}
-                  {shown.message}
-                </span>
-                {shown.mistake ? (
-                  <button type="button" onClick={() => update(fixJson(text, shown.mistake!), true)} className={fixClass}>
-                    {labels[shown.mistake]}
+            <FieldNotice
+              state="failed"
+              action={
+                <span className="flex flex-wrap items-center gap-1.5">
+                  {shown.mistake ? (
+                    <button type="button" onClick={() => update(fixJson(text, shown.mistake!), true)} className={fixClass}>
+                      {labels[shown.mistake]}
+                    </button>
+                  ) : null}
+                  <button type="button" onClick={() => select(shown.index)} className="h-6 rounded-md px-1.5 font-medium underline-offset-2 hover:underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                    {showLabel}
                   </button>
-                ) : null}
-                <button type="button" onClick={() => select(shown.index)} className="h-6 rounded-md px-1.5 font-medium underline-offset-2 hover:underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-                  {showLabel}
-                </button>
-              </span>
-            </div>
+                </span>
+              }
+            >
+              <span className="font-medium">{formatPosition(shown.line, shown.column)}</span> {shown.message}
+            </FieldNotice>
+            <ConsequenceSentence state="failed">JSON.parse stops at this column, so the value never loads.</ConsequenceSentence>
             <CodeFrame text={text} issue={shown} />
           </div>
         ) : text.trim() && !issue ? (
-          <p className="flex items-center gap-1.5 py-1 text-emerald-700 dark:text-emerald-400">
-            <CircleCheck aria-hidden className="size-3.5" />
-            {validMessage}
-          </p>
+          <FieldNotice state="passed">{validMessage}</FieldNotice>
         ) : hint && !text.trim() ? (
           <p className="py-1 text-muted-foreground">{hint}</p>
         ) : null}

@@ -6,6 +6,13 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, CircleX, ScanLine, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { parseMrz, type MrzField, type MrzIssue, type MrzResult } from "./mrz"
 
 export { checkDigit, cleanMrz, parseMrz, type MrzField, type MrzFields, type MrzIssue, type MrzResult } from "./mrz"
@@ -49,10 +56,20 @@ export const MRZ_MESSAGES = {
   expired: "This passport expired on {date}.",
   expiresSoon: "This passport expires on {date}, in {days} days. Many countries want 6 months left.",
   valid: "MRZ checks out",
+  loom: "Line 2 check digits",
+  thread: "Position {position}: {found} → {expected}",
 }
 export type MrzMessages = typeof MRZ_MESSAGES
 
 const fill = (s: string, v: Record<string, string | number | undefined>) => s.replace(/\{(\w+)\}/g, (m, k: string) => String(v[k] ?? m))
+/** TD3 line 2 layout: each checked field's data span and its check-digit position (0-based). */
+const TD3_CHECKS: { field: MrzField; from: number; to: number; digit: number }[] = [
+  { field: "number", from: 0, to: 8, digit: 9 },
+  { field: "birthDate", from: 13, to: 18, digit: 19 },
+  { field: "expiryDate", from: 21, to: 26, digit: 27 },
+  { field: "personalNumber", from: 28, to: 41, digit: 42 },
+  { field: "composite", from: 43, to: 42, digit: 43 },
+]
 
 export interface MrzPasteInputProps extends Omit<React.ComponentProps<"textarea">, "value" | "defaultValue" | "onChange"> {
   /** Controlled MRZ text. */
@@ -106,7 +123,7 @@ export function MrzPasteInput({
   }
   const fix = (label: string, fixed: string) => (
     <button key={label} type="button" data-fix onClick={() => applyFix(fixed)}
-      className="inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200">
+      className={fieldFixClass}>
       {label}
     </button>
   )
@@ -166,9 +183,17 @@ export function MrzPasteInput({
   )
   const lines = result.lines.length ? result.lines : [""]
   const expired = result.issues.some((i) => i.kind === "expired")
+  const uiState = mapFieldState({ failed: !!text && (!result.valid || expired), warning: !!text && result.issues.length > 0, passed: !!text && result.valid && !result.issues.length })
+  const line2 = lines[1] ?? ""
+  const checkIssues = result.issues.flatMap((i) => (i.kind === "check" ? [i] : []))
+  const cellOf = (index: number) => {
+    const span = TD3_CHECKS.find((c) => c.digit === index || (index >= c.from && index <= c.to))
+    if (!span) return { state: null, digit: false }
+    return { state: state(span.field), digit: span.digit === index }
+  }
 
   return (
-    <div ref={rootRef} data-slot="mrz-paste-input" data-state={!text ? "empty" : result.valid ? (expired ? "expired" : "valid") : "invalid"} className={cn("grid w-full max-w-md min-w-0 gap-2 text-sm", className)}>
+    <div ref={rootRef} data-slot="mrz-paste-input" data-state={!text ? "empty" : result.valid ? (expired ? "expired" : "valid") : "invalid"} data-ui-state={uiState} className={cn("grid w-full max-w-md min-w-0 gap-2 text-sm", className)}>
       <label htmlFor={id} className="flex items-center gap-1.5 font-medium">
         <ScanLine aria-hidden className="size-4 text-muted-foreground" />
         {t.label}
@@ -185,7 +210,8 @@ export function MrzPasteInput({
         aria-invalid={(!!text && !result.valid) || undefined}
         aria-describedby={cn(`${autoId}-hint`, text && `${autoId}-res`, describedBy) || undefined}
         onChange={(e) => commit(e.target.value)}
-        className="min-h-16 w-full min-w-0 resize-none overflow-x-auto rounded-md border bg-transparent px-3 py-2 font-mono text-xs leading-5 tracking-wide uppercase shadow-xs outline-none placeholder:normal-case focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto min-h-16 resize-none overflow-x-auto py-2 font-mono text-xs leading-5 tracking-wide uppercase placeholder:normal-case md:text-xs")}
         {...props}
       />
       <p id={`${autoId}-hint`} className="flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
@@ -211,25 +237,73 @@ export function MrzPasteInput({
               {row(t.sex, t.sexes[f.sex] ?? f.sex)}
             </dl>
           )}
+          {line2.length >= 30 && (
+            <figure data-check-loom="" className="grid gap-1.5 rounded-lg bg-muted/40 px-3 py-2">
+              <figcaption className="text-[11px] text-muted-foreground">{t.loom}</figcaption>
+              <div aria-hidden className="flex overflow-x-auto pb-0.5 font-mono text-[11px] leading-5">
+                {[...line2].map((char, index) => {
+                  const cell = cellOf(index)
+                  return (
+                    <span
+                      key={index}
+                      data-cell={cell.digit ? "check" : cell.state ? "data" : undefined}
+                      className={cn(
+                        "inline-block w-[1.05ch] shrink-0 text-center",
+                        cell.state && !cell.digit && "border-b-2",
+                        cell.state === "ok" && !cell.digit && "border-emerald-500/60",
+                        cell.state === "pending" && !cell.digit && "border-amber-500/70",
+                        cell.state === "fail" && !cell.digit && "border-red-500/70",
+                        cell.digit && "rounded-sm font-bold",
+                        cell.digit && cell.state === "ok" && "bg-emerald-500/20 text-emerald-800 dark:text-emerald-300",
+                        cell.digit && cell.state === "pending" && "bg-amber-500/25 text-amber-950 dark:text-amber-100",
+                        cell.digit && cell.state === "fail" && "bg-red-500/25 text-red-800 dark:text-red-200",
+                        !cell.state && "text-muted-foreground",
+                      )}
+                    >
+                      {char}
+                    </span>
+                  )
+                })}
+              </div>
+              {checkIssues.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {checkIssues.map((issue) => {
+                    const span = TD3_CHECKS.find((c) => c.field === issue.field)
+                    return (
+                      <BlastRadiusChip
+                        key={issue.field}
+                        tone="failed"
+                        className="font-mono"
+                        label={`${t.fields[issue.field]} · ${fill(t.thread, { position: (span?.digit ?? 0) + 1, found: issue.found, expected: issue.expected })}`}
+                      />
+                    )
+                  })}
+                </div>
+              )}
+            </figure>
+          )}
           {result.issues.length > 0 ? (
-            <ul className="grid gap-2">
+            <ul className="grid gap-1">
               {result.issues.map((issue, i) => {
                 const [msg, fixes] = render(issue)
                 const red = issue.kind === "expired"
                 const Icon = red ? CircleX : TriangleAlert
                 return (
-                  <li key={`${issue.kind}-${i}`} className={cn("flex gap-1.5 text-xs", red ? "font-medium text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400")}>
-                    <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                    <span className="min-w-0 space-y-1">
-                      <span className="block break-words">{msg}</span>
-                      {fixes.length > 0 && <span className="flex flex-wrap gap-2">{fixes}</span>}
-                    </span>
+                  <li key={`${issue.kind}-${i}`}>
+                    <FieldNotice
+                      state={red ? "failed" : "warning"}
+                      icon={<Icon />}
+                      className={red ? "font-medium" : undefined}
+                      action={fixes.length > 0 ? <span className="flex flex-wrap gap-1.5">{fixes}</span> : undefined}
+                    >
+                      {msg}
+                    </FieldNotice>
                   </li>
                 )
               })}
             </ul>
           ) : (
-            <p className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400"><CircleCheck aria-hidden className="size-3.5" />{t.valid}</p>
+            <FieldNotice state="passed">{t.valid}</FieldNotice>
           )}
         </div>
       )}

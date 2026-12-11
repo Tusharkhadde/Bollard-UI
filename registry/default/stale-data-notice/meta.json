@@ -19,6 +19,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Acting on out-of-date numbers",
   "mistakes": [
     "dashboard showing old data",

@@ -7,9 +7,16 @@ import NumberFlow, { NumberFlowGroup } from "@number-flow/react"
 import { TZDate } from "@date-fns/tz"
 import { addDays as addCalendarDays, format } from "date-fns"
 import { CalendarX2, Globe, Timer, Truck } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** The zone if the runtime knows it, else UTC, so a typo'd zone can't crash the picker. */
 const safeZone = (timeZone: string) => {
@@ -213,7 +220,7 @@ export function CutoffPicker({
   const listRef = React.useRef<HTMLDivElement>(null)
   const labelId = React.useId()
   const highlightId = React.useId()
-  const reduce = useReducedMotion()
+  const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   const selected = value ?? inner
 
   React.useEffect(() => setZone(userTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone), [userTimeZone])
@@ -226,7 +233,7 @@ export function CutoffPicker({
 
   const fixed = fixedNow !== undefined ? new Date(fixedNow).getTime() : NaN
   const now = Number.isFinite(fixed) ? fixed : tick
-  if (now === undefined || !zone) return <div data-slot="cutoff-picker" className={cn("h-40 w-full max-w-md", className)} {...props} />
+  if (now === undefined || !zone) return <div data-ui-state="idle" data-slot="cutoff-picker" className={cn("h-40 w-full max-w-md", className)} {...props} />
 
   const plan = cutoffPlan(now, { storeTimeZone, cutoff, leadDays, closedWeekdays, holidays, days })
   const left = plan.cutoffAt - now
@@ -256,8 +263,11 @@ export function CutoffPicker({
     listRef.current?.querySelector<HTMLElement>(`[data-date="${next}"]`)?.focus()
   }
 
+  const uiState = mapFieldState({ failed: lost, warning: !plan.beforeCutoff, passed: !!selected && !lost && plan.beforeCutoff })
+
   return (
-    <div data-slot="cutoff-picker" data-state={plan.beforeCutoff ? "open" : "closed"} className={cn("grid w-full max-w-md gap-3 text-sm", className)} {...props}>
+    <div data-slot="cutoff-picker" data-ui-state={uiState} data-state={plan.beforeCutoff ? "open" : "closed"} className={cn("grid w-full max-w-md gap-3 text-sm", className)} {...props}>
+      <BlastRadiusChip label={plan.beforeCutoff ? "Still inside the cutoff" : "This date misses the cutoff"} tone={plan.beforeCutoff ? "passed" : "failed"} />
       {/* Only state changes are announced (cutoff passed, hurry, date lost), never the ticking countdown. */}
       <span role="status" className="sr-only">
         {announce}
@@ -271,29 +281,24 @@ export function CutoffPicker({
             </p>
             {left < 3_600_000 && (
               <div aria-hidden className="h-1 overflow-hidden rounded-full bg-muted">
-                <motion.div
+                <div
                   className={cn("h-full origin-left rounded-full", left < checkoutMinutes * 60_000 ? "bg-amber-500" : "bg-emerald-500")}
-                  initial={false}
-                  animate={{ scaleX: Math.max(0, left / 3_600_000) }}
-                  transition={reduce ? { duration: 0 } : { duration: 1, ease: "linear" }}
+                  style={{ transform: `scaleX(${Math.max(0, Math.min(1, left / 3_600_000))})` }}
                 />
               </div>
             )}
             <p className="text-xs text-muted-foreground tabular-nums">
               {fill(cutoffText, { time: clock(plan.cutoffAt, storeTimeZone), yours: `${clock(plan.cutoffAt, zone)}${wallTime(plan.cutoffAt, zone).date !== plan.storeDate ? ` ${dayName(wallTime(plan.cutoffAt, zone).date, { weekday: "short" })}` : ""}` })}
             </p>
-            <AnimatePresence initial={false}>
+            <>
               {left < checkoutMinutes * 60_000 && (
-                <motion.p
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
+                <p
                   className="overflow-hidden text-xs text-amber-700 dark:text-amber-400"
                 >
                   {hurryText}
-                </motion.p>
+                </p>
               )}
-            </AnimatePresence>
+            </>
           </>
         ) : (
           <p className="flex items-start gap-2">
@@ -337,10 +342,8 @@ export function CutoffPicker({
               >
                 {checked && !disabled && (
                   // One highlight that slides between days, so a one-tap switch visibly moves the order.
-                  <motion.span
+                  <span
                     aria-hidden
-                    layoutId={highlightId}
-                    transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 480, damping: 36 }}
                     className="absolute -inset-px rounded-md bg-primary"
                   />
                 )}
@@ -353,15 +356,11 @@ export function CutoffPicker({
         </div>
       </div>
 
-      <AnimatePresence initial={false}>
+      <>
       {lost && selected && (
-        <motion.p
+        <p
           key="lost"
           role="alert"
-          initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0 }}
-          transition={{ type: "spring", stiffness: 420, damping: 32 }}
           className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
         >
           <CalendarX2 aria-hidden className="size-4 shrink-0" />
@@ -377,9 +376,9 @@ export function CutoffPicker({
           >
             {fill(switchLabel, { date: dayName(plan.earliest) })}
           </button>
-        </motion.p>
+        </p>
       )}
-      </AnimatePresence>
+      </>
     </div>
   )
 }

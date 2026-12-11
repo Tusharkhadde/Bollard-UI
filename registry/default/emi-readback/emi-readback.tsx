@@ -3,9 +3,10 @@
 // Bollard UI — emi-readback · MIT licence · https://bollard-ui.vercel.app/components/emi-readback
 
 import * as React from "react"
-import { CalendarClock, Percent, PiggyBank, TriangleAlert } from "lucide-react"
+import { CalendarClock, Percent, PiggyBank } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { EMPTY_LOAN, loanIssues, parseAmount, readLoan, type IssueOptions, type LoanIssue, type LoanTerms } from "./emi"
 
 export { EMPTY_LOAN, emiFor, flatToReducing, loanIssues, parseAmount, readLoan, type LoanIssue, type LoanReadback, type LoanTerms } from "./emi"
@@ -62,6 +63,11 @@ export const EMI_READBACK_MESSAGES = {
   savedSmaller: "Saves {saved} interest; EMI drops to {emi}.",
   savedCharge: "That's after a {charge} prepayment charge.",
   status: "EMI {emi} a month, total interest {interest}.",
+  statedRate: "Quoted rate",
+  realRate: "Real cost (APR)",
+  rateGap: "+{gap} pts hidden in fees",
+  principalLine: "Principal",
+  breakdown: "Where your repayments go",
 }
 export type EmiReadbackMessages = typeof EMI_READBACK_MESSAGES
 
@@ -189,7 +195,8 @@ export function EmiReadback({
             commit({ [field]: parseAmount(e.target.value) })
           }}
           onBlur={() => setDrafts(({ [field]: _, ...rest }) => rest)}
-          className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
+          data-state={invalid ? "warning" : undefined}
+          className={cn(fieldControlClass, "aria-invalid:border-amber-500/70")}
         />
         {extra}
       </div>
@@ -209,9 +216,21 @@ export function EmiReadback({
   const tenureIssue = issues.some((i) => i.kind === "tenureYears" || i.kind === "tenureMonths")
   const rateIssue = issues.some((i) => i.kind === "monthlyRate")
   const prepay = read?.prepayment
+  const uiState = mapFieldState({ failed: issues.some((i) => i.kind === "feeTooBig"), warning: issues.length > 0, passed: !!read && issues.length === 0 })
+  const parts = read
+    ? [
+        { key: "principal", label: t.principalLine, n: terms.amount ?? 0, bar: "bg-primary/70" },
+        { key: "interest", label: t.interest, n: read.interest, bar: "bg-amber-500" },
+        { key: "fees", label: fill(t.fees, { gst: num(gstRate) }), n: read.feeBeforeGst + read.gst, bar: "bg-red-500/70" },
+        { key: "other", label: t.otherLine, n: read.otherCharges, bar: "bg-red-300 dark:bg-red-800" },
+      ].filter((p) => p.n > 0)
+    : []
+  const partsTotal = parts.reduce((s, p) => s + p.n, 0)
+  const stated = terms.rate ?? 0
+  const aprGap = read && read.disbursed > 0 ? read.apr - stated : 0
 
   return (
-    <div ref={rootRef} data-slot="emi-readback" data-state={issues.length ? "warning" : read ? "ok" : "empty"} className={cn("grid w-full max-w-md gap-3 text-sm", className)} {...props}>
+    <div ref={rootRef} data-slot="emi-readback" data-state={issues.length ? "warning" : read ? "ok" : "empty"} data-ui-state={uiState} className={cn("grid w-full max-w-md gap-3 text-sm", className)} {...props}>
       <div className="grid gap-3 sm:grid-cols-2">
         {input("amount", t.amount)}
         {input("rate", t.rate, select("rateType", t.rateType, [["reducing", t.reducing], ["flat", t.flat]]), rateIssue)}
@@ -226,36 +245,34 @@ export function EmiReadback({
       </div>
 
       {issues.length > 0 && (
-        <ul className="grid gap-2">
+        <ul className="grid gap-1">
           {issues.map((issue) => {
             const fix = fixFor(issue)
+            const Icon = issue.kind === "flatRate" || issue.kind === "monthlyRate" ? Percent : issue.kind.startsWith("tenure") ? CalendarClock : undefined
             return (
-              <li key={issue.kind} id={`${id}-issue-${issue.kind}`} className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                {issue.kind === "flatRate" || issue.kind === "monthlyRate" ? <Percent aria-hidden className="mt-0.5 size-3.5 shrink-0" /> : issue.kind.startsWith("tenure") ? <CalendarClock aria-hidden className="mt-0.5 size-3.5 shrink-0" /> : <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />}
-                <span className="min-w-0 space-y-1">
-                  <span className="block break-words">{describe(issue)}</span>
-                  {(fix || issue.kind === "tenureMonths") && <span className="flex flex-wrap gap-2">
-                    {fix && (
-                      <button
-                        type="button"
-                        data-fix
-                        onClick={() => { commit(fix.patch); setDrafts({}); fixed(fix.field) }}
-                        className="inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
-                      >
-                        {fix.label}
-                      </button>
-                    )}
-                    {issue.kind === "tenureMonths" && (
-                      <button
-                        type="button"
-                        onClick={() => { setKept((k) => [...k, keyOf(issue)]); fixed("tenure") }}
-                        className="inline-flex h-6 items-center rounded-md px-2 font-medium text-amber-900 transition-colors outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
-                      >
-                        {fill(t.keepMonths, { n: issue.months })}
-                      </button>
-                    )}
-                  </span>}
-                </span>
+              <li key={issue.kind} id={`${id}-issue-${issue.kind}`}>
+                <FieldNotice
+                  state={issue.kind === "feeTooBig" ? "failed" : "warning"}
+                  icon={Icon ? <Icon /> : undefined}
+                  action={
+                    fix || issue.kind === "tenureMonths" ? (
+                      <>
+                        {fix && (
+                          <button type="button" data-fix onClick={() => { commit(fix.patch); setDrafts({}); fixed(fix.field) }} className={fieldFixClass}>
+                            {fix.label}
+                          </button>
+                        )}
+                        {issue.kind === "tenureMonths" && (
+                          <button type="button" onClick={() => { setKept((k) => [...k, keyOf(issue)]); fixed("tenure") }} className={cn(fieldFixClass, "border-transparent")}>
+                            {fill(t.keepMonths, { n: issue.months })}
+                          </button>
+                        )}
+                      </>
+                    ) : undefined
+                  }
+                >
+                  {describe(issue)}
+                </FieldNotice>
               </li>
             )
           })}
@@ -284,6 +301,41 @@ export function EmiReadback({
                 </div>
               ))}
             </dl>
+            {partsTotal > 0 && (
+              <div className="mt-3 grid gap-1.5">
+                <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{t.breakdown}</p>
+                <div aria-hidden data-repay-breakdown="" className="relative flex h-2.5 overflow-hidden rounded-full bg-background">
+                  {parts.map((p) => (
+                    <span key={p.key} className={cn("h-full", p.bar)} style={{ width: `${(p.n / partsTotal) * 100}%` }} />
+                  ))}
+                  {read.disbursed > 0 && (terms.amount ?? 0) > read.disbursed && (
+                    <span className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: `calc(${(read.disbursed / partsTotal) * 100}% - 1px)` }} />
+                  )}
+                </div>
+                <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                  {parts.map((p) => (
+                    <li key={p.key} className="flex items-center gap-1">
+                      <span aria-hidden className={cn("size-2 rounded-sm", p.bar)} />
+                      {p.label} · {Math.round((p.n / partsTotal) * 100)}%
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {read.disbursed > 0 && stated > 0 && (
+              <RadiusDiff
+                className="mt-3"
+                leftLabel={t.statedRate}
+                rightLabel={t.realRate}
+                left={<span className="font-mono font-semibold tabular-nums">{num(stated)}% {terms.rateType === "flat" ? t.flat.toLowerCase() : ""}</span>}
+                right={
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className={cn("font-mono font-semibold tabular-nums", aprGap > 0.25 && "text-amber-800 dark:text-amber-200")}>{num(read.apr)}%</span>
+                    {aprGap > 0.25 && <BlastRadiusChip label={fill(t.rateGap, { gap: num(aprGap, 1) })} />}
+                  </span>
+                }
+              />
+            )}
           </>
         ) : (
           <p id={`${id}-emi`} className="text-muted-foreground">{typed ? t.outOfRange : t.empty}</p>
@@ -310,15 +362,12 @@ export function EmiReadback({
           ))}
         </div>
         {prepay && (
-          <p className="flex gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
-            <PiggyBank aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-            <span className="min-w-0">
-              {terms.prepayMode === "tenure"
-                ? fill(t.savedShorter, { saved: money(prepay.interestSaved), count: prepay.monthsSaved })
-                : fill(t.savedSmaller, { saved: money(prepay.interestSaved), emi: money(prepay.newEmi) })}
-              {prepay.charge > 0 && <> {fill(t.savedCharge, { charge: money(prepay.charge) })}</>}
-            </span>
-          </p>
+          <FieldNotice state="passed" icon={<PiggyBank />}>
+            {terms.prepayMode === "tenure"
+              ? fill(t.savedShorter, { saved: money(prepay.interestSaved), count: prepay.monthsSaved })
+              : fill(t.savedSmaller, { saved: money(prepay.interestSaved), emi: money(prepay.newEmi) })}
+            {prepay.charge > 0 && <> {fill(t.savedCharge, { charge: money(prepay.charge) })}</>}
+          </FieldNotice>
         )}
       </fieldset>
       <span aria-live="polite" className="sr-only">{status}</span>

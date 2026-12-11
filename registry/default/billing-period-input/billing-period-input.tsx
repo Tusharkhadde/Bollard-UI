@@ -3,9 +3,10 @@
 // Bollard UI — billing-period-input · MIT licence · https://bollard-ui.vercel.app/components/billing-period-input
 
 import * as React from "react"
-import { TriangleAlert, Users } from "lucide-react"
+import { Users } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   checkPrice,
   convertPrice,
@@ -74,10 +75,8 @@ export interface BillingPeriodInputProps extends Omit<React.ComponentProps<"div"
   messages?: Partial<typeof BILLING_PERIOD_MESSAGES>
 }
 
-const control =
-  "h-9 min-w-0 rounded-md border bg-transparent text-base shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const control = cn(fieldControlClass, "min-w-0")
+const fixClass = fieldFixClass
 const keyframes = `@keyframes cui-billing-period-input-flash{0%{background-color:rgb(16 185 129 / .3)}100%{background-color:transparent}}`
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
@@ -145,8 +144,10 @@ export function BillingPeriodInput({
   const perSeatAmount = amount === null ? null : basis === "seat" ? amount : amount / (team || 1)
   const teamAmount = amount === null ? null : basis === "seat" ? amount * (team || 1) : amount
 
+  const uiState = mapFieldState({ warning: slips.length > 0, passed: amount !== null && amount > 0 && slips.length === 0 })
+
   return (
-    <div data-slot="billing-period-input" className={cn("grid content-start w-full max-w-sm gap-1.5", className)} {...props}>
+    <div data-slot="billing-period-input" data-ui-state={uiState} className={cn("grid content-start w-full max-w-sm gap-1.5", className)} {...props}>
       <style>{keyframes}</style>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
@@ -154,7 +155,8 @@ export function BillingPeriodInput({
       <div className="flex gap-2">
         <div
           data-warning={slips.length ? "" : undefined}
-          className={cn(control, "flex flex-1 items-center focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 data-warning:border-amber-500 dark:data-warning:border-amber-400")}
+          data-state={uiState === "idle" ? undefined : uiState}
+          className={cn(control, "flex flex-1 items-center focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50")}
         >
           <span aria-hidden className="pl-3 text-muted-foreground">{symbol}</span>
           <input
@@ -215,16 +217,24 @@ export function BillingPeriodInput({
             </span>
           </p>
         )}
+        {amount !== null && amount > 0 && (
+          <RadiusDiff
+            leftLabel="A month"
+            rightLabel="A year"
+            left={<span className="font-mono tabular-nums">{money(convertPrice(amount, current.period, "month"))}</span>}
+            right={<span className="font-mono tabular-nums">{money(convertPrice(amount, current.period, "year"))}</span>}
+          />
+        )}
         {slips.map((slip) => {
           const { text, fix } = describe(slip)
           return (
-            <p key={slip.kind + ("meant" in slip ? slip.meant : "")} data-warning-id={slip.kind} className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-              <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="py-1">{text}</span>
-                {fix && <button type="button" onClick={fix.run} className={fixClass}>{fix.label}</button>}
-              </span>
-            </p>
+            <FieldNotice
+              key={slip.kind + ("meant" in slip ? slip.meant : "")}
+              state="warning"
+              action={fix ? <button type="button" onClick={fix.run} className={fixClass}>{fix.label}</button> : undefined}
+            >
+              <span data-warning-id={slip.kind}>{text}</span>
+            </FieldNotice>
           )
         })}
       </div>

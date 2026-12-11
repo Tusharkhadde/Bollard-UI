@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, CircleCheck, Hourglass, LoaderCircle, Repeat, Search } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** `pending` covers a UPI "processing" state and a request that timed out with no answer. */
 export type PaymentStatus = "success" | "pending" | "failed"
@@ -257,8 +258,18 @@ export function DuplicatePaymentGuard({
   const Icon = phase === "paying" ? LoaderCircle : phase === "paid" ? Check : phase === "armed" ? Repeat : null
   const tone = match?.kind === "failed" ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400"
 
+  const uiState = mapFieldState({ warning: true })
   return (
-    <div data-slot="duplicate-payment-guard" data-state={phase} data-repeat={match?.kind} className={cn("grid w-full gap-1.5", className)} {...props}>
+    <div data-slot="duplicate-payment-guard" data-ui-state={uiState} data-state={phase} data-repeat={match?.kind} className={cn("grid w-full gap-1.5", className)} {...props}>
+      <div data-slot="duplicate-payment-guard-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the payee" />
+          <BlastRadiusChip tone="neutral" label="Money · a second charge" />
+          <BlastRadiusChip tone="warning" label="Env · this payment" />
+          <BlastRadiusChip tone="warning" label="Time · the recent lookback" />
+        </div>
+        <ConsequenceSentence state="warning">This looks like a payment you already sent.</ConsequenceSentence>
+      </div>
       <div className="flex gap-2">
         <button
           ref={buttonRef}

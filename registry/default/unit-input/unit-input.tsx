@@ -3,9 +3,10 @@
 // Bollard UI — unit-input · MIT licence · https://bollard-ui.vercel.app/components/unit-input
 
 import * as React from "react"
-import { ArrowRightLeft, TriangleAlert, X } from "lucide-react"
+import { ArrowRightLeft, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface UnitDef {
   id: string
@@ -134,10 +135,8 @@ export const UNIT_INPUT_MESSAGES = {
 
 const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (m, key: string) => values[key] ?? m)
 
-const groupClass =
-  "flex h-9 w-full min-w-0 rounded-md border bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const groupClass = cn(fieldControlClass, "flex items-center focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50")
+const fixClass = fieldFixClass
 
 /**
  * A number + unit field that notices when the number fits a different unit far better: 70 "cm"
@@ -205,10 +204,12 @@ export function UnitInput({
         }`
   const byId = (unitId: string) => config.units.find((u) => u.id === unitId) ?? unit
 
+  const uiState = mapFieldState({ failed: invalid, warning: !!suggestions, passed: numeric && !suggestions && !invalid })
+
   return (
-    <div data-slot="unit-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="unit-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
-      <div className={groupClass} data-warning={suggestions || invalid ? "" : undefined}>
+      <div className={groupClass} data-warning={suggestions || invalid ? "" : undefined} data-state={uiState === "idle" ? undefined : uiState}>
         <input
           id={inputId}
           type="text"
@@ -238,38 +239,43 @@ export function UnitInput({
       </div>
       <div id={`${inputId}-hint`} aria-live="polite" className="min-h-6 text-xs">
         {invalid || suggestions ? (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{message}</span>
-              {suggestions?.map((c) => (
-                <React.Fragment key={c.meant}>
-                  {c.switchTo && (
-                    <button type="button" className={fixClass} onClick={() => apply(raw, byId(c.switchTo ?? unit.id), true)}>
-                      {fill(t.switchTo, { unit: byId(c.switchTo).label })}
+          <FieldNotice
+            state={invalid ? "failed" : "warning"}
+            action={
+              <span className="flex flex-wrap items-center gap-1">
+                {suggestions?.map((c) => (
+                  <React.Fragment key={c.meant}>
+                    {c.switchTo && (
+                      <button type="button" className={fixClass} onClick={() => apply(raw, byId(c.switchTo ?? unit.id), true)}>
+                        {fill(t.switchTo, { unit: byId(c.switchTo).label })}
+                      </button>
+                    )}
+                    <button type="button" className={fixClass} onClick={() => apply(fmt(c.converted, decimalsOf(unit)), unit, true)}>
+                      <ArrowRightLeft aria-hidden className="size-3" /> {fill(t.use, { value: `${fmt(c.converted, decimalsOf(unit))} ${unit.label}` })}
                     </button>
-                  )}
-                  <button type="button" className={fixClass} onClick={() => apply(fmt(c.converted, decimalsOf(unit)), unit, true)}>
-                    <ArrowRightLeft aria-hidden className="size-3" /> {fill(t.use, { value: `${fmt(c.converted, decimalsOf(unit))} ${unit.label}` })}
+                  </React.Fragment>
+                ))}
+                {suggestions && numeric && (
+                  <button type="button" onClick={() => setKept(`${raw}${unit.id}`)} aria-label={keepLabel} title={keepLabel} className="grid size-6 place-items-center rounded-md outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                    <X aria-hidden className="size-3.5" />
                   </button>
-                </React.Fragment>
-              ))}
-              {suggestions && numeric && (
-                <button
-                  type="button"
-                  onClick={() => setKept(`${raw}${unit.id}`)}
-                  aria-label={keepLabel}
-                  title={keepLabel}
-                  className="grid size-6 place-items-center rounded-md transition-colors hover:bg-amber-500/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                >
-                  <X aria-hidden className="size-3.5" />
-                </button>
-              )}
-            </span>
-          </p>
+                )}
+              </span>
+            }
+          >
+            {message}
+          </FieldNotice>
         ) : hint ? (
           <p className="py-1 text-muted-foreground">{hint}</p>
         ) : null}
+        {suggestions?.[0] && (
+          <RadiusDiff
+            leftLabel={`As ${unit.label}`}
+            rightLabel="Fits better as"
+            left={<span className="font-mono tabular-nums">{raw} {unit.label}</span>}
+            right={<span className="font-mono tabular-nums">{fmt(suggestions[0].converted, decimalsOf(unit))} {suggestions[0].switchTo ? byId(suggestions[0].switchTo).label : unit.label}</span>}
+          />
+        )}
       </div>
     </div>
   )

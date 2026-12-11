@@ -24,6 +24,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Secret message reached a stranger in group",
   "mistakes": [
     "wrong person in group chat",

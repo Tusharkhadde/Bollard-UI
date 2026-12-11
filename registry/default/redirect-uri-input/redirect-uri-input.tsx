@@ -6,6 +6,13 @@ import * as React from "react"
 import { CircleCheck, Info, ShieldAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkRedirectUri, diffParts, findRegistered, type MismatchReason, type RedirectIssue, type RedirectIssueKind } from "./redirect-uri-check"
 
 export * from "./redirect-uri-check"
@@ -56,11 +63,7 @@ const tone = {
   warning: "text-amber-700 dark:text-amber-400",
   hint: "text-muted-foreground",
 }
-const fixClass = (severity: RedirectIssue["severity"]) =>
-  cn(
-    "inline-flex h-6 max-w-full items-center rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    severity === "error" ? "border-red-500/40 text-red-900 hover:bg-red-500/10 dark:text-red-200" : severity === "warning" ? "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200" : "hover:bg-accent",
-  )
+const fixClass = (_severity: RedirectIssue["severity"]) => fieldFixClass
 
 export interface RedirectUriInputProps extends Omit<React.ComponentProps<"input">, "value" | "defaultValue" | "onChange"> {
   /** Controlled URI. */
@@ -143,9 +146,14 @@ export function RedirectUriInput({
   const matched = fresh && !!uri.trim() && registered.length > 0 && !!findRegistered(uri.trim(), registered, native) && !errors.length
   // Screen readers hear one short summary once typing pauses, not the whole list on every keystroke.
   const summary = !fresh ? "" : errors.length > 1 ? fill(t.errors, { count: errors.length }) : shown[0] ? issueText(t, shown[0]) : matched ? t.matched : ""
+  const uiState = mapFieldState({
+    failed: errors.length > 0,
+    warning: shown.some((issue) => issue.severity === "warning"),
+    passed: matched,
+  })
 
   return (
-    <div data-slot="redirect-uri-input" className={cn("grid w-full max-w-md min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    <div data-slot="redirect-uri-input" data-ui-state={uiState} className={cn("grid w-full max-w-md min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
       <label htmlFor={inputId} className="w-fit font-medium">{t.label}</label>
       <input
         ref={inputRef}
@@ -164,7 +172,8 @@ export function RedirectUriInput({
         }}
         aria-invalid={errors.length > 0 || undefined}
         aria-describedby={[`${inputId}-status`, describedBy].filter(Boolean).join(" ")}
-        className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "font-mono placeholder:font-sans aria-invalid:border-destructive")}
         {...props}
       />
       <span id={`${inputId}-status`} aria-live="polite" className="sr-only">{summary}</span>
@@ -178,32 +187,32 @@ export function RedirectUriInput({
             <div key={issue.kind} data-severity={issue.severity} className={cn("flex gap-1.5", tone[issue.severity])}>
               <span className="flex h-6 shrink-0 items-center"><Icon aria-hidden className="size-3.5" /></span>
               <div className="grid min-w-0 flex-1 gap-1.5">
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="py-1">{issueText(t, issue)}</span>
-                  {issue.fix !== undefined && !repeat && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        update(issue.fix as string, true)
-                        inputRef.current?.focus()
-                      }}
-                      className={fixClass(issue.severity)}
-                    >
-                      <span className="truncate">{issue.kind === "mismatch" ? t.useRegistered : fill(t.use, { fix: issue.fix as string })}</span>
-                    </button>
-                  )}
-                </span>
+                <FieldNotice
+                  state={issue.severity === "error" ? "failed" : "warning"}
+                  action={
+                    issue.fix !== undefined && !repeat ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          update(issue.fix as string, true)
+                          inputRef.current?.focus()
+                        }}
+                        className={fixClass(issue.severity)}
+                      >
+                        <span className="truncate">{issue.kind === "mismatch" ? t.useRegistered : fill(t.use, { fix: issue.fix as string })}</span>
+                      </button>
+                    ) : undefined
+                  }
+                >
+                  {issueText(t, issue)}
+                </FieldNotice>
                 {parts && (
-                  <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 rounded-md border bg-muted/40 px-2 py-1.5 font-mono text-foreground">
-                    <dt className="text-muted-foreground">{t.yours}</dt>
-                    <dd className="break-all">
-                      {parts[0]}<Mark text={parts[1]} tone="red" />{parts[3]}
-                    </dd>
-                    <dt className="text-muted-foreground">{t.registeredLabel}</dt>
-                    <dd className="break-all">
-                      {parts[0]}<Mark text={parts[2]} tone="emerald" />{parts[3]}
-                    </dd>
-                  </dl>
+                  <RadiusDiff
+                    leftLabel={t.yours}
+                    rightLabel={t.registeredLabel}
+                    left={<span className="font-mono">{parts[0]}<Mark text={parts[1]} tone="red" />{parts[3]}</span>}
+                    right={<span className="font-mono">{parts[0]}<Mark text={parts[2]} tone="emerald" />{parts[3]}</span>}
+                  />
                 )}
               </div>
             </div>

@@ -6,6 +6,7 @@ import * as React from "react"
 import { ImageOff, Link2, LoaderCircle, OctagonAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface UnfurlPreview {
   /** Where the link finally lands after redirects. */
@@ -216,8 +217,18 @@ export function LinkUnfurlCheck({
   const t = { ...UNFURL_MESSAGES, ...messages }
   const host = tryUrl(preview?.url ?? url)?.hostname.replace(/^www\./, "")
 
+  const uiState = mapFieldState({ pending: loading, warning: issues.length > 0, passed: !!current && issues.length === 0 })
   return (
-    <div data-slot="link-unfurl-check" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="link-unfurl-check" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
+      <div data-slot="link-unfurl-check-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the room that sees the preview" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · the unfurled page" />
+          <BlastRadiusChip tone="warning" label="Time · when the link expands" />
+        </div>
+        <ConsequenceSentence state="warning">The preview can show more than the URL text.</ConsequenceSentence>
+      </div>
       <style>{keyframes}</style>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}

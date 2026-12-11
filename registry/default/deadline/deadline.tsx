@@ -6,6 +6,7 @@ import * as React from "react"
 import { AlarmClock, CalendarClock, CircleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const pad = (n: number) => String(n).padStart(2, "0")
 
@@ -179,6 +180,7 @@ export function Deadline({
   return (
     <div
       data-slot="deadline"
+      data-ui-state={mapFieldState({ failed: tone === "overdue", warning: tone === "urgent", passed: tone === "normal" })}
       data-state={tone}
       className={cn(
         "grid w-full max-w-sm gap-0.5 rounded-lg border px-3 py-2.5 text-sm transition-colors",
@@ -202,8 +204,9 @@ export function Deadline({
         <span className="flex min-w-0 flex-wrap gap-x-2">
           {label && <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>}
           {left !== null && (
-            <span className={cn("tabular-nums", label && tone === "normal" && "text-muted-foreground")}>
+            <span className={cn("inline-flex flex-wrap items-center gap-1.5 tabular-nums", label && tone === "normal" && "text-muted-foreground")}>
               {fill(left < 0 ? overdueText : dueText, { relative: relativeDeadline(left, locale) })}
+              <BlastRadiusChip tone={tone === "overdue" ? "failed" : tone === "urgent" ? "warning" : "neutral"} label={relativeDeadline(left, locale)} />
             </span>
           )}
         </span>

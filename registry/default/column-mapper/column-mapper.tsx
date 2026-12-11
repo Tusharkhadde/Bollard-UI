@@ -7,6 +7,14 @@ import { ArrowLeftRight, CalendarDays, CircleAlert, CircleCheck } from "lucide-r
 
 import { cn } from "@/lib/utils"
 import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
+import {
   checkMapping, columnLetter as letter, detectDateOrder, readDate, resolveMapping, COMMON_FIRST_NAMES,
   type ColumnTarget, type DateOrder, type MapperColumn, type MapperField, type MappingIssue, type ValueKind,
 } from "./column-sniff"
@@ -52,7 +60,7 @@ const keyOf = (i: MappingIssue) => JSON.stringify(i)
 const columnOf = (i: MappingIssue) => (i.type === "swap" || i.type === "duplicate" ? i.columns[0] : i.type === "missing" ? i.suggest ?? -1 : i.column)
 
 const select = "h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fix = "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fix = fieldFixClass
 const quiet = "inline-flex h-6 items-center rounded-md px-1.5 font-medium underline-offset-2 hover:underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
 export interface ColumnMapperProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "children"> {
@@ -169,14 +177,30 @@ export function ColumnMapper({
   }
 
   const blocking = issues.length
-  return (
+    const uiState = mapFieldState({ pending: false, failed: false, warning: (Array.isArray(issues) ? issues.length > 0 : typeof issues === "number" ? issues > 0 : !!issues), passed: false })
+return (
     <div
-      data-slot="column-mapper"
+      data-ui-state={uiState} data-slot="column-mapper"
       role="group"
       className={cn("@container grid w-full max-w-md gap-3 text-sm", className)}
       {...props}
       aria-describedby={cn(props["aria-describedby"], `${id}-summary`) || undefined}
     >
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       {issues.filter((i) => i.type === "missing").map((i) => i.type === "missing" && warn(<>
         <span className="py-1">{fill(t.missing, { field: label(i.field) })}</span>
         {i.suggest !== undefined && (

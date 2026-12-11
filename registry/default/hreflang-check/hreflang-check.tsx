@@ -3,10 +3,11 @@
 // Bollard UI — hreflang-check · MIT licence · https://bollard-ui.vercel.app/components/hreflang-check
 
 import * as React from "react"
-import { Check, CircleAlert, CircleCheck, Info, Languages, Minus, TriangleAlert, WandSparkles, X } from "lucide-react"
+import { Check, Info, Languages, Minus, WandSparkles, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { applyHreflangEdits, checkHreflang, returnMatrix, type HreflangIssue } from "@/registry/default/hreflang-check/hreflang"
+import { BlastRadiusChip, FieldNotice, IrreversibilityMeter, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export { applyHreflangEdits, checkHreflang, checkHreflangCode, parseHreflang, returnMatrix, type CodeCheck, type HreflangIssue, type HreflangIssueKind, type HreflangPage, type HreflangTag, type TextEdit } from "@/registry/default/hreflang-check/hreflang"
 
@@ -62,13 +63,21 @@ export const HREFLANG_CHECK_MESSAGES = {
 export type HreflangCheckMessages = typeof HREFLANG_CHECK_MESSAGES
 
 const fill = (text: string, values: Record<string, string | number | undefined>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-const tones = { error: "text-red-700 dark:text-red-400", warning: "text-amber-700 dark:text-amber-400", info: "text-muted-foreground" }
-const icons = { error: CircleAlert, warning: TriangleAlert, info: Info }
 const fixClass = (error: boolean) =>
-  cn(
-    "inline-flex min-h-6 max-w-full items-center gap-1 rounded-md border px-2 text-left font-medium [overflow-wrap:anywhere] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    error ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
-  )
+  cn(fieldFixClass, "h-auto min-h-7 max-w-full text-left [overflow-wrap:anywhere]", error && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")
+/** How much of the hreflang set Google drops, 0–1. */
+const HREFLANG_RADIUS: Partial<Record<HreflangIssue["kind"], number>> = {
+  "missing-return": 0.9,
+  "return-near": 0.85,
+  "canonical-other-lang": 0.8,
+  "canonical-elsewhere": 0.75,
+  "bad-code": 0.7,
+  "missing-self": 0.65,
+  "relative-url": 0.6,
+  conflict: 0.55,
+  "duplicate-code": 0.5,
+  "missing-x-default": 0.35,
+}
 /** "acme.com/de/preise" from "https://acme.com/de/preise". */
 const short = (url: string) => url.replace(/^https?:\/\//i, "")
 
@@ -122,6 +131,9 @@ export function HreflangCheck({ value, defaultValue = "", onValueChange, pageUrl
   const fixable = counted.filter((issue) => issue.fix)
   const summary = !text.trim() ? "" : counted.length ? fill(t.problems, { errors, warnings: counted.length - errors }) : pages.length ? t.clean : ""
   const announced = useSettled(summary)
+  const uiState = mapFieldState({ failed: errors > 0, warning: counted.length > errors, passed: !!text.trim() && pages.length > 0 && counted.length === 0 })
+  const radius = counted.reduce((max, issue) => Math.max(max, HREFLANG_RADIUS[issue.kind] ?? (issue.severity === "error" ? 0.6 : 0.3)), 0)
+  const missingLinks = matrix.reduce((n, row) => n + row.cells.filter((cell) => cell !== "yes").length, 0)
 
   const update = (next: string) => {
     if (value === undefined) setInner(next)
@@ -157,7 +169,7 @@ export function HreflangCheck({ value, defaultValue = "", onValueChange, pageUrl
   }
 
   return (
-    <div data-slot="hreflang-check" className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    <div data-slot="hreflang-check" data-ui-state={uiState} className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
       <label htmlFor={inputId} className="flex w-fit items-center gap-1.5 font-medium">
         <Languages aria-hidden className="size-4 text-muted-foreground" />
         {t.label}
@@ -174,7 +186,8 @@ export function HreflangCheck({ value, defaultValue = "", onValueChange, pageUrl
         placeholder={t.placeholder}
         aria-invalid={errors > 0 || undefined}
         aria-describedby={[describedBy, `${inputId}-hint`, `${inputId}-status`].filter(Boolean).join(" ")}
-        className="w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-base leading-5 break-all shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-xs dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto resize-y py-2 font-mono leading-5 break-all md:text-xs")}
         {...props}
       />
       <p id={`${inputId}-hint`} className="text-xs text-muted-foreground">
@@ -184,12 +197,7 @@ export function HreflangCheck({ value, defaultValue = "", onValueChange, pageUrl
         {announced}
       </span>
       <div id={`${inputId}-status`} className="mt-1.5 flex min-h-6 flex-wrap items-center justify-between gap-2 text-xs empty:hidden">
-        {summary && (
-          <span className={cn("flex items-center gap-1.5", counted.length ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
-            {counted.length ? <TriangleAlert aria-hidden className="size-3.5 text-amber-600 dark:text-amber-400" /> : <CircleCheck aria-hidden className="size-3.5" />}
-            {summary}
-          </span>
-        )}
+        {summary && <BlastRadiusChip tone={errors ? "failed" : counted.length ? "warning" : "passed"} label={summary} />}
         {fixable.length > 1 && (
           <button type="button" onClick={fixAll} className={fixClass(false)}>
             <WandSparkles aria-hidden className="size-3.5" />
@@ -197,6 +205,8 @@ export function HreflangCheck({ value, defaultValue = "", onValueChange, pageUrl
           </button>
         )}
       </div>
+      {counted.length > 0 && <IrreversibilityMeter value={radius} label="Share of the set Google may ignore" />}
+      {matrix.length > 1 && missingLinks > 0 && <BlastRadiusChip tone="failed" label={`${missingLinks} return ${missingLinks === 1 ? "link" : "links"} missing or inexact`} />}
       {matrix.length > 1 && (
         <section aria-labelledby={`${inputId}-matrix`} className="grid min-w-0 gap-1.5 rounded-md border bg-muted/40 p-3 text-xs">
           <h3 id={`${inputId}-matrix`} className="font-medium text-muted-foreground">
@@ -251,22 +261,29 @@ export function HreflangCheck({ value, defaultValue = "", onValueChange, pageUrl
               </h3>
               <ul className="grid gap-1.5">
                 {own.map((issue, n) => {
-                  const Icon = icons[issue.severity]
                   const values = { detail: issue.detail, to: issue.to, fix: issue.fix?.[0]?.text.trim() }
-                  const action = fill(t[`fix-${issue.kind}` as keyof HreflangCheckMessages] ?? "", values)
+                  const actionLabel = fill(t[`fix-${issue.kind}` as keyof HreflangCheckMessages] ?? "", values)
+                  const action = issue.fix && actionLabel ? (
+                    <button type="button" data-fix="" aria-label={`${actionLabel}: ${name}`} title={issue.fix.map((edit) => edit.text.trim()).filter(Boolean).join("\n") || undefined} onClick={(event) => fix(issue, event.currentTarget)} className={fixClass(issue.severity === "error")}>
+                      {actionLabel}
+                    </button>
+                  ) : undefined
+                  const body = fill(t[issue.kind], values)
                   return (
-                    <li key={`${issue.kind}-${issue.detail ?? ""}-${n}`} className={cn("flex gap-1.5", tones[issue.severity])}>
-                      <span className="flex h-6 shrink-0 items-center">
-                        <Icon aria-hidden className="size-3.5" />
-                      </span>
-                      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="py-1 [overflow-wrap:anywhere]">{fill(t[issue.kind], values)}</span>
-                        {issue.fix && action && (
-                          <button type="button" data-fix="" aria-label={`${action}: ${name}`} title={issue.fix.map((edit) => edit.text.trim()).filter(Boolean).join("\n") || undefined} onClick={(event) => fix(issue, event.currentTarget)} className={fixClass(issue.severity === "error")}>
+                    <li key={`${issue.kind}-${issue.detail ?? ""}-${n}`}>
+                      {issue.severity === "info" ? (
+                        <div className="flex items-start gap-2.5 py-1 text-muted-foreground">
+                          <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="min-w-0 [overflow-wrap:anywhere]">{body}</span>
                             {action}
-                          </button>
-                        )}
-                      </span>
+                          </span>
+                        </div>
+                      ) : (
+                        <FieldNotice state={issue.severity === "error" ? "failed" : "warning"} action={action}>
+                          {body}
+                        </FieldNotice>
+                      )}
                     </li>
                   )
                 })}

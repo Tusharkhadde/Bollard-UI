@@ -6,6 +6,7 @@ import * as React from "react"
 import { Building2, CircleCheck, FileText, Globe, LoaderCircle, Lock, ShieldAlert, UserX } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { findDocLinks, fixesFor, linkIssues, type DocLink, type DocProvider, type LinkAccess, type LinkFix, type LinkIssue, type Recipient } from "./links"
 
 export { findDocLinks, fixesFor, isInternal, linkIssues, type AccessRole, type DocLink, type DocProvider, type GeneralAccess, type LinkAccess, type LinkFix, type LinkIssue, type Recipient } from "./links"
@@ -192,8 +193,18 @@ export function LinkAccessCheck({ text, recipients, orgDomains = [], checkAccess
   const fixLabel = (fix: LinkFix, access: LinkAccess) =>
     fix.type === "grantView" ? t.grantView : fix.type === "requestAccess" ? fill(t.requestAccess, { owner: access.ownerName || t.owner }) : fix.alsoGrant.length || access.general === "anyone" ? fill(t.limit, { org }) : fill(t.companyOnly, { org })
 
+  const uiState = mapFieldState({ failed: !!blocking, passed: !blocking })
   return (
-    <div ref={rootRef} tabIndex={-1} data-slot="link-access-check" data-state={blocking ? "issues" : "ok"} className={cn("w-full max-w-md space-y-2 text-sm outline-none", className)} {...props}>
+    <div ref={rootRef} tabIndex={-1} data-slot="link-access-check" data-ui-state={uiState} data-state={blocking ? "issues" : "ok"} className={cn("w-full max-w-md space-y-2 text-sm outline-none", className)} {...props}>
+      <div data-slot="link-access-check-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · who can open the link" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · this link" />
+          <BlastRadiusChip tone="warning" label="Time · until access changes" />
+        </div>
+        <ConsequenceSentence state="warning">The link may be wider than the people you named.</ConsequenceSentence>
+      </div>
       <span aria-live="polite" className="sr-only">{announcement}</span>
       <h3 className="text-xs font-medium text-muted-foreground">{t.heading}</h3>
       <ul className="space-y-2">

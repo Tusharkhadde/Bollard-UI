@@ -3,9 +3,11 @@
 // Bollard UI — aadhaar-input · MIT licence · https://bollard-ui.vercel.app/components/aadhaar-input
 
 import * as React from "react"
-import { CircleCheck, Eye, EyeOff, IdCard, Info, Lock, TriangleAlert } from "lucide-react"
+import { Eye, EyeOff, IdCard, Info, Lock } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+
 import { groupDigits, maskAadhaar, readAadhaar, toAsciiDigits, type AadhaarKind, type AadhaarReading } from "./aadhaar"
 
 export { groupDigits, maskAadhaar, readAadhaar, toAsciiDigits, verhoeffValid, type AadhaarKind, type AadhaarProblem, type AadhaarReading } from "./aadhaar"
@@ -46,7 +48,6 @@ export type AadhaarMessages = typeof AADHAAR_MESSAGES
 const fill = (template: string, values: Record<string, string | number>) => template.replace(/\{(\w+)\}/g, (m, k: string) => String(values[k] ?? m))
 /** Letters and digits only, any Indian-script digit as ASCII, BOM and line breaks dropped. */
 const normalize = (text: string) => toAsciiDigits(text.replace(/^\uFEFF/, "")).replace(/[^0-9A-Za-z*•]/g, "").toUpperCase()
-const fixClass = "inline-flex h-6 shrink-0 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
 const MAX = 28
 
 export interface AadhaarInputProps extends Omit<React.ComponentProps<"input">, "value" | "defaultValue" | "onChange" | "type"> {
@@ -171,9 +172,10 @@ export function AadhaarInput({
   const offerReveal = problem?.kind === "checksum" && !revealed
   const messageId = `${inputId}-message`
   const noteId = `${inputId}-note`
+  const uiState = mapFieldState({ failed: isError, warning: !!problem, passed: reading.valid })
 
   return (
-    <div data-slot="aadhaar-input" data-state={problem ? (isError ? "error" : "warning") : reading.valid ? "valid" : "idle"} className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="aadhaar-input" data-state={problem ? (isError ? "error" : "warning") : reading.valid ? "valid" : "idle"} data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label ?? t.label[accept]}</label>
       <div className="relative">
         <IdCard aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -202,8 +204,9 @@ export function AadhaarInput({
           onFocus={onFocus}
           aria-invalid={isError || undefined}
           aria-describedby={[describedBy, messageId, noteId].filter(Boolean).join(" ")}
-          className="h-9 w-full min-w-0 rounded-md border bg-transparent pr-10 pl-9 font-mono text-base tracking-wider shadow-xs outline-none transition-[color,box-shadow] placeholder:font-sans placeholder:tracking-normal placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 data-warning:border-amber-500"
+          className={cn(fieldControlClass, "pr-10 pl-9 font-mono tracking-wider placeholder:font-sans placeholder:tracking-normal")}
           data-warning={problem && !isError ? "" : undefined}
+          data-state={uiState === "idle" ? undefined : uiState}
           placeholder={accept === "vid" ? "XXXX XXXX XXXX XXXX" : "XXXX XXXX XXXX"}
           {...props}
         />
@@ -222,14 +225,22 @@ export function AadhaarInput({
 
       <div id={messageId} className="min-h-5 text-xs">
         {problem ? (
-          <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", isError ? "text-destructive" : "text-amber-700 dark:text-amber-400")}>
-            <span className="flex min-w-48 flex-1 gap-1.5"><TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" /><span className="min-w-0">{describe()}</span></span>
-            {fixValue && <button type="button" className={fixClass} onClick={() => fix(fixValue)}>{t.lettersFix}</button>}
-            {offerReveal && <button type="button" className={fixClass} onClick={() => { setRevealed(true); inputRef.current?.focus() }}>{t.show}</button>}
-            {switchTo && <button type="button" className={fixClass} onClick={() => { onAcceptChange?.(switchTo); inputRef.current?.focus() }}>{t.useInstead[switchTo]}</button>}
-          </p>
+          <FieldNotice
+            state={isError ? "failed" : "warning"}
+            action={
+              fixValue || offerReveal || switchTo ? (
+                <span className="flex flex-wrap gap-1.5">
+                  {fixValue && <button type="button" className={fieldFixClass} onClick={() => fix(fixValue)}>{t.lettersFix}</button>}
+                  {offerReveal && <button type="button" className={fieldFixClass} onClick={() => { setRevealed(true); inputRef.current?.focus() }}>{t.show}</button>}
+                  {switchTo && <button type="button" className={fieldFixClass} onClick={() => { onAcceptChange?.(switchTo); inputRef.current?.focus() }}>{t.useInstead[switchTo]}</button>}
+                </span>
+              ) : undefined
+            }
+          >
+            {describe()}
+          </FieldNotice>
         ) : reading.valid ? (
-          <p className="flex gap-1.5 text-emerald-700 dark:text-emerald-400"><CircleCheck aria-hidden className="mt-px size-3.5 shrink-0" />{t.ok[reading.kind as "aadhaar" | "vid"]}</p>
+          <FieldNotice state="passed">{t.ok[reading.kind as "aadhaar" | "vid"]}</FieldNotice>
         ) : null}
         {pasteNote && <p className="mt-1 flex gap-1.5 text-muted-foreground"><Info aria-hidden className="mt-px size-3.5 shrink-0" />{t.separators}</p>}
       </div>

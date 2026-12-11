@@ -6,6 +6,14 @@ import * as React from "react"
 import { Check, Copy, Download, KeyRound, LoaderCircle, Printer } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 type SaveMethod = "download" | "print" | "copy"
 const METHODS: SaveMethod[] = ["download", "print", "copy"]
@@ -199,8 +207,24 @@ export function BackupCodes({
     }
   }
 
-  return (
-    <section data-slot="backup-codes" data-state={done ? "done" : unlocked ? "checking" : "saving"} aria-labelledby={`${id}-title`} className={cn("grid w-full max-w-md grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border bg-card p-4 text-card-foreground shadow-xs", className)} {...props}>
+    const uiState = mapFieldState({ pending: (Array.isArray(pending) ? pending.length > 0 : typeof pending === "number" ? pending > 0 : !!pending), failed: false, warning: false, passed: false })
+return (
+    <section data-ui-state={uiState} data-slot="backup-codes" data-state={done ? "done" : unlocked ? "checking" : "saving"} aria-labelledby={`${id}-title`} className={cn("grid w-full max-w-md grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border bg-card p-4 text-card-foreground shadow-xs", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div className="flex gap-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted"><KeyRound aria-hidden className="size-4" /></span>
         <div className="min-w-0 text-sm">

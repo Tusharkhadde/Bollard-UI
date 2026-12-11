@@ -21,6 +21,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Edited production thinking it was staging",
   "mistakes": [
     "changed prod instead of staging",

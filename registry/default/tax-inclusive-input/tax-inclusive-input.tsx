@@ -3,9 +3,10 @@
 // Bollard UI — tax-inclusive-input · MIT licence · https://bollard-ui.vercel.app/components/tax-inclusive-input
 
 import * as React from "react"
-import { TriangleAlert, Undo2 } from "lucide-react"
+import { Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface TaxPrice {
   /** The number typed in the field, or null when empty. */
@@ -92,10 +93,8 @@ export interface TaxInclusiveInputProps extends Omit<React.ComponentProps<"div">
 
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (m, k: string) => v[k] ?? m)
 const parse = (text: string) => (text.trim() === "" ? null : Number(text.replace(/[,\s]/g, "")))
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs tabular-nums transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "tabular-nums")
+const fixClass = fieldFixClass
 
 /**
  * A price field that makes "does this include tax?" an explicit choice and reads the
@@ -169,14 +168,12 @@ export function TaxInclusiveInput({
   }
 
   const warn = (message: string, action?: React.ReactNode) => (
-    <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-      <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2"><span className="py-1">{message}</span>{action}</span>
-    </p>
+    <FieldNotice state="warning" action={action}>{message}</FieldNotice>
   )
+  const uiState = mapFieldState({ warning: !!(switched || doubleTax || rateIssue), passed: !!breakdown && !switched && !doubleTax && !rateIssue })
 
   return (
-    <div data-slot="tax-inclusive-input" className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
+    <div data-slot="tax-inclusive-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
       <label htmlFor={`${id}-amount`} className="w-fit text-sm font-medium">{label}</label>
       <div className="flex gap-2">
         <input
@@ -191,6 +188,7 @@ export function TaxInclusiveInput({
             if (amount === null || Number.isFinite(amount)) update({ ...price, amount })
           }}
           data-warning={doubleTax ? "" : undefined}
+          data-state={uiState === "idle" ? undefined : uiState}
           aria-describedby={`${id}-readback`}
           className={fieldClass}
         />
@@ -224,13 +222,21 @@ export function TaxInclusiveInput({
           </button>
         ))}
       </div>
-      <p id={`${id}-readback`} className="min-h-5 text-sm tabular-nums">
-        {vars && (
-          <span ref={totalRef} className="rounded-sm">
-            {fill(price.includesTax ? inclusiveReadback : exclusiveReadback, vars)}
-          </span>
+      <div id={`${id}-readback`} className="grid min-h-5 gap-2 text-sm tabular-nums">
+        {vars && breakdown && (
+          <>
+            <span className="sr-only">
+              {fill(price.includesTax ? inclusiveReadback : exclusiveReadback, vars)}
+            </span>
+            <RadiusDiff
+              leftLabel="Net"
+              rightLabel="With tax"
+              left={<span className="font-mono">{vars.net}</span>}
+              right={<span ref={totalRef} className="font-mono">{vars.gross} · {vars.tax} tax</span>}
+            />
+          </>
         )}
-      </p>
+      </div>
       <div aria-live="polite" className="grid gap-1 text-xs">
         {switched && vars && warn(fill(switchedText, vars), (
           <button type="button" onClick={keepTotal} className={fixClass}><Undo2 aria-hidden className="size-3" />{fill(keepTotalLabel, vars)}</button>

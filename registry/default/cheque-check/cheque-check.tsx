@@ -6,6 +6,13 @@ import * as React from "react"
 import { CalendarCheck, CalendarX, Landmark } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  FieldHazardStatus,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkCheque, fromDayNumber, parseChequeDate, withYear, type ChequeCorrection, type ChequeDetails, type ChequeIssue, type ChequeMode, type ChequeRules } from "./cheque"
 
 export { checkCheque, dayNumber, fromDayNumber, lastValidDay, parseChequeDate, sameDateLimit, withYear, type ChequeCorrection, type ChequeDetails, type ChequeIssue, type ChequeMode, type ChequeReadback, type ChequeRules, type ParsedChequeDate } from "./cheque"
@@ -45,6 +52,8 @@ export const CHEQUE_CHECK_MESSAGES = {
   ok: "Fine to deposit.",
   okIssue: "Looks right.",
   days: (n: number) => (n === 1 ? "1 day" : `${n} days`),
+  /** Marker on the deposit-window strip. */
+  todayMarker: "Today",
 }
 
 export type ChequeCheckMessages = typeof CHEQUE_CHECK_MESSAGES
@@ -52,10 +61,43 @@ export type ChequeCheckMessages = typeof CHEQUE_CHECK_MESSAGES
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
 
-const inputClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30 md:text-sm"
-const fixClass =
-  "inline-flex h-6 shrink-0 items-center rounded-md border border-amber-500/40 px-2 text-xs font-medium text-amber-900 outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
+const inputClass = cn(fieldControlClass, "aria-invalid:border-red-500/70")
+
+/** The payable window on a line, with today placed before, inside or after it. */
+function DepositStrip({ from, until, today, label, fromText, untilText }: { from: number; until: number; today?: number; label: string; fromText: string; untilText: string }) {
+  const start = Math.min(from, today ?? from)
+  const end = Math.max(until, today ?? until)
+  const span = Math.max(1, end - start)
+  const at = (n: number) => `${((n - start) / span) * 100}%`
+  const where = today === undefined ? "unknown" : today < from ? "before" : today > until ? "after" : "inside"
+  return (
+    <div aria-hidden data-deposit-window={where} className="px-4 pt-6 pb-1">
+      <div className="relative h-2 rounded-full bg-muted">
+        <span
+          className={cn("absolute inset-y-0 rounded-full", where === "inside" ? "bg-emerald-500/70" : "bg-muted-foreground/30")}
+          style={{ left: at(from), width: `calc(${at(until)} - ${at(from)})` }}
+        />
+        {today !== undefined && (
+          <span className="absolute -top-5 flex -translate-x-1/2 flex-col items-center" style={{ left: at(today) }}>
+            <span
+              className={cn(
+                "rounded-sm px-1 text-[10px] leading-4 font-medium",
+                where === "inside" ? "bg-emerald-600 text-white" : "bg-red-600 text-white",
+              )}
+            >
+              {label}
+            </span>
+            <span className={cn("h-3 w-0.5", where === "inside" ? "bg-emerald-600" : "bg-red-600")} />
+          </span>
+        )}
+      </div>
+      <div className="mt-1 flex justify-between gap-2 text-[10px] text-muted-foreground tabular-nums">
+        <span>{fromText}</span>
+        <span>{untilText}</span>
+      </div>
+    </div>
+  )
+}
 
 export interface ChequeCheckProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
   /** Controlled cheque details. */
@@ -194,9 +236,24 @@ export function ChequeCheck({
   const digits = parsedDate.ok && !parsedDate.shortYear
     ? `${String(parsedDate.day).padStart(2, "0")}${String(parsedDate.month).padStart(2, "0")}${parsedDate.year}`
     : (details.date ?? "").replace(/\D/g, "").slice(0, 8)
+  const isInfo = (issue: ChequeIssue) => issue.kind === "dateCorrected" || issue.kind === "positivePay" || issue.kind === "postDatedIssue"
+  const isSevere = (issue: ChequeIssue) => ["incomplete", "month", "noSuchDay", "stale", "lastYear", "corrected"].includes(issue.kind)
+  const uiState = mapFieldState({
+    failed: danger,
+    warning: read.issues.some((i) => !isInfo(i)),
+    passed: read.from !== undefined && read.issues.length === 0,
+  })
+  const windowText = read.from !== undefined && read.until !== undefined ? fill(mode === "issue" ? t.windowIssue : t.windowReceive, { from: day(read.from), until: day(read.until) }) : ""
 
   return (
-    <div ref={rootRef} data-slot="cheque-check" data-state={danger ? "blocked" : read.issues.length ? "warning" : "ok"} className={cn("w-full max-w-md space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+    <div
+      ref={rootRef}
+      data-slot="cheque-check"
+      data-state={danger ? "blocked" : read.issues.length ? "warning" : "ok"}
+      data-ui-state={uiState}
+      className={cn("w-full max-w-md space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)}
+      {...props}
+    >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
         <div className="min-w-0">
           <label htmlFor={`${id}-date`} className="text-sm font-medium">{t.dateLabel}</label>
@@ -210,6 +267,7 @@ export function ChequeCheck({
             placeholder={t.datePlaceholder}
             aria-invalid={dateInvalid || undefined}
             aria-describedby={[describedBy, read.issues.length ? `${id}-issues` : ""].filter(Boolean).join(" ") || undefined}
+            data-state={dateInvalid ? "failed" : uiState === "warning" ? "warning" : undefined}
             className={cn(inputClass, "mt-1.5 font-mono tracking-wider")}
           />
         </div>
@@ -256,32 +314,44 @@ export function ChequeCheck({
       </div>
 
       {read.from !== undefined && read.until !== undefined && (
-        <div className={cn("flex items-start gap-2 rounded-md border p-3", danger ? "border-red-500/30 bg-red-500/5 text-red-800 dark:text-red-300" : "bg-muted/40")}>
-          {danger ? <CalendarX aria-hidden className="mt-0.5 size-4 shrink-0" /> : <CalendarCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />}
-          <div className="min-w-0">
-            <p className={cn("font-medium", danger && "line-through decoration-1")}>{fill(mode === "issue" ? t.windowIssue : t.windowReceive, { from: day(read.from), until: day(read.until) })}</p>
-            <p className="text-xs text-muted-foreground">{fill(t.windowHint, { months })}</p>
-          </div>
-        </div>
+        <FieldHazardStatus
+          state={danger ? "failed" : uiState === "warning" ? "warning" : uiState === "passed" ? "passed" : "idle"}
+          title={windowText}
+          detail={fill(t.windowHint, { months })}
+        >
+          <DepositStrip from={read.from} until={read.until} today={today} label={t.todayMarker} fromText={day(read.from)} untilText={day(read.until)} />
+        </FieldHazardStatus>
       )}
 
       {read.issues.length > 0 ? (
-        <ul id={`${id}-issues`} className="space-y-2">
+        <ul id={`${id}-issues`} className="space-y-1">
           {read.issues.map((issue, i) => {
             const fix = fixFor(issue)
-            const severe = ["incomplete", "month", "noSuchDay", "stale", "lastYear", "corrected"].includes(issue.kind)
-            const info = issue.kind === "dateCorrected" || issue.kind === "positivePay" || issue.kind === "postDatedIssue"
+            const action = fix ? (
+              <button type="button" data-fix onClick={() => applyFix(fix.date)} aria-describedby={`${id}-i${i}`} className={fieldFixClass}>
+                {fix.label}
+              </button>
+            ) : undefined
+            const text = <span id={`${id}-i${i}`}>{describe(issue)}</span>
             return (
-              <li key={issue.kind + i} className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs", severe ? "text-red-700 dark:text-red-400" : info ? "text-muted-foreground" : "text-amber-800 dark:text-amber-300")}>
-                {issue.kind === "positivePay" ? <Landmark aria-hidden className="size-3.5 shrink-0" /> : <CalendarX aria-hidden className="size-3.5 shrink-0" />}
-                <span id={`${id}-i${i}`} className="min-w-0 flex-1 basis-40 break-words">{describe(issue)}</span>
-                {fix && <button type="button" data-fix onClick={() => applyFix(fix.date)} aria-describedby={`${id}-i${i}`} className={fixClass}>{fix.label}</button>}
+              <li key={issue.kind + i}>
+                {isInfo(issue) ? (
+                  <p className="flex items-start gap-2.5 py-1 pl-3 text-xs text-muted-foreground">
+                    {issue.kind === "positivePay" ? <Landmark aria-hidden className="mt-0.5 size-3.5 shrink-0" /> : <CalendarCheck aria-hidden className="mt-0.5 size-3.5 shrink-0" />}
+                    <span className="min-w-0 flex-1 break-words">{text}</span>
+                    {action}
+                  </p>
+                ) : (
+                  <FieldNotice state={isSevere(issue) ? "failed" : "warning"} icon={<CalendarX />} action={action}>
+                    {text}
+                  </FieldNotice>
+                )}
               </li>
             )
           })}
         </ul>
       ) : (
-        read.from !== undefined && <p className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400"><CalendarCheck aria-hidden className="size-3.5" />{mode === "issue" ? t.okIssue : t.ok}</p>
+        read.from !== undefined && <FieldNotice state="passed" icon={<CalendarCheck />}>{mode === "issue" ? t.okIssue : t.ok}</FieldNotice>
       )}
       <span role="status" className="sr-only">{status}</span>
     </div>

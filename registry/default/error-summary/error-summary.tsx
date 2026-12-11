@@ -5,9 +5,16 @@
 import * as React from "react"
 import NumberFlow from "@number-flow/react"
 import { CircleAlert, CircleCheck } from "lucide-react"
-import { animate, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
 type Values = Record<string, string>
@@ -70,13 +77,13 @@ export function ErrorSummary({
   const titleId = React.useId()
   const done = items.filter((item) => item.fixed).length
   const hasOpen = done < items.length
-  const reduce = useReducedMotion()
+  const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
   React.useEffect(() => {
     if (focusSignal <= 0 || !ref.current) return
     ref.current.focus()
     // Every repeat submit with errors nudges the box, so a second press never looks like nothing happened.
-    if (focusSignal > 1 && !reduce) animate(ref.current, { x: [0, -6, 6, -3, 0] }, { duration: 0.35 })
+    if (focusSignal > 1 && !reduce) ref.current?.animate?.([{ transform: "translateX(0px)" }, { transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(0px)" }], { duration: 350 })
   }, [focusSignal, reduce])
 
   React.useEffect(() => {
@@ -90,11 +97,12 @@ export function ErrorSummary({
 
   if (items.length === 0) return null
 
-  return (
+    const uiState = mapFieldState({ failed: hasOpen, passed: !hasOpen })
+return (
     <div
       ref={ref}
       tabIndex={-1}
-      data-slot="error-summary"
+      data-ui-state={uiState} data-slot="error-summary"
       data-state={hasOpen ? "open" : "fixed"}
       aria-labelledby={titleId}
       className={cn(
@@ -106,6 +114,21 @@ export function ErrorSummary({
       )}
       {...props}
     >
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <h2 id={titleId} className="flex items-center gap-2 font-semibold">
         {hasOpen ? (
           <CircleAlert aria-hidden className="size-4 shrink-0 text-red-600 dark:text-red-400" />
@@ -128,28 +151,22 @@ export function ErrorSummary({
                 viewBox="0 0 16 16"
                 className="absolute top-0.5 -left-5 size-4 text-emerald-600 dark:text-emerald-400"
               >
-                <motion.path
+                <path
                   d="M3.5 8.5l3 3 6-7"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  initial={reduce ? false : { pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.3, ease: "easeOut" }}
                 />
               </svg>
               <span className="sr-only">Fixed: </span>
               {/* The strike sweeps across, left to right and line by line, like ticking it off by hand. */}
-              <motion.span
+              <span
                 className="bg-[linear-gradient(currentColor,currentColor)] bg-[position:0_55%] bg-no-repeat"
-                initial={reduce ? false : { backgroundSize: "0% 1px" }}
-                animate={{ backgroundSize: "100% 1px" }}
-                transition={{ duration: 0.4, ease: "easeOut", delay: reduce ? 0 : 0.1 }}
               >
                 {item.message}
-              </motion.span>
+              </span>
             </li>
           ) : (
             <li key={item.name}>

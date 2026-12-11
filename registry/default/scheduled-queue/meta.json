@@ -48,5 +48,8 @@
   ],
   "fields": [
     "datetime"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

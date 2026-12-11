@@ -6,6 +6,7 @@ import * as React from "react"
 import { Database, History, LoaderCircle, TriangleAlert, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface RollbackVersion {
   /** The id people type and say out loud, e.g. "v40". */
@@ -155,6 +156,7 @@ export function RollbackPreview({
   return (
     <div
       data-slot="rollback-preview"
+      data-ui-state={mapFieldState({ pending, warning: skipped.length > 0, passed: matched })}
       data-state={pending ? "pending" : matched ? "ready" : "locked"}
       className={cn("w-full overflow-hidden rounded-xl border bg-background text-sm", className)}
       {...props}
@@ -163,12 +165,13 @@ export function RollbackPreview({
         <History aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0 space-y-0.5">
           <p className="font-medium">{fill(title, values)}</p>
+          <BlastRadiusChip tone={skipped.length ? "warning" : matched ? "passed" : "neutral"} label={target.id} className="mt-1" />
           <p className="text-xs text-muted-foreground">
             {fill(targetMeta, values)}
             {target.label && ` · ${target.label}`}
           </p>
           {skipped.length > 0 && (
-            <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{fill(skippedText, values)}</p>
+            <FieldNotice state="warning">{fill(skippedText, values)}</FieldNotice>
           )}
         </div>
       </div>

@@ -6,6 +6,14 @@ import * as React from "react"
 import { ArrowRight, LoaderCircle, Lock, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { irreversibleChanges, stable, type IrreversibleChange, type IrreversibleField } from "./irreversible-changes"
 
 export { irreversibleChanges, type IrreversibleChange, type IrreversibleField } from "./irreversible-changes"
@@ -155,16 +163,32 @@ export function IrreversibleDiffSummary({
     }
   }
 
-  return (
+    const uiState = mapFieldState({ pending: (Array.isArray(pending) ? pending.length > 0 : typeof pending === "number" ? pending > 0 : !!pending), failed: false, warning: false, passed: false })
+return (
     <div
       ref={rootRef}
-      data-slot="irreversible-diff-badge"
+      data-ui-state={uiState} data-slot="irreversible-diff-badge"
       role="group"
       aria-labelledby={changes.length ? `${id}-title` : undefined}
       className={cn("grid w-full max-w-md gap-3 text-sm", className)}
       {...props}
       aria-describedby={cn(props["aria-describedby"], changes.length && `${id}-list`) || undefined}
     >
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <span className="sr-only" aria-live="polite">{announced}</span>
       {changes.length > 0 ? (
         <div className="rounded-lg border border-amber-500/40 bg-amber-500/5">

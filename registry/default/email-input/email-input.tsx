@@ -5,12 +5,40 @@
 import * as React from "react"
 import { autoUpdate, flip, offset, shift, size, useFloating } from "@floating-ui/react"
 import { Check, MailWarning, X } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import {
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { COMMON_EMAIL_DOMAINS, findEmailProblem, suggestEmailDomain } from "./email-domains"
 
 export { COMMON_EMAIL_DOMAINS, findEmailProblem, suggestEmailDomain } from "./email-domains"
+
+/** Letter tiles for the domain edit. Shared letters stay quiet; the changed run is marked. */
+function DomainTiles({ typed, suggestion }: { typed: string; suggestion: string }) {
+  let start = 0
+  while (start < typed.length && start < suggestion.length && typed[start] === suggestion[start]) start++
+  let end = 0
+  while (
+    end < Math.min(typed.length, suggestion.length) - start &&
+    typed[typed.length - 1 - end] === suggestion[suggestion.length - 1 - end]
+  )
+    end++
+  const typedMid = typed.slice(start, typed.length - end)
+  const nextMid = suggestion.slice(start, suggestion.length - end)
+  const cell = "inline-grid h-6 min-w-5 place-items-center rounded-sm px-0.5 font-mono text-[12px]"
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <span className={cell + " text-muted-foreground"}>{suggestion.slice(0, start)}</span>
+      {typedMid && <span className={cell + " text-muted-foreground line-through decoration-amber-600/80"}>{typedMid}</span>}
+      {nextMid && <span className={cell + " bg-amber-500/20 font-medium text-foreground"}>{nextMid}</span>}
+      <span className={cell + " text-muted-foreground"}>{suggestion.slice(suggestion.length - end)}</span>
+    </span>
+  )
+}
 
 /** Highlights the part of the suggested domain that differs from what was typed. */
 function Highlighted({ typed, suggestion }: { typed: string; suggestion: string }) {
@@ -80,11 +108,6 @@ export interface EmailInputProps
   messages?: Partial<EmailInputMessages>
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-
 /**
  * An email field that catches typo'd domains (gmial.con, hotmial, yaho, rediffmal)
  * before the confirmation email bounces. It strips stray spaces, flags a double @
@@ -115,7 +138,6 @@ export function EmailInput({
 }: EmailInputProps) {
   const say = { ...EMAIL_INPUT_MESSAGES, ...messages, ...(typoMessage !== undefined && { typoMessage }), ...(keepLabel !== undefined && { keepLabel }) }
   const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m)
-  const reduce = useReducedMotion()
   const [focused, setFocused] = React.useState(false)
   const [closedFor, setClosedFor] = React.useState<string>()
   const [active, setActive] = React.useState(-1)
@@ -219,62 +241,65 @@ export function EmailInput({
   const suggestion = ready && !problem ? suggestEmailDomain(email, domains) : null
   const fixedEmail = suggestion ? `${email.slice(0, email.lastIndexOf("@") + 1)}${suggestion}` : ""
   const showSuggestion = suggestion && fixedEmail !== dismissed && !open
+  const hasWarning = Boolean(problem || showSuggestion)
+  const showFixed = Boolean(fixed && !problem && !showSuggestion)
+  const uiState = mapFieldState({
+    warning: hasWarning,
+    passed: showFixed,
+  })
 
   return (
-    <div data-slot="email-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
-      <label htmlFor={inputId} className="w-fit text-sm font-medium">
+    <div data-slot="email-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-2", className)}>
+      <label htmlFor={inputId} className="w-fit text-sm font-medium tracking-tight">
         {label}
       </label>
-      <input
-        ref={(node) => {
-          inputRef.current = node
-          refs.setReference(node)
-        }}
-        id={inputId}
-        role={completeDomains ? "combobox" : undefined}
-        aria-autocomplete={completeDomains ? "list" : undefined}
-        aria-expanded={completeDomains ? open : undefined}
-        aria-controls={open ? listId : undefined}
-        aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
-        type="text"
-        inputMode="email"
-        autoComplete="email"
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        value={email}
-        onChange={(event) => {
-          setActive(-1)
-          handleChange(event)
-        }}
-        onKeyDown={handleKeyDown}
-        onFocus={(event) => {
-          setFocused(true)
-          onFocus?.(event)
-        }}
-        onBlur={(event) => {
-          setFocused(false)
-          setSettled(email)
-          onBlur?.(event)
-        }}
-        aria-describedby={cn(hintId, describedBy)}
-        data-warning={problem || showSuggestion ? "" : undefined}
-        className={fieldClass}
-        {...props}
-      />
-      <AnimatePresence>
+      <div className="relative">
+        <input
+          ref={(node) => {
+            inputRef.current = node
+            refs.setReference(node)
+          }}
+          id={inputId}
+          role={completeDomains ? "combobox" : undefined}
+          aria-autocomplete={completeDomains ? "list" : undefined}
+          aria-expanded={completeDomains ? open : undefined}
+          aria-controls={open ? listId : undefined}
+          aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
+          type="text"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          value={email}
+          onChange={(event) => {
+            setActive(-1)
+            handleChange(event)
+          }}
+          onKeyDown={handleKeyDown}
+          onFocus={(event) => {
+            setFocused(true)
+            onFocus?.(event)
+          }}
+          onBlur={(event) => {
+            setFocused(false)
+            setSettled(email)
+            onBlur?.(event)
+          }}
+          aria-describedby={cn(hintId, describedBy)}
+          data-warning={hasWarning ? "" : undefined}
+          data-state={uiState === "idle" ? undefined : uiState}
+          className={fieldControlClass}
+          {...props}
+        />
         {open && (
-          <motion.ul
+          <ul
             ref={refs.setFloating}
             style={floatingStyles}
             id={listId}
             role="listbox"
             aria-label={say.suggestionsLabel}
-            initial={reduce ? false : { opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -4, transition: { duration: 0.1 } }}
-            transition={{ type: "spring", stiffness: 520, damping: 36 }}
-            className="z-50 overflow-hidden rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+            className="z-50 overflow-hidden rounded-xl border bg-popover p-1 text-sm text-popover-foreground shadow-md outline-none forced-colors:border-[ButtonBorder]"
           >
             {completions.map((domain, index) => (
               <li
@@ -285,31 +310,29 @@ export function EmailInput({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => complete(domain)}
                 onMouseEnter={() => setActive(index)}
-                className="cursor-default truncate rounded-sm px-2 py-1.5 aria-selected:bg-accent"
+                className="cursor-default truncate rounded-md px-2 py-1.5 aria-selected:bg-accent"
               >
                 <span className="text-muted-foreground">{local}</span>
                 <span className="font-medium">{domain.slice(0, email.length - local.length)}</span>
                 {domain.slice(email.length - local.length)}
               </li>
             ))}
-          </motion.ul>
+          </ul>
         )}
-      </AnimatePresence>
-      <div id={hintId} aria-live="polite" className="min-h-6 text-xs">
+      </div>
+      <div id={hintId} aria-live="polite" className="min-h-7 space-y-1.5 text-xs">
         {problem || showSuggestion ? (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center">
-              <MailWarning aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{problem ? problem.message : say.typoMessage}</span>
-              {problem?.fix ? (
-                <button type="button" onClick={() => problem.fix && apply(problem.fix, email, problem.fix)} className={fixClass}>
+          <FieldNotice
+            state="warning"
+            icon={<MailWarning />}
+            action={
+              problem?.fix ? (
+                <button type="button" onClick={() => problem.fix && apply(problem.fix, email, problem.fix)} className={fieldFixClass}>
                   {problem.fixLabel}
                 </button>
               ) : suggestion ? (
                 <span className="flex items-center gap-1">
-                  <button type="button" onClick={() => apply(fixedEmail, `@${typedDomain}`, `@${suggestion}`)} aria-label={fill(say.useLabel, { email: fixedEmail })} className={fixClass}>
+                  <button type="button" onClick={() => apply(fixedEmail, `@${typedDomain}`, `@${suggestion}`)} aria-label={fill(say.useLabel, { email: fixedEmail })} className={fieldFixClass}>
                     <span>
                       {say.useShort} @<Highlighted typed={typedDomain} suggestion={suggestion} />
                     </span>
@@ -322,31 +345,34 @@ export function EmailInput({
                     }}
                     aria-label={say.keepLabel}
                     title={say.keepLabel}
-                    className="grid size-6 place-items-center rounded-md transition-colors hover:bg-amber-500/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    className="grid size-7 place-items-center rounded-md outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   >
                     <X aria-hidden className="size-3.5" />
                   </button>
                 </span>
-              ) : null}
-            </span>
-          </p>
-        ) : fixed ? null : hint ? (
-          <p className="py-1 text-muted-foreground">{hint}</p>
+              ) : undefined
+            }
+          >
+            {problem ? (
+              problem.message
+            ) : suggestion ? (
+              <>
+                <DomainTiles typed={typedDomain} suggestion={suggestion} />
+                <span className="sr-only">
+                  {say.typoMessage} {typedDomain} to {suggestion}
+                </span>
+              </>
+            ) : (
+              say.typoMessage
+            )}
+          </FieldNotice>
+        ) : showFixed && fixed ? (
+          <FieldNotice state="passed" icon={<Check />}>
+            <span className="[overflow-wrap:anywhere]">{fill(say.fixedText, { from: fixed.from, to: fixed.to })}</span>
+          </FieldNotice>
+        ) : hint ? (
+          <p className="px-0.5 py-1 text-muted-foreground">{hint}</p>
         ) : null}
-        <AnimatePresence>
-          {fixed && !problem && !showSuggestion && (
-            <motion.p
-              key="fixed"
-              initial={reduce ? false : { opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="flex items-center gap-1.5 py-1 text-emerald-700 dark:text-emerald-400"
-            >
-              <Check aria-hidden className="size-3.5 shrink-0" />
-              <span className="[overflow-wrap:anywhere]">{fill(say.fixedText, { from: fixed.from, to: fixed.to })}</span>
-            </motion.p>
-          )}
-        </AnimatePresence>
       </div>
     </div>
   )

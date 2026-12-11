@@ -36,6 +36,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Cheque bounced as expired or post-dated",
   "mistakes": [
     "cheque validity 3 months",

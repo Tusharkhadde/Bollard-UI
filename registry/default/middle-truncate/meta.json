@@ -17,6 +17,9 @@
     "Copy puts the full value on the clipboard, not the ellipsis"
   ],
   "dependencies": [],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Picked the wrong file by prefix",
   "mistakes": [
     "truncated wallet address",

@@ -6,6 +6,7 @@ import * as React from "react"
 import { Globe, Link, LoaderCircle, Lock, TriangleAlert, Users } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface VisibilityOption {
   value: string
@@ -156,9 +157,10 @@ export function VisibilityPicker({
 
   const delta = target?.reach !== undefined && current.reach !== undefined ? target.reach - current.reach : undefined
 
+  const uiState = mapFieldState({ warning: true })
   return (
     <div
-      data-slot="visibility-picker"
+      data-slot="visibility-picker" data-ui-state={uiState}
       className={cn("w-full max-w-md space-y-3", className)}
       onKeyDown={(event) => {
         onKeyDown?.(event)
@@ -166,6 +168,15 @@ export function VisibilityPicker({
       }}
       {...props}
     >
+      <div data-slot="visibility-picker-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · who can see this" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · the audience you pick" />
+          <BlastRadiusChip tone="warning" label="Time · until you change it" />
+        </div>
+        <ConsequenceSentence state="warning">A wider audience sees this immediately.</ConsequenceSentence>
+      </div>
       <span id={`${id}-label`} className="block text-sm font-medium">
         {label}
       </span>

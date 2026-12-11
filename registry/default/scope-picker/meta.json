@@ -23,6 +23,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "API key with admin powers leaks",
   "mistakes": [
     "api key too many permissions",

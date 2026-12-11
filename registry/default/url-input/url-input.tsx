@@ -6,6 +6,7 @@ import * as React from "react"
 import { Lock, LockOpen, Scissors, ShieldAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Query parameters that only exist to track who clicked. `*` matches a prefix. */
 export const DEFAULT_TRACKING_PARAMS = [
@@ -210,15 +211,18 @@ export interface UrlInputProps
   messages?: Partial<typeof URL_INPUT_MESSAGES>
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400 data-danger:border-red-500 dark:data-danger:border-red-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = fieldControlClass
+const fixClass = fieldFixClass
 
 function Line({ icon: Icon, tone, children }: { icon: React.ElementType; tone: "muted" | "warn" | "danger"; children: React.ReactNode }) {
-  const color = { muted: "text-muted-foreground", warn: "text-amber-700 dark:text-amber-400", danger: "text-red-700 dark:text-red-400" }[tone]
+  if (tone !== "muted")
+    return (
+      <FieldNotice state={tone === "danger" ? "failed" : "warning"} icon={<Icon />}>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">{children}</span>
+      </FieldNotice>
+    )
   return (
-    <p className={cn("flex gap-1.5", color)}>
+    <p className="flex gap-1.5 text-muted-foreground">
       <span className="flex h-6 shrink-0 items-center"><Icon aria-hidden className="size-3.5" /></span>
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 [&>span]:py-1">{children}</span>
     </p>
@@ -278,8 +282,10 @@ export function UrlInput({
     return clean.href
   }
 
+  const uiState = mapFieldState({ failed: danger, warning: !!warning })
+
   return (
-    <div data-slot="url-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="url-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
       <input
         id={inputId}
@@ -295,6 +301,7 @@ export function UrlInput({
         aria-invalid={danger || !!error || undefined}
         data-warning={warning ? "" : undefined}
         data-danger={danger ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         onChange={(event) => update(event.target.value)}
         onPaste={(event) => {
           onPaste?.(event)
@@ -331,6 +338,7 @@ export function UrlInput({
         {url && result.credentials && (
           <Line icon={ShieldAlert} tone="danger">
             <span>{fill(t.credentials, { login: result.credentials, host })}</span>
+            <BlastRadiusChip label={`${t.opens} ${host}`} tone="failed" className="font-mono" />
             <button type="button" className={fixClass} onClick={() => update(withoutLogin())}>
               {fill(t.removeLogin, { login: result.credentials })}
             </button>
@@ -343,6 +351,7 @@ export function UrlInput({
                 ? fill(t.lookalike, { imitates: result.imitates, letters: result.oddLetters.join(", ") })
                 : fill(t.international, { host: result.unicodeHost })}
             </span>
+            {result.imitates && <BlastRadiusChip label={`${t.opens} ${result.unicodeHost}`} tone="failed" className="font-mono" />}
           </Line>
         )}
         {result.tldFix && (

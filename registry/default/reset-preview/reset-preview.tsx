@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArrowRight, Download, LoaderCircle, RotateCcw, TriangleAlert, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface ResetSetting {
   key: string
@@ -154,7 +155,7 @@ export function ResetPreview({
   if (undo && onUndo) {
     const count = Object.keys(undo).length
     return (
-      <div data-slot="reset-preview" data-state="reset" role="status" className={cn("relative w-full max-w-lg overflow-hidden rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+      <div data-slot="reset-preview" data-state="reset" data-ui-state={mapFieldState({ warning: true })} role="status" className={cn("relative w-full max-w-lg overflow-hidden rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
         <style>{`@keyframes cui-reset-preview-drain{from{transform:scaleX(1)}to{transform:scaleX(0)}}`}</style>
         <div className="flex items-center gap-3">
           <RotateCcw aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -177,11 +178,12 @@ export function ResetPreview({
   }
 
   return (
-    <div data-slot="reset-preview" role="group" aria-labelledby={titleId} className={cn("w-full max-w-lg space-y-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5", className)} {...props}>
+    <div data-slot="reset-preview" data-ui-state={mapFieldState({ pending, warning: changed.length > 0 })} role="group" aria-labelledby={titleId} className={cn("w-full max-w-lg space-y-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5", className)} {...props}>
       <div>
         <h3 id={titleId} className="font-medium">
           {changed.length ? title(changed.length) : nothingText}
         </h3>
+        <BlastRadiusChip tone={changed.length ? "warning" : "neutral"} label={changed.length ? `${changed.length} customized` : "Nothing customized"} className="mt-1" />
         {changed.length > 0 && atDefault > 0 && <p className="mt-1 text-xs text-muted-foreground">{atDefaultText(atDefault)}</p>}
       </div>
 

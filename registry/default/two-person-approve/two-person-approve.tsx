@@ -3,9 +3,10 @@
 // Bollard UI — two-person-approve · MIT licence · https://bollard-ui.vercel.app/components/two-person-approve
 
 import * as React from "react"
-import { Check, Clock, LoaderCircle, ShieldCheck, TriangleAlert, UserX, X } from "lucide-react"
+import { Check, Clock, LoaderCircle, ShieldCheck, UserX, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, RadiusDiff, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface Person {
   id: string
@@ -83,6 +84,11 @@ export interface TwoPersonApproveProps extends Omit<React.ComponentProps<"sectio
   cannotApproveSrText?: string
   /** Text on the requester chip. */
   requesterText?: string
+  /** Blast-radius chip: what approving does. */
+  runsText?: string
+  /** Labels of the reviewed / current fingerprint comparison shown after a change. */
+  sealReviewedLabel?: string
+  sealNowLabel?: string
 }
 
 /**
@@ -110,6 +116,9 @@ export function TwoPersonApprove({
   changedSrText = "Changed: ",
   cannotApproveSrText = "cannot approve,",
   requesterText = "requester",
+  runsText = "Runs the moment it's approved",
+  sealReviewedLabel = "You reviewed",
+  sealNowLabel = "Would run now",
   className,
   ...props
 }: TwoPersonApproveProps) {
@@ -203,6 +212,7 @@ export function TwoPersonApprove({
         <div>
           <h3 id={`${id}-title`} className="text-sm font-semibold">{title}</h3>
           <p className="text-xs text-muted-foreground">Requested by {requester.name}</p>
+          {state === "pending" && <BlastRadiusChip tone="warning" label={runsText} className="mt-1.5" />}
         </div>
 
         <div className="grid gap-1.5">
@@ -228,17 +238,24 @@ export function TwoPersonApprove({
           </pre>
           <div aria-live="polite" id={`${id}-changed`}>
             {changed && !locked ? (
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-700 dark:text-amber-400">
-                <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-                <span className="min-w-0 flex-1">{fill(changedText, values)}</span>
-                <button
-                  type="button"
-                  onClick={() => setReviewed(plan)}
-                  className="inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
+              <div className="grid gap-1.5">
+                <RadiusDiff
+                  leftLabel={sealReviewedLabel}
+                  rightLabel={sealNowLabel}
+                  left={<span className="font-mono text-muted-foreground line-through">#{planFingerprint(reviewed)}</span>}
+                  right={<span className="font-mono font-medium text-amber-900 dark:text-amber-100">#{planFingerprint(plan)}</span>}
+                />
+                <FieldNotice
+                  state="warning"
+                  action={
+                    <button type="button" onClick={() => setReviewed(plan)} className={fieldFixClass}>
+                      {reviewedLabel}
+                    </button>
+                  }
                 >
-                  {reviewedLabel}
-                </button>
-              </p>
+                  {fill(changedText, values)}
+                </FieldNotice>
+              </div>
             ) : null}
           </div>
         </div>
@@ -259,12 +276,19 @@ export function TwoPersonApprove({
         </div>
 
         {outcome ? (
-          <p role="status" className={cn("flex items-center gap-2 text-sm font-medium", outcome.verdict === "approved" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400")}>
-            {outcome.verdict === "approved" ? <Check aria-hidden className="size-4" /> : <X aria-hidden className="size-4" />}
-            {outcome.verdict === "approved" ? approvedText : rejectedText}
-          </p>
+          <div role="status">
+            <FieldNotice
+              state={outcome.verdict === "approved" ? "passed" : "failed"}
+              icon={outcome.verdict === "approved" ? <Check /> : <X />}
+              className="text-sm font-medium"
+            >
+              {outcome.verdict === "approved" ? approvedText : rejectedText}
+            </FieldNotice>
+          </div>
         ) : expired ? (
-          <p role="status" className="text-sm text-muted-foreground">{fill(expiredText, values)}</p>
+          <div role="status">
+            <FieldNotice state="warning" icon={<Clock />} className="text-sm">{fill(expiredText, values)}</FieldNotice>
+          </div>
         ) : (
           <>
             {!blocked ? (
@@ -280,9 +304,9 @@ export function TwoPersonApprove({
                   onChange={(event) => setReason(event.target.value)}
                   className="min-h-16 w-full resize-y rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
                 />
-                <p id={`${id}-missing`} aria-live="polite" className="text-xs text-amber-700 empty:hidden dark:text-amber-400">
-                  {missing && !reason.trim() ? fill(reasonMissingText, values) : ""}
-                </p>
+                <div id={`${id}-missing`} aria-live="polite" className="empty:hidden">
+                  {missing && !reason.trim() ? <FieldNotice state="warning">{fill(reasonMissingText, values)}</FieldNotice> : null}
+                </div>
               </div>
             ) : null}
             <div className="flex flex-wrap items-center justify-end gap-2">

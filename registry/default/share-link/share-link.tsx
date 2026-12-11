@@ -6,6 +6,7 @@ import * as React from "react"
 import { Building2, Check, Copy, Globe, Link2Off, LoaderCircle, Lock, Timer, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type ShareAccess = "anyone" | "organization" | "invited"
 export type ShareRole = "view" | "comment" | "edit"
@@ -270,8 +271,18 @@ export function ShareLink({
     }
   }
 
+  const uiState = mapFieldState({ warning: !!widened, passed: !!copied && !widened })
   return (
-    <div data-slot="share-link" data-state={revoked ? "revoked" : expired ? "expired" : "active"} className={cn("@container grid w-full max-w-md gap-3 text-sm", className)} {...props}>
+    <div data-slot="share-link" data-ui-state={uiState} data-state={revoked ? "revoked" : expired ? "expired" : "active"} className={cn("@container grid w-full max-w-md gap-3 text-sm", className)} {...props}>
+      <div data-slot="share-link-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · anyone with the link" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · the shared item" />
+          <BlastRadiusChip tone="warning" label="Time · until you revoke it" />
+        </div>
+        <ConsequenceSentence state="warning">The link may grant more access than the current settings.</ConsequenceSentence>
+      </div>
       <div className="grid gap-1.5">
         <label htmlFor={id} className="w-fit font-medium">
           {label}

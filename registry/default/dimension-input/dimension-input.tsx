@@ -3,9 +3,10 @@
 // Bollard UI — dimension-input · MIT licence · https://bollard-ui.vercel.app/components/dimension-input
 
 import * as React from "react"
-import { ArrowLeftRight, Box, TriangleAlert } from "lucide-react"
+import { ArrowLeftRight, Box } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   AXES, DIMENSION_CATEGORIES, findDimensionIssue, formatOtherSystem, parseDimensions, volumeReadback,
   type Axis, type DimensionCategory, type DimensionIssue, type DimensionUnit, type Sides,
@@ -58,10 +59,8 @@ export interface DimensionInputProps extends Omit<React.ComponentProps<"fieldset
   messages?: Partial<typeof DIMENSION_MESSAGES>
 }
 
-const field =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-2 text-center text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fix =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const field = cn(fieldControlClass, "px-2 text-center tabular-nums")
+const fix = cn(fieldFixClass, "whitespace-nowrap")
 const toNumber = (s: string) => (s.trim() === "" ? NaN : Number(s.replace(",", ".")))
 
 /**
@@ -122,7 +121,7 @@ export function DimensionInput({
   const back = complete ? volumeReadback(sides, dims.unit, volumetricDivisor) : null
 
   return (
-    <fieldset data-slot="dimension-input" className={cn("grid w-full max-w-sm min-w-0 gap-1.5", className)} {...props}>
+    <fieldset data-slot="dimension-input" data-ui-state={mapFieldState({ warning: !!issue || zero, passed: !!back && !issue && !zero })} className={cn("grid w-full max-w-sm min-w-0 gap-1.5", className)} {...props}>
       <legend className="mb-1.5 text-sm font-medium">{label}</legend>
       <div className="grid grid-cols-[1fr_auto_1fr_auto_1fr_4.5rem] items-end gap-x-1.5 gap-y-1">
         {AXES.map((a, i) => (
@@ -161,23 +160,30 @@ export function DimensionInput({
       </div>
 
       <div id={`${id}-status`} aria-live="polite" className="grid min-h-6 gap-1 text-xs">
-        {zero && <p className="py-1 text-amber-700 dark:text-amber-400">{t.zero}</p>}
+        {zero && <FieldNotice state="warning">{t.zero}</FieldNotice>}
         {issue && (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{t.issue(issue)}</span>
-              {issue.kind === "unit" && <button type="button" onClick={() => update({ unit: issue.unit }, ["unit"])} className={fix}>{t.switchTo(issue.unit)}</button>}
-              {issue.kind === "digit" && (
-                <button type="button" onClick={() => update({ [issue.axis]: String(issue.fixValue) }, [issue.axis])} className={fix}>{t.use(issue.fixValue)}</button>
-              )}
-              {issue.kind === "order" && (
+          <FieldNotice
+            state="warning"
+            action={
+              issue.kind === "unit" ? <button type="button" onClick={() => update({ unit: issue.unit }, ["unit"])} className={fix}>{t.switchTo(issue.unit)}</button>
+              : issue.kind === "digit" ? <button type="button" onClick={() => update({ [issue.axis]: String(issue.fixValue) }, [issue.axis])} className={fix}>{t.use(issue.fixValue)}</button>
+              : issue.kind === "order" ? (
                 <button type="button" onClick={() => update({ w: String(issue.fix.w), h: String(issue.fix.h), d: String(issue.fix.d) }, AXES.filter((a) => issue.fix[a] !== sides[a]))} className={fix}>
                   <ArrowLeftRight aria-hidden className="size-3" /> {t.swap}
                 </button>
-              )}
-            </span>
-          </p>
+              ) : undefined
+            }
+          >
+            {t.issue(issue)}
+          </FieldNotice>
+        )}
+        {back && (
+          <RadiusDiff
+            leftLabel={dims.unit}
+            rightLabel="Other system"
+            left={<span className="font-mono tabular-nums">{AXES.map((a) => sides[a]).join(" × ")} {dims.unit}</span>}
+            right={<span className="font-mono tabular-nums">{formatOtherSystem(sides, dims.unit)}</span>}
+          />
         )}
         {back && (
           <div className="flex gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">

@@ -6,6 +6,14 @@ import * as React from "react"
 import { History, LoaderCircle, RotateCcw, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** One saved value of the field. */
 export interface FieldVersion {
@@ -185,8 +193,24 @@ export function FieldHistory({
 
   const older = history.slice(1, limit + 1)
 
-  return (
-    <div data-slot="field-history" data-state={recent ? "changed" : "idle"} className={cn("grid gap-2", className)} {...props}>
+    const uiState = mapFieldState({ pending: (Array.isArray(pending) ? pending.length > 0 : typeof pending === "number" ? pending > 0 : !!pending), failed: false, warning: (Array.isArray(open) ? open.length > 0 : typeof open === "number" ? open > 0 : !!open), passed: false })
+return (
+    <div data-ui-state={uiState} data-slot="field-history" data-state={recent ? "changed" : "idle"} className={cn("grid gap-2", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div className="flex min-h-6 items-center justify-between gap-2">
         <label htmlFor={htmlFor} className="text-sm leading-none font-medium">
           {label}

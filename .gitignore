@@ -6,3 +6,7 @@ next-env.d.ts
 .env*
 .DS_Store
 .checks/
+
+.tmp-field-hazard-tests/
+
+.tmp-swarm/

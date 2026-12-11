@@ -23,6 +23,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "npm publish shipped .env",
   "mistakes": [
     "npm published secrets",

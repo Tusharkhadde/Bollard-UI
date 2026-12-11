@@ -3,9 +3,10 @@
 // Bollard UI — llm-cost-estimate · MIT licence · https://bollard-ui.vercel.app/components/llm-cost-estimate
 
 import * as React from "react"
-import { Coins, Info, Loader2, PiggyBank, TriangleAlert } from "lucide-react"
+import { Coins, Info, Loader2, PiggyBank } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkRun, estimateCost, estimateTokens, priceFactor, type CostFinding, type ModelPrice } from "./cost"
 
 export { checkRun, estimateCost, estimateTokens, priceFactor, suggestMaxTokens, type CostEstimate, type CostFinding, type ModelPrice, type RunPlan } from "./cost"
@@ -44,6 +45,12 @@ export const LLM_COST_MESSAGES = {
   runAnyway: "Run anyway · ≈{cost}",
   requests: "{n} requests",
   request: "1 request",
+  radiusExpected: "≈{cost} expected",
+  radiusWorst: "up to {cost} worst case",
+  radiusFail: "{n} requests fail",
+  radiusBatch: "Results within 24 h",
+  consequenceWorst: "If every reply runs to the limit, this run bills {worst}: {factor}× the estimate.",
+  consequenceOverflow: "Every request in this run fails at {model}'s context window and nothing comes back.",
 }
 
 export type LlmCostMessages = typeof LLM_COST_MESSAGES
@@ -261,6 +268,9 @@ export function LlmCostEstimate({
   const field = "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30 aria-invalid:border-destructive"
   const small = "inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
   const reply = maxTokens ?? expectedOutputTokens ?? null
+  const overflow = findings.find((f): f is Extract<CostFinding, { kind: "contextOverflow" }> => f.kind === "contextOverflow")
+  const unbounded = findings.some((f) => f.kind === "noMaxTokens")
+  const spread = est && est.expected > 0 ? est.worst / est.expected : 1
   const outputText = est ? (expectedOutputTokens != null ? `≈${nf(est.outputTokens / Math.max(items, 1))}` : fill(t.outputUnknown, { output: nf(reply ?? model?.maxOutput ?? 0) })) : ""
 
   return (
@@ -318,6 +328,22 @@ export function LlmCostEstimate({
           </p>
         </div>
       )}
+      {est && model && (
+        <div data-slot="llm-cost-estimate-radius" className="space-y-1.5">
+          <div className="flex flex-wrap gap-1.5">
+            <BlastRadiusChip tone="neutral" label={items === 1 ? t.request : fill(t.requests, { n: nf(items) })} />
+            <BlastRadiusChip tone="neutral" label={fill(t.radiusExpected, { cost })} />
+            {est.worst > est.expected * 1.05 && <BlastRadiusChip tone={unbounded ? "failed" : "warning"} label={fill(t.radiusWorst, { cost: money(est.worst) })} />}
+            {overflow?.inputAlone && <BlastRadiusChip tone="failed" label={fill(t.radiusFail, { n: nf(items) })} />}
+            {batch && <BlastRadiusChip tone="neutral" label={t.radiusBatch} />}
+          </div>
+          {overflow?.inputAlone ? (
+            <ConsequenceSentence state="failed">{fill(t.consequenceOverflow, { model: model.label })}</ConsequenceSentence>
+          ) : unbounded && spread >= 2 ? (
+            <ConsequenceSentence state="failed">{fill(t.consequenceWorst, { worst: money(est.worst), factor: spread >= 100 ? nf(spread) : spread.toFixed(spread < 20 ? 1 : 0) })}</ConsequenceSentence>
+          ) : null}
+        </div>
+      )}
       <span aria-live="polite" className="sr-only">{announcement}</span>
       {findings.length > 0 && (
         <ul className="space-y-2">
@@ -326,15 +352,37 @@ export function LlmCostEstimate({
             const info = f.kind === "stalePrices"
             const tip = f.kind === "batchSaving"
             const descId = `${id}-f${index}`
+            if (!info && !tip)
+              return (
+                <li key={f.kind} data-finding>
+                  <FieldNotice
+                    state={f.kind === "contextOverflow" ? "failed" : "warning"}
+                    action={
+                      <span className="flex flex-wrap gap-1.5">
+                        {fix && (
+                          <button type="button" aria-describedby={descId} onClick={() => { fix.run(); focusAfter(index) }} className={fieldFixClass}>
+                            {fix.label}
+                          </button>
+                        )}
+                        <button type="button" aria-describedby={descId} onClick={() => { setKept((k) => new Set(k).add(f.kind)); focusAfter(index) }} className={cn(small, "h-7 text-muted-foreground hover:bg-accent hover:text-foreground")}>
+                          {t.keep}
+                        </button>
+                      </span>
+                    }
+                  >
+                    <span id={descId}>{describe(f)}</span>
+                  </FieldNotice>
+                </li>
+              )
             return (
-              <li key={f.kind} data-finding className={cn("flex gap-1.5 text-xs", info ? "text-muted-foreground" : tip ? "text-emerald-800 dark:text-emerald-300" : "text-amber-700 dark:text-amber-400")}>
-                {info ? <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" /> : tip ? <PiggyBank aria-hidden className="mt-0.5 size-3.5 shrink-0" /> : <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />}
+              <li key={f.kind} data-finding className={cn("flex gap-1.5 text-xs", info ? "text-muted-foreground" : "text-emerald-800 dark:text-emerald-300")}>
+                {info ? <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" /> : <PiggyBank aria-hidden className="mt-0.5 size-3.5 shrink-0" />}
                 <div className="min-w-0 flex-1 space-y-1">
                   <p id={descId} className="break-words">{describe(f)}</p>
                   {!info && (
                     <div className="flex flex-wrap gap-2">
                       {fix && (
-                        <button type="button" aria-describedby={descId} onClick={() => { fix.run(); focusAfter(index) }} className={cn(small, tip ? "border border-emerald-600/40 text-emerald-900 hover:bg-emerald-500/10 dark:text-emerald-200" : "border border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200")}>
+                        <button type="button" aria-describedby={descId} onClick={() => { fix.run(); focusAfter(index) }} className={cn(small, "border border-emerald-600/40 text-emerald-900 hover:bg-emerald-500/10 dark:text-emerald-200")}>
                           {fix.label}
                         </button>
                       )}

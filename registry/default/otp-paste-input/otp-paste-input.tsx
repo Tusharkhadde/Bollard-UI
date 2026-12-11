@@ -6,6 +6,7 @@ import * as React from "react"
 import { MessageSquareCode, MessageSquareWarning } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const CODE_WORDS = /\b(code|otp|passcode|pin|password|verification|verify|one[- ]time|2fa|login|sign[- ]?in)\b|कोड|ओटीपी/i
 const NOT_A_CODE = /(\b(a\/?c|acct|account|card|ending|order|ref|txn|ticket|id|no|call|ph|phone|tel|rs|inr|usd)\.?|[+#₹$€£x*]|\d[:./])\s*$/i
@@ -132,9 +133,10 @@ export function OtpPasteInput({
   const active = Math.min(code.length, length - 1)
   const complete = code.length === length
   const warn = notice?.tone === "warn"
+  const uiState = mapFieldState({ warning: warn })
 
   return (
-    <div data-slot="otp-paste-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="otp-paste-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
@@ -144,9 +146,9 @@ export function OtpPasteInput({
             <div
               key={i}
               className={cn(
-                "grid h-9 w-9 min-w-0 shrink place-items-center rounded-md border bg-transparent font-mono text-base font-semibold tabular-nums shadow-xs transition-[color,box-shadow] sm:w-10 dark:bg-input/30",
-                warn && "border-amber-500 dark:border-amber-400",
-                complete && "border-emerald-500/70 dark:border-emerald-400/70",
+                "grid h-9 w-9 min-w-0 shrink place-items-center rounded-lg border bg-transparent font-mono text-base font-semibold tabular-nums shadow-xs transition-[color,box-shadow] sm:w-10 dark:bg-input/30",
+                warn && "border-amber-500/70 dark:border-amber-400/70",
+                complete && "border-emerald-500/55 dark:border-emerald-400/55",
                 focused && i === active && "border-ring ring-[3px] ring-ring/50",
                 disabled && "opacity-50"
               )}
@@ -193,8 +195,12 @@ export function OtpPasteInput({
         />
       </div>
       <div id={`${inputId}-notice`} aria-live="polite" className="min-h-6 text-xs">
-        {notice || hint ? (
-          <p className={cn("flex gap-1.5", warn ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
+        {warn ? (
+          <FieldNotice state="warning" icon={<MessageSquareWarning />}>
+            {notice.text}
+          </FieldNotice>
+        ) : notice || hint ? (
+          <p className="flex gap-1.5 text-muted-foreground">
             {notice && (
               <span className="flex h-6 shrink-0 items-center">
                 {warn ? <MessageSquareWarning aria-hidden className="size-3.5" /> : <MessageSquareCode aria-hidden className="size-3.5" />}
