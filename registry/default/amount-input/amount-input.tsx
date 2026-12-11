@@ -77,6 +77,65 @@ export interface AmountWordsParts {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
+/** Right-aligned digits. Extra zeros (positive) are the last columns of the typed row. */
+function PlaceCompare({ typed, usual, extra }: { typed: number; usual: number; extra: number }) {
+  const left = String(typed).split("")
+  const right = String(usual).split("")
+  const width = Math.max(left.length, right.length)
+  const padEnd = (digits: string[]) => digits.concat(Array.from({ length: width - digits.length }, () => ""))
+  const typedCells = padEnd(left)
+  const usualCells = padEnd(right)
+  // Left-align so an extra or missing zero sits in the last columns, not a matching digit.
+  const mark =
+    extra > 0
+      ? (index: number) => index >= left.length - extra && typedCells[index] !== ""
+      : (index: number) => index >= right.length + extra && usualCells[index] !== ""
+
+  return (
+    <>
+      <style>{`
+        @keyframes bollard-amount-digit-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes bollard-amount-zero-catch { 0% { opacity: 0; transform: translateY(8px) scale(.8); } 65% { opacity: 1; transform: translateY(-2px) scale(1.08); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+        @media (prefers-reduced-motion: no-preference) {
+          [data-amount-digit] { animation: bollard-amount-digit-in 360ms cubic-bezier(.16,1,.3,1) both; }
+          [data-amount-extra-zero] { animation: bollard-amount-zero-catch 520ms cubic-bezier(.16,1,.3,1) both; }
+        }
+      `}</style>
+      <div className="grid gap-1 font-mono text-sm tabular-nums" aria-hidden>
+        {[
+          ["Typed", typedCells, true],
+          ["Usual", usualCells, false],
+        ].map(([label, cells, isTyped]) => (
+          <div key={label as string} className="grid grid-cols-[3.25rem_1fr] items-center gap-2">
+            <span className="font-sans text-[11px] text-muted-foreground">{label as string}</span>
+            <span className="flex gap-1">
+              {(cells as string[]).map((digit, index) => {
+                const extraZero = Boolean(digit === "0" && isTyped && mark(index))
+                return (
+                  <span
+                    key={`${label}-${index}`}
+                    data-amount-digit={digit !== "" ? "" : undefined}
+                    data-amount-extra-zero={extraZero ? "" : undefined}
+                    style={{ animationDelay: `${index * 42}ms` }}
+                    className={cn(
+                      "grid h-7 w-6 place-items-center rounded-sm",
+                      digit === "" && "text-transparent",
+                      digit !== "" && isTyped && mark(index) && "bg-amber-500/25 text-amber-950 dark:text-amber-100",
+                      digit !== "" && !isTyped && mark(index) && "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {digit || "0"}
+                  </span>
+                )
+              })}
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
 /** Turns typed or pasted text into a plain "1234.5" string using the locale's decimal mark. */
 export function normalizeAmount(text: string, decimal: string, fraction: number, maxDigits = 15) {
   const [head = "", ...rest] = text.replace(new RegExp(`[^\\d${escape(decimal)}]`, "g"), "").split(decimal)
