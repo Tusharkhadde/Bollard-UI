@@ -6,6 +6,14 @@ import * as React from "react"
 import { Check, CircleX, Plus, Timer, TriangleAlert, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { anchor, escapeDots, findBacktrackingRisk, findGreedyDot, findUnescapedDots, isAnchored, runRegex, type MatchResult } from "./regex-analyze"
 
 export { anchor, escapeDots, findBacktrackingRisk, findGreedyDot, findUnescapedDots, isAnchored, runRegex } from "./regex-analyze"
@@ -78,8 +86,7 @@ export interface RegexFieldProps extends Omit<React.ComponentProps<"div">, "defa
   messages?: Partial<RegexFieldMessages>
 }
 
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 const box = "rounded-md border shadow-xs transition-[color,box-shadow] dark:bg-input/30 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
 const keyframes = `@keyframes cui-regex-field-mark{0%{background-color:transparent}100%{}}`
 
@@ -242,8 +249,24 @@ export function RegexField({
   const timedOut = main?.some((r) => r === "timeout")
   const greedyBites = greedy && current?.lazy && main?.some((r, i) => JSON.stringify(r) !== JSON.stringify(current.lazy![i]))
 
-  return (
-    <div data-slot="regex-field" className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
+    const uiState = mapFieldState({ failed: !!timedOut, warning: !!partial || !!greedyBites, passed: !!pattern.trim() && !timedOut && !partial && !greedyBites })
+return (
+    <div data-ui-state={uiState} data-slot="regex-field" className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <style>{keyframes}</style>
       <label htmlFor={fieldId} className="w-fit text-sm font-medium">{t.label}</label>
       <div className={cn("flex h-9 items-center bg-transparent font-mono text-sm", box, error && "border-destructive", !error && (risk || dots.length || partial || greedyBites) && "border-amber-500 dark:border-amber-400")}>

@@ -3,9 +3,10 @@
 // Bollard UI — force-push-confirm · MIT licence · https://bollard-ui.vercel.app/components/force-push-confirm
 
 import * as React from "react"
-import { Check, Copy, GitBranch, Loader2, Lock, TriangleAlert } from "lucide-react"
+import { Check, Copy, GitBranch, Loader2, Lock } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldHazardStatus, FieldNotice, IrreversibilityMeter } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { commitAge, isFullSha, leaseCommand, reviewForcePush, typedBranchMatches, type ForcePushInput } from "./force-push"
 
 export { commitAge, isFullSha, leaseCommand, matchBranch, reviewForcePush, typedBranchMatches, type ForcePushInput, type ForcePushReview, type PushIdentity, type RemoteCommit } from "./force-push"
@@ -39,6 +40,9 @@ export const FORCE_PUSH_MESSAGES = {
   confirm: "Force push",
   confirmLease: "Force push with lease",
   pending: "Pushing…",
+  lostChip: "Lost from {remote}: {count}",
+  peopleChip: "Also hits {people}",
+  recoverability: "How hard to get back",
 }
 
 export type ForcePushMessages = typeof FORCE_PUSH_MESSAGES
@@ -154,7 +158,8 @@ export function ForcePushConfirm({
     }
   }
 
-  const tone = danger ? "border-red-500/30 bg-red-500/5 text-red-800 dark:text-red-300" : review.level === "own" ? "border-amber-500/30 bg-amber-500/5 text-amber-800 dark:text-amber-300" : "border-emerald-500/30 bg-emerald-500/5 text-emerald-800 dark:text-emerald-300"
+  const state = danger ? "failed" : review.level === "own" ? "warning" : "passed"
+  const loss = review.level === "none" ? 0 : Math.min(1, (review.level === "others" ? 0.8 : 0.5) + (lease ? 0 : 0.15) + (review.isProtected ? 0.05 : 0))
   const button = "inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
 
   return (
@@ -171,12 +176,19 @@ export function ForcePushConfirm({
       </div>
 
       <div className="space-y-3 px-4 py-3">
-        <p className={cn("flex gap-2 rounded-md border p-3 font-medium", tone)}>
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <span className="min-w-0">{fill(t[review.level], values)}</span>
-        </p>
-        {review.isProtected && <p className="text-xs text-muted-foreground">{fill(t.protectedNote, values)}</p>}
-        {movedTo && <p className="flex gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-300"><TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />{fill(t.moved, values)}</p>}
+        <FieldHazardStatus state={state} title={fill(t[review.level], values)}>
+          {review.lost.length > 0 && (
+            <div className="mt-1.5 grid gap-2">
+              <div className="flex flex-wrap gap-1">
+                <BlastRadiusChip tone={danger ? "failed" : "warning"} label={fill(t.lostChip, values)} />
+                {review.others.length > 0 && people && <BlastRadiusChip tone="failed" label={fill(t.peopleChip, values)} className="whitespace-normal" />}
+              </div>
+              <IrreversibilityMeter value={loss} label={t.recoverability} />
+            </div>
+          )}
+        </FieldHazardStatus>
+        {review.isProtected && <FieldNotice state="warning" icon={<Lock />}>{fill(t.protectedNote, values)}</FieldNotice>}
+        {movedTo && <FieldNotice state="warning">{fill(t.moved, values)}</FieldNotice>}
 
         {review.lost.length > 0 && (
           <ul aria-label={t.listLabel} className="divide-y rounded-md border">
@@ -187,13 +199,13 @@ export function ForcePushConfirm({
                 <li key={c.sha} className={cn("grid gap-0.5 px-3 py-2", theirs && "bg-red-500/5")}>
                   <div className="flex min-w-0 items-baseline gap-2">
                     <code className="shrink-0 font-mono text-xs text-muted-foreground">{short(c.sha)}</code>
-                    <span className="min-w-0 flex-1 truncate" title={String(c.message ?? "")}>{String(c.message ?? "").split(/\r?\n/)[0]}</span>
+                    <span className="min-w-0 flex-1 truncate line-through decoration-red-500/50" title={String(c.message ?? "")}>{String(c.message ?? "").split(/\r?\n/)[0]}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                     <span className={cn(theirs && "font-medium text-red-700 dark:text-red-300")}>{c.author.name}</span>
                     {coauthors.length > 0 && <span>{fill(t.coAuthored, { people: coauthors.join(", ") })}</span>}
                     {now !== undefined && commitAge(c.date, now, locale) && <span>{commitAge(c.date, now, locale)}</span>}
-                    {theirs && <span className="rounded border border-red-500/30 px-1 text-[11px] font-medium text-red-700 dark:text-red-300">{t.notYours}</span>}
+                    {theirs && <BlastRadiusChip tone="failed" label={t.notYours} />}
                   </div>
                 </li>
               )
@@ -212,7 +224,13 @@ export function ForcePushConfirm({
             <input type="checkbox" checked={lease} onChange={(e) => setLease(e.target.checked)} aria-describedby={`${id}-lease`} className="mt-0.5 size-4 shrink-0 accent-primary" />
             <span className="min-w-0 break-words">{fill(isFullSha(remoteSha) ? t.lease : t.leaseNoSha, values)}</span>
           </label>
-          <p id={`${id}-lease`} className={cn("pl-6 text-xs", lease ? "text-muted-foreground" : "font-medium text-amber-800 dark:text-amber-300")}>{!lease ? t.noLease : pinned ? t.leaseHint : `${t.leaseHint} ${t.leaseHintNoSha}`}</p>
+          <div id={`${id}-lease`} className="pl-6">
+            {lease ? (
+              <p className="text-xs text-muted-foreground">{pinned ? t.leaseHint : `${t.leaseHint} ${t.leaseHintNoSha}`}</p>
+            ) : (
+              <FieldNotice state="warning">{t.noLease}</FieldNotice>
+            )}
+          </div>
           <div className="flex items-start gap-2 rounded-md bg-muted px-3 py-2">
             <code className="min-w-0 flex-1 font-mono text-xs [overflow-wrap:anywhere]">{command}</code>
             <button type="button" onClick={copy} aria-label={copied ? t.copied : t.copy} className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -239,7 +257,11 @@ export function ForcePushConfirm({
               placeholder={branch}
               className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground/60 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
             />
-            {otherTyped && <p id={`${id}-other`} className="flex gap-1.5 text-xs text-destructive"><TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />{fill(t.typeOther, { ...values, typed: otherTyped })}</p>}
+            {otherTyped && (
+              <div id={`${id}-other`}>
+                <FieldNotice state="failed">{fill(t.typeOther, { ...values, typed: otherTyped })}</FieldNotice>
+              </div>
+            )}
           </div>
         )}
       </div>

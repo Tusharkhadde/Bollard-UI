@@ -6,6 +6,7 @@ import * as React from "react"
 import { CalendarClock, CircleCheck, Hourglass, Lock } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 type When = Date | string | number
 export type MaintenancePhase = "scheduled" | "soon" | "active" | "over"
@@ -128,10 +129,11 @@ export function MaintenanceWindow({
   const progress = now === undefined ? 0 : phase === "active" ? (now - ms(start)) / (ms(end) - ms(start)) : 1 - (ms(start) - now) / (soonMinutes * 60_000)
   const warning = phase === "soon" || phase === "active"
   const Icon = phase === "active" ? Lock : phase === "soon" ? Hourglass : CalendarClock
+  const uiState = mapFieldState({ failed: phase === "active" && hasUnsavedChanges, warning, passed: phase === "over" })
 
   return (
     <MaintenanceContext.Provider value={now === undefined ? null : { start, end, now, phase, endTime }}>
-      <div data-slot="maintenance-window" data-phase={phase} className={cn("grid gap-3", className)} {...props}>
+      <div data-slot="maintenance-window" data-phase={phase} data-ui-state={uiState} className={cn("grid gap-3", className)} {...props}>
         {now !== undefined && !(phase === "over" && (!sawWindow || dismissed)) && (
           <div
             role="status"
@@ -144,9 +146,18 @@ export function MaintenanceWindow({
             <div className={bar}>
               {phase === "over" ? <CircleCheck aria-hidden className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 : <Icon aria-hidden className={cn("size-4 shrink-0", warning ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")} />}
-              <p className="min-w-0 flex-1 basis-56 font-medium tabular-nums">
-                {fill(phase === "active" ? activeText : phase === "soon" ? soonText : phase === "over" ? overText : scheduledText, values)}
-              </p>
+              <div className="min-w-0 flex-1 basis-56">
+                <p className="font-medium tabular-nums">
+                  {fill(phase === "active" ? activeText : phase === "soon" ? soonText : phase === "over" ? overText : scheduledText, values)}
+                </p>
+                <div data-slot="maintenance-window-radius" className="mt-1.5 flex flex-wrap gap-1.5">
+                  <BlastRadiusChip tone="neutral" label="People · everyone in this form" />
+                  <BlastRadiusChip tone={hasUnsavedChanges && phase === "active" ? "failed" : "neutral"} label={hasUnsavedChanges ? "Money · unsaved changes stay in this tab" : "Money · nothing unsaved"} />
+                  <BlastRadiusChip tone={phase === "active" ? "warning" : "neutral"} label={`Env · ${phase}`} />
+                  <BlastRadiusChip tone={warning ? "warning" : "neutral"} label={`Time · ${values.countdown || values.window}`} />
+                </div>
+                {warning && <ConsequenceSentence className="mt-1" state={phase === "active" ? "failed" : "warning"}>{fill(phase === "active" ? activeText : soonText, values)}</ConsequenceSentence>}
+              </div>
               {phase === "over" && (
                 <button type="button" onClick={() => setDismissed(true)} className="inline-flex h-8 shrink-0 items-center rounded-md border border-emerald-700/25 px-3 text-sm font-medium transition-colors hover:bg-emerald-500/15 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-emerald-300/25">
                   {dismissLabel}

@@ -4,10 +4,10 @@
 
 import * as React from "react"
 import { isSupportedCountry, parsePhoneNumberFromString, type CountryCode, type NumberType } from "libphonenumber-js/max"
-import { Check, ChevronDown, TriangleAlert, WandSparkles } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { Check, ChevronDown, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { PHONE_COUNTRIES, type PhoneCountry, type PhoneCountryCode } from "./phone-countries"
 
@@ -194,7 +194,8 @@ export interface PhoneInputProps<C extends string = PhoneCountryCode>
 }
 
 const groupClass =
-  "flex h-9 w-full min-w-0 rounded-md border bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
+  "flex h-9 w-full min-w-0 rounded-lg border bg-transparent shadow-xs transition-[color,box-shadow,border-color] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30 data-[state=warning]:border-amber-500/70 dark:data-[state=warning]:border-amber-400/70"
+const enter = "transition-[opacity,translate] duration-150 starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none"
 
 /** Country names in `locale`, falling back to the table's own name. */
 function useCountryTable<C extends string>(countries: PhoneCountryList<C> | undefined, locale: string | undefined) {
@@ -248,7 +249,6 @@ export function PhoneInput<C extends string = PhoneCountryCode>({
   "aria-describedby": describedBy,
   ...props
 }: PhoneInputProps<C>) {
-  const reduce = useReducedMotion()
   const say = { ...PHONE_MESSAGES, ...messages }
   const table = useCountryTable(countries, locale)
   const normalize = (raw: string, selected: C) => normalizePhone(raw, selected, messages, table)
@@ -303,23 +303,16 @@ export function PhoneInput<C extends string = PhoneCountryCode>({
           : wrongLine && kind
             ? say.notMobile(kind)
             : false
-  const reveal = reduce
-    ? { initial: false, animate: { opacity: 1 }, exit: { opacity: 0 } }
-    : {
-        initial: { opacity: 0, height: 0, y: -4 },
-        animate: { opacity: 1, height: "auto", y: 0 },
-        exit: { opacity: 0, height: 0 },
-        transition: { type: "spring", stiffness: 420, damping: 34 },
-      } as const
+  const uiState = mapFieldState({ warning: !!warning })
 
   const option = (code: C, key = code as string) => (
     <option key={key} value={code}>{`${table[code].name} +${table[code].dial}`}</option>
   )
 
   return (
-    <div data-slot="phone-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="phone-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
-      <div className={groupClass} data-warning={warning ? "" : undefined}>
+      <div className={groupClass} data-warning={warning ? "" : undefined} data-state={warning ? "warning" : undefined}>
         {/* The native select keeps mobile pickers and type-to-find; the visible face stays a compact "IN +91". */}
         <div className="relative flex shrink-0 items-center gap-1 rounded-l-md border-r pr-1.5 pl-2.5 text-sm has-[select:focus-visible]:bg-accent">
           <span aria-hidden className="font-medium">{result.country}</span>
@@ -365,33 +358,25 @@ export function PhoneInput<C extends string = PhoneCountryCode>({
         />
       </div>
       <div id={`${inputId}-hint`} aria-live="polite" className="min-h-6 overflow-hidden text-xs">
-        <AnimatePresence initial={false}>
-          {result.e164 && (
-            <motion.p key="saves" {...reveal} className={cn("flex flex-wrap items-center gap-x-1.5 py-1", details.valid === false || warning ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
-              <Check aria-hidden className="size-3.5 shrink-0" />
-              {savesAsLabel}
-              <motion.span layout={!reduce} className="font-mono font-semibold">+{current.dial} {formatNational(result.national, current.groups)}</motion.span>
-              <span className="text-muted-foreground">({current.name}{kind ? ` · ${kind}` : ""})</span>
-            </motion.p>
-          )}
-          {warning && (
-            <motion.p key={`warn-${warning}`} {...reveal} className="flex gap-1.5 py-1 text-amber-700 dark:text-amber-400">
-              <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-              <span>{warning}</span>
-            </motion.p>
-          )}
-          {notes.map((note, index) => (
-            <motion.p
-              key={note}
-              {...reveal}
-              transition={reduce ? undefined : { type: "spring", stiffness: 420, damping: 34, delay: index * 0.06 }}
-              className="flex gap-1.5 py-0.5 text-muted-foreground"
-            >
-              <WandSparkles aria-hidden className="mt-px size-3.5 shrink-0" />
-              <span>{note}</span>
-            </motion.p>
-          ))}
-        </AnimatePresence>
+        {result.e164 && (
+          <p key="saves" className={cn("flex flex-wrap items-center gap-x-1.5 py-1", enter, details.valid === false || warning ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
+            <Check aria-hidden className="size-3.5 shrink-0" />
+            {savesAsLabel}
+            <span className="font-mono font-semibold">+{current.dial} {formatNational(result.national, current.groups)}</span>
+            <span className="text-muted-foreground">({current.name}{kind ? ` · ${kind}` : ""})</span>
+          </p>
+        )}
+        {warning && (
+          <FieldNotice key={`warn-${warning}`} state="warning" className={enter}>
+            {warning}
+          </FieldNotice>
+        )}
+        {notes.map((note) => (
+          <p key={note} className={cn("flex gap-1.5 py-0.5 text-muted-foreground", enter)}>
+            <WandSparkles aria-hidden className="mt-px size-3.5 shrink-0" />
+            <span>{note}</span>
+          </p>
+        ))}
         {!text && hint && <p className="py-1 text-muted-foreground">{hint}</p>}
       </div>
     </div>

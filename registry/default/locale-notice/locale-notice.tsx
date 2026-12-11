@@ -3,9 +3,10 @@
 // Bollard UI — locale-notice · MIT licence · https://bollard-ui.vercel.app/components/locale-notice
 
 import * as React from "react"
-import { Globe, TriangleAlert, X } from "lucide-react"
+import { Globe, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   detectSeparatorSlip,
   formatNumber,
@@ -65,8 +66,7 @@ export function compareLocales(value: number | Date, authorLocale: string, reade
 const fill = (template: string, values: Record<string, string>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match)
 
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 const flash = "motion-safe:animate-[cui-locale-notice-flash_400ms_ease-out]"
 const keyframes = "@keyframes cui-locale-notice-flash{from{background-color:rgb(245 158 11/.35)}to{background-color:transparent}}"
 
@@ -89,6 +89,25 @@ export interface LocaleNoticeProps extends Omit<React.ComponentProps<"div">, "ch
   sameText?: string
   /** Button text to use the unambiguous form. */
   safeLabel?: string
+  /** Consequence line for a misread number. `{place}`, `{misread}`, `{factor}` are filled in. */
+  numberConsequenceText?: string
+  /** Consequence line for a misread date. `{place}`, `{misread}`, `{days}` are filled in. */
+  dateConsequenceText?: string
+}
+
+/** How far a misread lands from what was meant: ×factor for numbers, days for dates. */
+function misreadDistance(value: number | Date, here: string, authorLocale: string, readerLocale: string): { days: number } | { factor: string } | null {
+  if (value instanceof Date) {
+    const read = readDateAs(here, readerLocale)
+    return read && !sameDay(read, value) ? { days: Math.round(Math.abs(read.getTime() - value.getTime()) / 864e5) } : null
+  }
+  const meant = readNumberAs(here, authorLocale).value
+  const read = readNumberAs(here, readerLocale)
+  if (!read.confident || read.value === null || meant === null || read.value === meant || !read.value || !meant) return null
+  const ratio = Math.abs(meant / read.value)
+  const times = Math.round(ratio >= 1 ? ratio : 1 / ratio)
+  if (times < 2) return null
+  return { factor: `×${formatSafeNumber(times)} ${ratio >= 1 ? "smaller" : "larger"}` }
 }
 
 /**
@@ -107,10 +126,13 @@ export function LocaleNotice({
   misreadText = "In {place}, {value} reads as {misread}.",
   sameText = "Reads the same in {place}.",
   safeLabel = "Write {safe}",
+  numberConsequenceText = "A reader in {place} acts on {misread}: {factor} than you meant.",
+  dateConsequenceText = "A reader in {place} turns up on {misread}: {days} days off.",
   className,
   ...props
 }: LocaleNoticeProps) {
   const result = compareLocales(value, authorLocale, readerLocale, numberOptions)
+  const distance = result.misread ? misreadDistance(value, result.here, authorLocale, readerLocale) : null
   const values = {
     value: result.here,
     there: result.there,
@@ -139,21 +161,34 @@ export function LocaleNotice({
           </span>
         </div>
       </div>
-      <div aria-live="polite" className="mt-1.5 min-h-6 text-xs">
+      <div aria-live="polite" className="mt-1.5 min-h-6 space-y-1 text-xs">
         {result.misread ? (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center">
-              <TriangleAlert aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{fill(misreadText, values)}</span>
-              {onUseSafe && result.safe && (
-                <button type="button" onClick={() => onUseSafe(result.safe as string)} className={fixClass}>
-                  {fill(safeLabel, values)}
-                </button>
-              )}
-            </span>
-          </p>
+          <>
+            <div className="flex flex-wrap gap-1.5">
+              <BlastRadiusChip tone="neutral" label={`Reader · ${values.place}`} />
+              {distance && "factor" in distance && <BlastRadiusChip tone="failed" label={distance.factor} />}
+              {distance && "days" in distance && <BlastRadiusChip tone="failed" label={`${distance.days} days off`} />}
+            </div>
+            <FieldNotice
+              state="warning"
+              action={
+                onUseSafe && result.safe ? (
+                  <button type="button" onClick={() => onUseSafe(result.safe as string)} className={fixClass}>
+                    {fill(safeLabel, values)}
+                  </button>
+                ) : undefined
+              }
+            >
+              {fill(misreadText, values)}
+            </FieldNotice>
+            {distance && (
+              <ConsequenceSentence state="failed">
+                {"factor" in distance
+                  ? fill(numberConsequenceText, { ...values, factor: distance.factor })
+                  : fill(dateConsequenceText, { ...values, days: String(distance.days) })}
+              </ConsequenceSentence>
+            )}
+          </>
         ) : result.here === result.there ? (
           <p className="py-1 text-muted-foreground">{fill(sameText, values)}</p>
         ) : null}
@@ -248,12 +283,9 @@ export function LocaleNumberField({
       />
       <div id={`${inputId}-hint`} aria-live="polite" className="min-h-6 text-xs">
         {slip ? (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center">
-              <TriangleAlert aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{fill(slip.kind === "mismatch" ? mismatchText : ambiguousText, values)}</span>
+          <FieldNotice
+            state="warning"
+            action={
               <span className="flex items-center gap-1">
                 <button type="button" onClick={() => update(slip.suggestion)} className={fixClass}>
                   {fill(fixLabel, values)}
@@ -263,13 +295,15 @@ export function LocaleNumberField({
                   onClick={() => setDismissed(text)}
                   aria-label={keepLabel}
                   title={keepLabel}
-                  className="grid size-6 place-items-center rounded-md transition-colors hover:bg-amber-500/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="grid size-7 place-items-center rounded-md transition-colors hover:bg-amber-500/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                   <X aria-hidden className="size-3.5" />
                 </button>
               </span>
-            </span>
-          </p>
+            }
+          >
+            {fill(slip.kind === "mismatch" ? mismatchText : ambiguousText, values)}
+          </FieldNotice>
         ) : reads !== null && text.trim() ? (
           <p className="py-1 text-muted-foreground tabular-nums">{fill(readsAsText, values)}</p>
         ) : null}

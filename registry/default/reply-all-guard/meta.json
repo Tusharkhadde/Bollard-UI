@@ -22,6 +22,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Reply all to the whole company",
   "mistakes": [
     "accidental reply all",

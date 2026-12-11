@@ -34,6 +34,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Helps catch a hashtag cut short by a space",
   "mistakes": [
     "hashtag apostrophe breaks",

@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleCheck, Clock, KeyRound, LoaderCircle, OctagonX, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldHazardStatus, FieldNotice, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 type When = Date | number | string
 
@@ -82,13 +83,16 @@ export const KEY_ROTATE_MESSAGES = {
   rotate: (overlap: number): string => (overlap ? "Rotate key" : "Rotate and expire old key"),
   revoke: "Revoke old key now",
   leaked: "This key leaked. Cut it off even though that breaks clients.",
+  cutover: "Cutover",
+  breaksIfCut: (names: string[]) => `Breaks if cut now: ${names.join(", ")}`,
+  nothingBreaks: "Every client is on the new key",
+  inUseTitle: "The old key is still in use",
 }
 export type KeyRotateMessages = typeof KEY_ROTATE_MESSAGES
 
 const button =
   "inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap shadow-xs outline-none transition-[color,background-color,box-shadow] focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-busy:cursor-progress aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-const fix =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
+const segment = { switched: "bg-emerald-500", late: "bg-amber-500", old: "bg-red-500/70", idle: "bg-muted-foreground/30" }
 const tone = { switched: "text-emerald-700 dark:text-emerald-400", old: "text-muted-foreground", late: "text-amber-700 dark:text-amber-400", idle: "text-muted-foreground" }
 
 export interface KeyRotateProps extends Omit<React.ComponentProps<"section">, "defaultValue" | "title"> {
@@ -201,6 +205,7 @@ export function KeyRotate({
   const busy = !!recent && now - recent.at < quietFor
   const cutting = started == null ? overlap === 0 : true
   const blocked = cutting && busy && !leaked
+  const onOld = clients.filter((_, i) => statuses[i] === "old" || statuses[i] === "late")
 
   const run = async (action?: () => void | Promise<void>) => {
     if (pending || blocked || !action) return
@@ -252,6 +257,25 @@ export function KeyRotate({
         </div>
       )}
 
+      {now > 0 && clients.length > 0 && (
+        <div className="grid gap-1.5">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span>{t.cutover}</span>
+            <span className="tabular-nums">{t.switchedCount(switched, clients.length)}</span>
+          </div>
+          <div aria-hidden className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
+            {statuses.map((s, i) => (
+              <span key={clients[i].id} className={cn("flex-1 transition-colors duration-300 motion-reduce:transition-none", segment[s])} />
+            ))}
+          </div>
+          <BlastRadiusChip
+            tone={onOld.length ? (cutting ? "failed" : "warning") : "passed"}
+            label={onOld.length ? t.breaksIfCut(onOld.map((c) => c.name)) : t.nothingBreaks}
+            className="justify-self-start whitespace-normal"
+          />
+        </div>
+      )}
+
       <div>
         <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">{t.clientsHeading}</h4>
         <ul aria-live="polite" className="divide-y rounded-md border">
@@ -275,31 +299,30 @@ export function KeyRotate({
         </ul>
         <div aria-live="polite" className="min-h-6 text-xs">
           {late.length > 0 && overlap > 0 && (
-            <p className="mt-1.5 flex gap-1.5 text-amber-700 dark:text-amber-400">
-              <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                <span className="py-1">{t.lateWarning(late.map((c) => c.name))}</span>
-                {suggested != null && suggested > overlap && (
-                  <button type="button" onClick={() => setOverlap(suggested)} className={fix}>{t.extend(span(suggested), suggested)}</button>
-                )}
-              </span>
-            </p>
+            <FieldNotice
+              state="warning"
+              className="mt-1.5"
+              action={suggested != null && suggested > overlap && (
+                <button type="button" onClick={() => setOverlap(suggested)} className={fieldFixClass}>{t.extend(span(suggested), suggested)}</button>
+              )}
+            >
+              {t.lateWarning(late.map((c) => c.name))}
+            </FieldNotice>
           )}
         </div>
       </div>
 
       {cutting && busy && recent && (
-        <div role={blocked ? "alert" : undefined} className="space-y-2 rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/60 dark:text-red-200">
-          <p className="flex gap-2">
-            <OctagonX aria-hidden className="mt-0.5 size-4 shrink-0" />
-            <span>
-              {t.inUse(recent.client.name, ago(now - recent.at), span(quietFor))}
-            </span>
-          </p>
-          <label className="flex items-start gap-2 pl-6 text-xs">
-            <input type="checkbox" checked={leaked} onChange={(e) => setLeaked(e.target.checked)} className="mt-px size-3.5 accent-red-600" />
-            {t.leaked}
-          </label>
+        <div role={blocked ? "alert" : undefined}>
+          <FieldHazardStatus state={leaked ? "warning" : "failed"} title={t.inUseTitle} detail={t.inUse(recent.client.name, ago(now - recent.at), span(quietFor))}>
+            <label className="mt-2 flex items-start gap-2 text-xs">
+              <input type="checkbox" checked={leaked} onChange={(e) => setLeaked(e.target.checked)} className="mt-px size-3.5 accent-red-600" />
+              <span className="inline-flex items-start gap-1">
+                <OctagonX aria-hidden className="mt-px size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                {t.leaked}
+              </span>
+            </label>
+          </FieldHazardStatus>
         </div>
       )}
 

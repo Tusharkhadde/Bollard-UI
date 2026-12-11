@@ -21,7 +21,6 @@
   ],
   "dependencies": [
     "lucide-react",
-    "motion",
     "@number-flow/react"
   ],
   "stops": "Tip added on top of service charge",
@@ -50,5 +49,8 @@
   ],
   "fields": [
     "amount"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

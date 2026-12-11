@@ -6,6 +6,7 @@ import * as React from "react"
 import { CalendarClock, Clock, Lock, MoonStar, TriangleAlert, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface ScheduledItem {
   id: string
@@ -192,7 +193,7 @@ export function ScheduledQueue({
   if (!sorted.length) return <p className="text-sm text-muted-foreground">{emptyText}</p>
 
   return (
-    <ul data-slot="scheduled-queue" className={cn("w-full divide-y overflow-hidden rounded-xl border bg-background text-sm", className)} {...props}>
+    <ul data-slot="scheduled-queue" data-ui-state={mapFieldState({ failed: now !== undefined && sorted.some((item) => new Date(item.at).getTime() <= now), warning: sorted.length > 0 })} className={cn("w-full divide-y overflow-hidden rounded-xl border bg-background text-sm", className)} {...props}>
       {sorted.map((item) => {
         const at = new Date(item.at).getTime()
         const left = now === undefined ? Infinity : at - now
@@ -229,6 +230,7 @@ export function ScheduledQueue({
               />
               <div className="min-w-0 flex-1">
                 <p className="font-medium break-words">{item.title}</p>
+                <BlastRadiusChip tone={state === "overdue" ? "failed" : urgent ? "warning" : quiet ? "warning" : "neutral"} label={state === "overdue" ? "Overdue" : quiet ? "Quiet hours" : countdown} className="mt-1" />
                 <p className="text-xs text-muted-foreground">
                   {clock(at, item.timeZone)}
                   {item.detail && ` · ${item.detail}`}

@@ -3,9 +3,14 @@
 // Bollard UI — paste-target-guard · MIT licence · https://bollard-ui.vercel.app/components/paste-target-guard
 
 import * as React from "react"
-import { CircleCheck, ShieldAlert } from "lucide-react"
-
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldHazardStatus,
+  FieldNotice,
+  fieldControlClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type PasteTargetKind = "iban" | "upi" | "crypto"
 
@@ -130,6 +135,8 @@ export interface PasteTargetGuardProps extends Omit<React.ComponentProps<"input"
   keepLabel?: string
   /** Shown when the paste matches what was copied. */
   matchText?: string
+  /** Chip shown when start and end match but the middle differs. */
+  endsMatchChip?: string
 }
 
 /**
@@ -168,6 +175,7 @@ export function PasteTargetGuard({
   useLabel = "Use the original",
   keepLabel = "Keep this one",
   matchText = "Matches what you copied, every character.",
+  endsMatchChip = "Same start and end — look-alike",
   id,
   className,
   onPaste,
@@ -256,9 +264,19 @@ export function PasteTargetGuard({
   const middle = pairs.slice(edgeGroups, pairs.length - edgeGroups)
   const title = source === "copied" ? (stale ? staleCopiedTitle : copiedTitle) : source === "expected" ? expectedTitle : lookalikeTitle.replace("{label}", lookalike?.label ?? "")
   const refLabel = source === "copied" ? copiedLabel : source === "expected" ? expectedLabel : knownLabel
+  const matched = Boolean(result?.same && source === "copied")
+  const uiState = mapFieldState({ failed: Boolean(mismatch), passed: matched })
+  const differSummary = mismatch ? differText.replace("{count}", String(mismatch.differing)).replace("{total}", String(pairs.length)) : ""
 
   return (
-    <div ref={root} data-slot="paste-target-guard" data-state={mismatch ? "mismatch" : result?.same ? "match" : "idle"} data-kind={type ?? undefined} className={cn("grid w-full max-w-md gap-1.5 text-sm", className)}>
+    <div
+      ref={root}
+      data-slot="paste-target-guard"
+      data-state={mismatch ? "mismatch" : result?.same ? "match" : "idle"}
+      data-ui-state={uiState}
+      data-kind={type ?? undefined}
+      className={cn("grid w-full max-w-md gap-1.5 text-sm", className)}
+    >
       <label htmlFor={inputId} className="font-medium">{label}</label>
       <input
         ref={setInput}
@@ -281,24 +299,23 @@ export function PasteTargetGuard({
           setChecked(text)
           onBlur?.(event)
         }}
-        className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "font-mono")}
         {...props}
       />
       <div id={`${inputId}-check`}>
         {mismatch ? (
-          <div role="alert" className="mt-0.5 grid gap-2 rounded-md border border-red-500/40 bg-red-500/5 p-3 motion-safe:animate-[cui-paste-target-guard-in_250ms_ease-out]">
-            <style>{`@keyframes cui-paste-target-guard-in { from { opacity: 0; transform: translateY(-4px) } }`}</style>
-            <p className="flex items-center gap-1.5 font-medium text-red-700 dark:text-red-400">
-              <ShieldAlert aria-hidden className="size-4 shrink-0" />
-              {title}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {source === "copied" ? (stale ? staleCopiedText : copiedText) : expectedText} {mismatch.endsMatch && <strong className="font-medium text-foreground">{endsMatchText}</strong>}
-            </p>
-            <p className="sr-only">
-              {differText.replace("{count}", String(mismatch.differing)).replace("{total}", String(pairs.length))}
-            </p>
-            <div className="flex flex-wrap gap-x-1 gap-y-2">
+          <div
+            role="alert"
+            className="mt-0.5 transition-[opacity,translate] duration-200 starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none"
+          >
+            <FieldHazardStatus state="failed" title={title} detail={source === "copied" ? (stale ? staleCopiedText : copiedText) : expectedText}>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <BlastRadiusChip label={differSummary} tone="failed" />
+              {mismatch.endsMatch && <BlastRadiusChip label={endsMatchChip} tone="warning" />}
+            </div>
+            {mismatch.endsMatch && <p className="mt-1.5 text-[11px] font-medium text-foreground">{endsMatchText}</p>}
+            <div className="mt-2.5 flex flex-wrap gap-x-1 gap-y-2">
               <span className="grid gap-0.5 py-0.5 pe-0.5 text-xs text-muted-foreground">
                 <span>{refLabel}</span>
                 <span className="text-foreground">{pastedLabel}</span>
@@ -312,7 +329,7 @@ export function PasteTargetGuard({
               )}
               {collapse && pairs.slice(-edgeGroups).map((p, i) => <Pair key={`end-${i}`} {...p} />)}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="mt-2.5 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -330,11 +347,12 @@ export function PasteTargetGuard({
                 {keepLabel}
               </button>
             </div>
+            </FieldHazardStatus>
           </div>
         ) : (
-          <p aria-live="polite" className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
-            {result?.same && source === "copied" && (<><CircleCheck aria-hidden className="size-3.5" />{matchText}</>)}
-          </p>
+          <div aria-live="polite" className="min-h-6">
+            {matched && <FieldNotice state="passed">{matchText}</FieldNotice>}
+          </div>
         )}
       </div>
     </div>

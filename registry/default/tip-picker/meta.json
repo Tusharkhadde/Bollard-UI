@@ -21,8 +21,10 @@
   ],
   "dependencies": [
     "lucide-react",
-    "@number-flow/react",
-    "motion"
+    "@number-flow/react"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Tipped 250% by typo",
   "mistakes": [

@@ -20,8 +20,7 @@
   ],
   "server": "For payments, keep server-side idempotency and authorization; this only reduces accidental triggers.",
   "dependencies": [
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "stops": "Pocket tap sent a payment",
   "mistakes": [
@@ -46,5 +45,8 @@
   ],
   "fields": [
     "amount"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

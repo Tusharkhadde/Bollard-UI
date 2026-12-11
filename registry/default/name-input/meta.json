@@ -22,6 +22,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Names saved in caps or swapped",
   "mistakes": [
     "name all caps",

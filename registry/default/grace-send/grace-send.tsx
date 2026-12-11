@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, LoaderCircle, Send } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const RADIUS = 6.5
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
@@ -152,7 +153,13 @@ export function GraceSend({
   const shown = reduced ? (seconds * 1000) / delay : left / delay
 
   return (
-    <div data-slot="grace-send" data-state={phase} className={cn("inline-flex flex-col items-start", className)} {...props}>
+    <div
+      data-slot="grace-send"
+      data-state={phase}
+      data-ui-state={mapFieldState({ pending: phase === "pending" || phase === "counting", failed: note === "failed", warning: phase === "counting", passed: phase === "sent" })}
+      className={cn("inline-flex flex-col items-start gap-1.5", className)}
+      {...props}
+    >
       {phase === "counting" ? (
         <div role="group" aria-label={countdownLabel.replace("{s}", String(seconds))} className="flex flex-wrap items-center gap-2">
           <span className="inline-flex h-9 items-center gap-2 rounded-md bg-primary/10 px-3 text-sm font-medium tabular-nums">
@@ -169,7 +176,7 @@ export function GraceSend({
                 strokeDashoffset={CIRCUMFERENCE * (1 - shown)}
               />
             </svg>
-            {countdownLabel.replace("{s}", String(seconds))}
+            <BlastRadiusChip tone="warning" label={countdownLabel.replace("{s}", String(seconds))} />
           </span>
           <button
             ref={cancelRef}
@@ -217,13 +224,13 @@ export function GraceSend({
             {hint}
           </span>
         )}
-        {phase === "idle" && note === "cancelled" && <span className="mt-1.5 block">{cancelledText}</span>}
+        {phase === "idle" && note === "cancelled" && <FieldNotice state="passed">{cancelledText}</FieldNotice>}
         {phase === "sent" && <span className="sr-only">{sentLabel}</span>}
       </p>
       {phase === "idle" && note === "failed" && (
-        <p role="alert" className="mt-1.5 text-xs text-destructive">
-          {failedText}
-        </p>
+        <div role="alert">
+          <FieldNotice state="failed">{failedText}</FieldNotice>
+        </div>
       )}
     </div>
   )

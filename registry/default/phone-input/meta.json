@@ -18,12 +18,14 @@
     "Visible label; country picker has an aria-label",
     "Input has aria-invalid on a warning and is described by a polite hint region",
     "Flag and dial code visuals are aria-hidden",
-    "Animations are skipped under reduced motion"
+    "Popover transition is skipped under reduced motion"
   ],
   "dependencies": [
     "lucide-react",
-    "libphonenumber-js",
-    "motion"
+    "libphonenumber-js"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Unreachable phone number saved",
   "mistakes": [

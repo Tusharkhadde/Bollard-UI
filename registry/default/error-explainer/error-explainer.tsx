@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, ChevronRight, CircleX, Copy, LifeBuoy, LoaderCircle, RotateCw, Settings, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type ErrorExplanation = {
   /** Short plain-language headline. */
@@ -198,10 +199,12 @@ export function ErrorExplainer({
   return (
     <div
       data-slot="error-explainer"
+      data-ui-state={mapFieldState({ failed: true, warning: risky || gaveUp })}
       data-state={risky ? "ambiguous" : gaveUp ? "gave-up" : "error"}
       className={cn("grid gap-3 rounded-lg border border-red-500/30 bg-background bg-linear-to-r from-red-500/10 to-red-500/10 p-3 text-sm text-red-950 dark:text-red-50", className)}
       {...props}
     >
+      {(risky || gaveUp) && <FieldNotice state="failed"><BlastRadiusChip tone="failed" label={risky ? "Could run twice" : `${failures} failures`} /></FieldNotice>}
       <div role="alert" className="flex gap-3">
         <CircleX aria-hidden className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
         <div className="grid min-w-0 flex-1 gap-1">

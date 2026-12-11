@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleAlert, LoaderCircle, MapPinOff, PackageX, RotateCw, Tag } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   COUNTRIES,
   checkPostcode,
@@ -21,10 +22,8 @@ export * from "./address-rules"
 
 const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m)
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = fieldControlClass
+const fixClass = fieldFixClass
 const EMPTY: Address = { country: "IN", line1: "", line2: "", city: "", region: "", postcode: "" }
 
 export interface AddressCheckProps extends Omit<React.ComponentProps<"fieldset">, "defaultValue" | "onChange"> {
@@ -201,10 +200,15 @@ export function AddressCheck({
         const [text, fix] = message(issue)
         const Icon = issue.kind === "po-box" ? PackageX : MapPinOff
         return (
-          <p key={issue.kind} className="flex gap-1.5 text-amber-700 motion-safe:animate-[cui-address-check-in_200ms_ease-out] dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><Icon aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2"><span className="py-1">{text}</span>{fix}</span>
-          </p>
+          <FieldNotice
+            key={issue.kind}
+            state={issue.kind === "po-box" ? "failed" : "warning"}
+            icon={<Icon />}
+            action={fix}
+            className="motion-safe:animate-[cui-address-check-in_200ms_ease-out]"
+          >
+            {text}
+          </FieldNotice>
         )
       })}
     </div>
@@ -221,6 +225,7 @@ export function AddressCheck({
         onBlur={() => setFocused(undefined)}
         aria-describedby={field === "postcode" && rule?.postcodeLabel !== null ? `${id}-${field}-hint ${id}-postcode-lookup` : `${id}-${field}-hint`}
         data-warning={visible(field).length ? "" : undefined}
+        data-state={visible(field).some((issue) => issue.kind === "po-box") ? "failed" : visible(field).length ? "warning" : undefined}
         data-flash={field}
         className={fieldClass}
         {...extra}
@@ -231,9 +236,10 @@ export function AddressCheck({
 
   const label = formatLabel(address)
   const flagged = new Set<string>(issues.filter((issue) => issue.kind !== "no-number").map((issue) => issue.field))
+  const uiState = mapFieldState({ pending: loading, failed: issues.some((issue) => issue.kind === "po-box"), warning: issues.length > 0 })
 
   return (
-    <fieldset ref={rootRef} data-slot="address-check" className={cn("grid w-full max-w-sm min-w-0 gap-3", className)} {...props}>
+    <fieldset ref={rootRef} data-slot="address-check" data-ui-state={uiState} className={cn("grid w-full max-w-sm min-w-0 gap-3", className)} {...props}>
       <style>{"@keyframes cui-address-check-in{from{opacity:0;transform:translateY(-3px)}}"}</style>
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-country`} className="w-fit text-sm font-medium">Country</label>
@@ -279,7 +285,7 @@ export function AddressCheck({
           {label.length < 2 ? <span className="text-muted-foreground">—</span> : label.map((line, index) => (
             <span key={index} data-flash={line.fields.join(" ")} className={cn("w-fit rounded-sm px-1 -mx-1 break-words", line.fields.some((field) => flagged.has(field)) && "underline decoration-amber-500 decoration-wavy underline-offset-4")}>
               {line.fields[0] === "line1" && issues.some((i) => i.kind === "no-number") && (
-                <span className="mr-1 rounded-sm bg-amber-500/20 px-1 text-amber-800 dark:text-amber-300">No.?</span>
+                <span className="mr-1 rounded-sm bg-amber-500/20 px-1 text-amber-950 dark:text-amber-100">No.?</span>
               )}
               {line.text}
             </span>

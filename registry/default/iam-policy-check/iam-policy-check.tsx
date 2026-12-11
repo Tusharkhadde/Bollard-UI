@@ -3,9 +3,10 @@
 // Bollard UI — iam-policy-check · MIT licence · https://bollard-ui.vercel.app/components/iam-policy-check
 
 import * as React from "react"
-import { Ban, CircleAlert, CircleCheck, Info, KeyRound, TriangleAlert, WandSparkles } from "lucide-react"
+import { Ban, Info, KeyRound, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceBoard, FieldNotice, IrreversibilityMeter, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkPolicy, readPolicy, type IamIssue } from "@/registry/default/iam-policy-check/iam-policy"
 
 export { checkPolicy, parsePolicy, readPolicy, statementsOf, type IamContext, type IamIssue, type IamIssueKind, type Policy, type PolicyStatement, type Readback } from "@/registry/default/iam-policy-check/iam-policy"
@@ -49,17 +50,22 @@ export const IAM_POLICY_CHECK_MESSAGES = {
   "fix-passed-to-service": "Only pass to {detail}",
   "fix-version": "Use 2012-10-17",
   "fix-source-account": "Only from account {account}",
+  allowed: "Allowed",
+  denied: "Denied",
+  radius: "Blast radius if these credentials leak",
 }
 export type IamPolicyCheckMessages = typeof IAM_POLICY_CHECK_MESSAGES
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-const tones = { error: "text-red-700 dark:text-red-400", warning: "text-amber-700 dark:text-amber-400", info: "text-muted-foreground" }
-const icons = { error: CircleAlert, warning: TriangleAlert, info: Info }
 const fixClass = (error: boolean) =>
-  cn(
-    "inline-flex min-h-6 max-w-full items-center gap-1 rounded-md border px-2 text-left font-medium [overflow-wrap:anywhere] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    error ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
-  )
+  cn(fieldFixClass, "h-auto min-h-7 max-w-full text-left [overflow-wrap:anywhere]", error && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")
+/** How far each finding lets a leaked credential reach, 0–1. */
+const RADIUS: Partial<Record<IamIssue["kind"], number>> = {
+  admin: 1, "public-write": 1, "public-principal": 0.95, "principal-wildcard": 0.9, "oidc-no-sub": 0.9, "action-wildcard": 0.85,
+  "not-action": 0.85, passrole: 0.8, "not-resource": 0.7, "service-wildcard": 0.65, "resource-wildcard": 0.55, "service-no-source": 0.5,
+  "public-read": 0.45, "not-principal-allow": 0.4, "not-principal-deny": 0.3, version: 0.15,
+}
+const isWild = (text: string) => /\*|every|any|anyone|all /i.test(text)
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 function useSettled(text: string, delay = 900) {
@@ -118,6 +124,8 @@ export function IamPolicyCheck({ value, defaultValue = "", onValueChange, accoun
   const fixable = counted.filter((issue) => issue.fix !== undefined)
   const summary = !text.trim() ? "" : counted.length ? fill(t.problems, { errors, warnings: counted.length - errors }) : t.clean
   const settled = useSettled(summary)
+  const uiState = mapFieldState({ failed: errors > 0, warning: counted.length > errors, passed: !!text.trim() && readback.length > 0 && counted.length === 0 })
+  const radius = Math.max(0, ...counted.map((issue) => RADIUS[issue.kind] ?? (issue.severity === "error" ? 0.6 : 0.3)))
 
   const update = (next: string) => {
     if (value === undefined) setInner(next)
@@ -159,7 +167,7 @@ export function IamPolicyCheck({ value, defaultValue = "", onValueChange, accoun
   )
 
   return (
-    <div data-slot="iam-policy-check" className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    <div data-slot="iam-policy-check" data-ui-state={uiState} className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
       <label htmlFor={inputId} className="w-fit font-medium">
         {t.label}
       </label>
@@ -176,19 +184,15 @@ export function IamPolicyCheck({ value, defaultValue = "", onValueChange, accoun
         placeholder={t.placeholder}
         aria-invalid={errors > 0 || undefined}
         aria-describedby={[describedBy, `${inputId}-status`].filter(Boolean).join(" ")}
-        className="w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-base leading-5 shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-xs dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto resize-y py-2 font-mono leading-5 md:text-xs")}
         {...props}
       />
       <span role="status" className="sr-only">
         {settled}
       </span>
       <div id={`${inputId}-status`} className="mt-1.5 flex min-h-6 flex-wrap items-center justify-between gap-2 text-xs empty:hidden">
-        {summary && (
-          <span className={cn("flex items-center gap-1.5", counted.length ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
-            {counted.length ? <TriangleAlert aria-hidden className="size-3.5 text-amber-600 dark:text-amber-400" /> : <CircleCheck aria-hidden className="size-3.5" />}
-            {summary}
-          </span>
-        )}
+        {summary && <BlastRadiusChip tone={errors ? "failed" : counted.length ? "warning" : "passed"} label={summary} />}
         {fixable.length > 1 && (
           <button type="button" onClick={fixAll} className={fixClass(false)}>
             <WandSparkles aria-hidden className="size-3.5" />
@@ -196,26 +200,37 @@ export function IamPolicyCheck({ value, defaultValue = "", onValueChange, accoun
           </button>
         )}
       </div>
+      {counted.length > 0 && <IrreversibilityMeter value={radius} label={t.radius} />}
       {issues.length > 0 && (
-        <ul ref={list} className="grid gap-1.5 text-xs">
+        <ul ref={list} className="grid gap-1 text-xs">
           {issues.map((issue) => {
-            const Icon = icons[issue.severity]
+            const body = (
+              <>
+                {lineButton(issue.line)}
+                {fill(t[issue.kind], { detail: issue.detail ?? "" })}
+              </>
+            )
+            const action =
+              issue.fix !== undefined && issue.fixKind ? (
+                <button type="button" data-fix="" onClick={(event) => fix(issue, event.currentTarget)} className={fixClass(issue.severity === "error")}>
+                  {fill(t[`fix-${issue.fixKind}`], { count: usedActions?.length ?? 0, account: accountId ?? "", detail: issue.detail ?? "" })}
+                </button>
+              ) : undefined
             return (
-              <li key={`${issue.statement}-${issue.kind}-${issue.line}`} className={cn("flex gap-1.5", tones[issue.severity])}>
-                <span className="flex h-6 shrink-0 items-center">
-                  <Icon aria-hidden className="size-3.5" />
-                </span>
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="min-w-0 py-1 [overflow-wrap:anywhere]">
-                    {lineButton(issue.line)}
-                    {fill(t[issue.kind], { detail: issue.detail ?? "" })}
-                  </span>
-                  {issue.fix !== undefined && issue.fixKind && (
-                    <button type="button" data-fix="" onClick={(event) => fix(issue, event.currentTarget)} className={fixClass(issue.severity === "error")}>
-                      {fill(t[`fix-${issue.fixKind}`], { count: usedActions?.length ?? 0, account: accountId ?? "", detail: issue.detail ?? "" })}
-                    </button>
-                  )}
-                </span>
+              <li key={`${issue.statement}-${issue.kind}-${issue.line}`}>
+                {issue.severity === "info" ? (
+                  <div className="flex items-start gap-2.5 py-1 text-muted-foreground">
+                    <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{body}</span>
+                      {action}
+                    </span>
+                  </div>
+                ) : (
+                  <FieldNotice state={issue.severity === "error" ? "failed" : "warning"} action={action}>
+                    {body}
+                  </FieldNotice>
+                )}
               </li>
             )
           })}
@@ -226,23 +241,42 @@ export function IamPolicyCheck({ value, defaultValue = "", onValueChange, accoun
           <h3 id={`${inputId}-readback`} className="text-xs font-medium">
             {t.readback}
           </h3>
-          <ol className="grid gap-2 text-xs">
-            {readback.map((row) => {
+          {(() => {
+            const card = (row: (typeof readback)[number]) => {
               const risky = issues.some((issue) => issue.statement === row.statement && issue.severity === "error")
+              const tone = (part: string) => (!row.allow ? "neutral" : risky && isWild(part) ? "failed" : isWild(part) ? "warning" : "neutral")
               return (
-                <li key={row.statement} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-1.5">
-                  {row.allow ? <KeyRound aria-hidden className={cn("mt-0.5 size-3.5", risky ? "text-red-600 dark:text-red-400" : "text-muted-foreground")} /> : <Ban aria-hidden className="mt-0.5 size-3.5 text-muted-foreground" />}
-                  <span className="min-w-0 [overflow-wrap:anywhere]">
-                    <span className="font-mono text-muted-foreground">{row.sid ?? fill(t.statement, { n: row.statement + 1 })}: </span>
-                    <span className={cn(risky && "text-red-700 dark:text-red-400")}>
-                      {capital(row.who)} <strong className="font-semibold">{row.allow ? t.can : t.cannot}</strong> {row.what} {t.on} {row.on}
-                      {row.when.length > 0 && `, ${t.onlyIf} ${row.when.join("; ")}`}.
-                    </span>
+                <div key={row.statement} data-statement={row.statement} className={cn("grid gap-1 rounded-md bg-muted/40 px-2.5 py-2 text-xs", risky && "ring-1 ring-red-500/40")}>
+                  <span className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                    {row.allow ? <KeyRound aria-hidden className={cn("size-3.5", risky && "text-red-600 dark:text-red-400")} /> : <Ban aria-hidden className="size-3.5" />}
+                    {row.sid ?? fill(t.statement, { n: row.statement + 1 })}
                   </span>
-                </li>
+                  <span aria-hidden className="flex min-w-0 flex-wrap items-center gap-1">
+                    <BlastRadiusChip tone={tone(row.who)} label={row.who} />
+                    <span className="text-muted-foreground">→</span>
+                    <BlastRadiusChip tone={tone(row.what)} label={row.what} />
+                    <span className="text-muted-foreground">→</span>
+                    <BlastRadiusChip tone={tone(row.on)} label={row.on} />
+                  </span>
+                  <span className={cn("min-w-0 [overflow-wrap:anywhere]", risky && "text-red-700 dark:text-red-400")}>
+                    {capital(row.who)} <strong className="font-semibold">{row.allow ? t.can : t.cannot}</strong> {row.what} {t.on} {row.on}
+                    {row.when.length > 0 && `, ${t.onlyIf} ${row.when.join("; ")}`}.
+                  </span>
+                </div>
               )
-            })}
-          </ol>
+            }
+            const allows = readback.filter((row) => row.allow)
+            const denies = readback.filter((row) => !row.allow)
+            return (
+              <ConsequenceBoard
+                aria-label={t.readback}
+                leftTitle={`${t.allowed} · ${allows.length}`}
+                rightTitle={`${t.denied} · ${denies.length}`}
+                left={allows.length ? allows.map(card) : <p className="text-xs text-muted-foreground">—</p>}
+                right={denies.length ? denies.map(card) : <p className="text-xs text-muted-foreground">—</p>}
+              />
+            )
+          })()}
         </section>
       )}
     </div>

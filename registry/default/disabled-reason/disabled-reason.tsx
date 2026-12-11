@@ -5,9 +5,9 @@
 import * as React from "react"
 import { FloatingPortal, autoUpdate, flip, offset, shift, size, useFloating, type Placement } from "@floating-ui/react"
 import { ArrowRight, Lock } from "lucide-react"
-import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** One thing standing between the user and the action, with an optional jump to the fix. */
 export interface BlockedReason {
@@ -42,10 +42,11 @@ export interface DisabledReasonProps extends Omit<React.ComponentProps<"span">, 
   defaultOpen?: boolean
   /** Called when the explanation opens or closes. */
   onOpenChange?: (open: boolean) => void
+  /** Chip counting what still blocks the control. `{count}` is filled in; "one|other" picks by count. */
+  remainingLabel?: string
 }
 
-const fixClass =
-  "inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-500/40 px-2 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 
 /**
  * Stops "why won't this button work?" dead ends. Instead of a `disabled`
@@ -53,8 +54,8 @@ const fixClass =
  * focusable with `aria-disabled`, and hover, focus or a tap explains every
  * blocker with a one-tap jump to its fix. The explanation is portalled and
  * positioned with floating-ui, so a toolbar or card with overflow hidden can't
- * clip it. A blocked press shakes the control and says so; each blocker you
- * clear slides out of the list, so you can see the path to "ready" shrink.
+ * clip it. A blocked press shakes the control and says so; a chip counts what
+ * is left to clear, so you can see the path to "ready" shrink.
  */
 export function DisabledReason({
   reasons,
@@ -66,6 +67,7 @@ export function DisabledReason({
   open,
   defaultOpen = false,
   onOpenChange,
+  remainingLabel = "{count} thing left to clear|{count} things left to clear",
   className,
   ...props
 }: DisabledReasonProps) {
@@ -75,7 +77,6 @@ export function DisabledReason({
   const triggerRef = React.useRef<HTMLSpanElement>(null)
   const hoverTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined)
   const descriptionId = React.useId()
-  const reduceMotion = useReducedMotion()
   const list = reasons.map((reason) => (typeof reason === "string" ? { message: reason } : reason))
   const blocked = list.length > 0
   const isOpen = blocked && (open ?? innerOpen)
@@ -135,7 +136,11 @@ export function DisabledReason({
     // A trailing space toggles so the same explanation is read again on a second press.
     const text = `${heading}: ${list.map((reason) => reason.message).join(". ")}.`
     setAnnouncement((current) => (current === text ? `${text}\u00a0` : text))
-    if (!reduceMotion) animate(triggerRef.current, { x: [0, -5, 5, -3, 2, 0] }, { duration: 0.36, ease: "easeOut" })
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      triggerRef.current?.animate(
+        [{ transform: "translateX(0)" }, { transform: "translateX(-5px)" }, { transform: "translateX(5px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(2px)" }, { transform: "translateX(0)" }],
+        { duration: 360, easing: "ease-out" },
+      )
   }
 
   const hover = (next: boolean) => (event: React.PointerEvent) => {
@@ -189,58 +194,46 @@ export function DisabledReason({
       )}
 
       <FloatingPortal>
-        <AnimatePresence>
-          {isOpen && (
-            <div ref={refs.setFloating} style={floatingStyles} className="z-50" onPointerEnter={hover(true)} onPointerLeave={hover(false)}>
-              <motion.div
-                data-side={above ? "top" : "bottom"}
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: above ? 6 : -6 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: above ? 3 : -3 }}
-                transition={reduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 480, damping: 34, mass: 0.7 }}
-                style={{ transformOrigin: `${align === "start" ? "0%" : "100%"} ${above ? "100%" : "0%"}` }}
-                className="w-max max-w-(--dr-max,20rem) rounded-lg border bg-popover p-3 text-sm text-popover-foreground shadow-md"
-              >
-                <p className="flex items-center gap-1.5 font-medium">
-                  <Lock aria-hidden className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                  {heading}
-                </p>
-                <ul className="mt-2 grid">
-                  <AnimatePresence initial={false}>
-                    {list.map((reason) => (
-                      <motion.li
-                        key={reason.id ?? reason.message}
-                        layout={!reduceMotion}
-                        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0, x: 12 }}
-                        transition={{ duration: reduceMotion ? 0.1 : 0.24, ease: [0.2, 0, 0, 1] }}
-                        className="overflow-hidden"
-                      >
-                        <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-1 text-muted-foreground">
-                          <span className="min-w-0">{reason.message}</span>
-                          {reason.onAction && reason.actionLabel && (
-                            <button
-                              type="button"
-                              className={fixClass}
-                              onClick={() => {
-                                setOpen(false)
-                                reason.onAction?.()
-                              }}
-                            >
-                              {reason.actionLabel}
-                              <ArrowRight aria-hidden className="size-3" />
-                            </button>
-                          )}
-                        </span>
-                      </motion.li>
-                    ))}
-                  </AnimatePresence>
-                </ul>
-              </motion.div>
+        {isOpen && (
+          <div ref={refs.setFloating} style={floatingStyles} className="z-50" onPointerEnter={hover(true)} onPointerLeave={hover(false)}>
+            <div
+              data-side={above ? "top" : "bottom"}
+              className="w-max max-w-(--dr-max,20rem) rounded-lg border bg-popover p-3 text-sm text-popover-foreground shadow-md"
+            >
+              <p className="flex flex-wrap items-center gap-1.5 font-medium">
+                <Lock aria-hidden className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span className="min-w-0 flex-1">{heading}</span>
+                <BlastRadiusChip label={remainingLabel.split("|")[list.length === 1 ? 0 : 1]?.replace("{count}", String(list.length)) ?? remainingLabel} />
+              </p>
+              <ul className="mt-2 grid">
+                {list.map((reason) => (
+                  <li key={reason.id ?? reason.message}>
+                    <FieldNotice
+                      state="warning"
+                      action={
+                        reason.onAction && reason.actionLabel ? (
+                          <button
+                            type="button"
+                            className={fixClass}
+                            onClick={() => {
+                              setOpen(false)
+                              reason.onAction?.()
+                            }}
+                          >
+                            {reason.actionLabel}
+                            <ArrowRight aria-hidden className="size-3" />
+                          </button>
+                        ) : undefined
+                      }
+                    >
+                      {reason.message}
+                    </FieldNotice>
+                  </li>
+                ))}
+              </ul>
             </div>
-          )}
-        </AnimatePresence>
+          </div>
+        )}
       </FloatingPortal>
       <span aria-live="polite" className="sr-only">
         {announcement}

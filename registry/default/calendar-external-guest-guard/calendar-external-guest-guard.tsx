@@ -6,6 +6,7 @@ import * as React from "react"
 import { Contact, Eye, FileText, Globe, LoaderCircle, Pencil, Repeat, Send, ShieldAlert, Undo2, UserPlus, Users, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   analyzeExposure,
   DEFAULT_SENSITIVE_TERMS,
@@ -248,16 +249,26 @@ export function CalendarExternalGuestGuard({
     }
   }
 
+  const uiState = mapFieldState({ warning: true })
   return (
     <section
       ref={rootRef}
-      data-slot="calendar-external-guest-guard"
+      data-slot="calendar-external-guest-guard" data-ui-state={uiState}
       data-state={armed ? "confirming" : state}
       aria-labelledby={`${id}-title`}
       onKeyDown={(e) => e.key === "Escape" && armed && (setArmedRev(undefined), sendRef.current?.focus())}
       className={cn("grid w-full min-w-0 max-w-md grid-cols-1 gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)}
       {...props}
     >
+      <div data-slot="calendar-external-guest-guard-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · guests outside your org" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge on the invite" />
+          <BlastRadiusChip tone="warning" label="Env · this calendar" />
+          <BlastRadiusChip tone="warning" label="Time · the meeting time" />
+        </div>
+        <ConsequenceSentence state="warning">External guests can see the event details.</ConsequenceSentence>
+      </div>
       <h3 id={`${id}-title`} className="flex items-center gap-2 font-medium">
         {exposure.external.length ? <Globe aria-hidden className="size-4 shrink-0 text-amber-600 dark:text-amber-400" /> : <Users aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
         {exposure.external.length ? t.heading(exposure.external.length, org) : t.allInternal(org)}

@@ -3,9 +3,17 @@
 // Bollard UI — cert-paste-check · MIT licence · https://bollard-ui.vercel.app/components/cert-paste-check
 
 import * as React from "react"
-import { CircleAlert, CircleCheck, FileBadge, FileQuestion, Info, KeyRound, ShieldAlert, TriangleAlert } from "lucide-react"
+import { CircleAlert, CircleCheck, FileBadge, FileQuestion, Info, KeyRound, ShieldAlert, TriangleAlert, Unlink } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldHazardStatus,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkCertPaste, normalizeHost, type CertCheckOptions, type CertIssue, type PemBlock } from "@/registry/default/cert-paste-check/pem"
 
 export { base64ToBytes, checkCertPaste, hostMatches, maxPublicValidityDays, normalizeHost, parseCertificate, readPemBlocks, validityDays, type CertAnalysis, type CertCheckOptions, type CertInfo, type CertIssue, type CertIssueCode, type PemBlock, type PemKind } from "@/registry/default/cert-paste-check/pem"
@@ -75,18 +83,31 @@ export const CERT_PASTE_CHECK_MESSAGES = {
   "fix-wrong-order": "Put in order",
   "fix-not-in-chain": "Remove it",
   "fix-root-included": "Remove the root",
+  ladder: "Chain as clients will walk it",
+  brokenRung: "Missing intermediate: clients can't climb from here to a trusted root",
+  "chip-expired": "Expired",
+  "chip-expires-soon": "Expiring",
+  "chip-not-yet-valid": "Not valid yet",
+  "chip-host-mismatch": "Wrong host",
+  "chip-cn-only": "Host only in CN",
+  "chip-not-in-chain": "Not in chain",
+  "chip-weak-key": "Weak key",
+  "chip-sha1": "SHA-1",
+  "chip-self-signed": "Self-signed",
+  "chip-ca-as-leaf": "CA in leaf slot",
+  "chip-root-included": "Extra root",
+  "chip-too-long": "Too long-lived",
+  "chip-key-match": "Key fits",
+  "chip-key-mismatch": "Key doesn't fit",
 }
 export type CertPasteCheckMessages = typeof CERT_PASTE_CHECK_MESSAGES
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-const tones = { danger: "text-red-700 dark:text-red-400", error: "text-red-700 dark:text-red-400", warning: "text-amber-700 dark:text-amber-400", info: "text-muted-foreground", ok: "text-emerald-700 dark:text-emerald-400" }
 const icons = { danger: ShieldAlert, error: CircleAlert, warning: TriangleAlert, info: Info, ok: CircleCheck }
 const rank = { danger: 0, error: 1, warning: 2, info: 3, ok: 4 }
+const chipTone = { danger: "failed", error: "failed", warning: "warning", info: "neutral", ok: "passed" } as const
 const fixClass = (strong: boolean) =>
-  cn(
-    "inline-flex min-h-6 items-center rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    strong ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
-  )
+  cn(fieldFixClass, strong && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")
 const DAY = 86_400_000
 
 function useSettled(text: string, delay = 800) {
@@ -185,6 +206,9 @@ export function CertPasteCheck({
   const errors = counted.filter((issue) => issue.severity !== "warning").length
   const summary = !text.trim() ? "" : counted.length ? fill(t.problems, { errors, warnings: counted.length - errors }) : leaf >= 0 ? t.clean : ""
   const announced = useSettled(summary)
+  const uiState = mapFieldState({ failed: errors > 0, warning: counted.length > errors, passed: !!text.trim() && !counted.length && leaf >= 0 })
+  const missingIntermediate = issues.some((issue) => issue.code === "missing-intermediate")
+  const keyIssue = issues.find((issue) => issue.code === "key-match" || issue.code === "key-mismatch")
 
   const dateFormat = React.useMemo(() => {
     try {
@@ -245,7 +269,7 @@ export function CertPasteCheck({
     )
 
   return (
-    <div data-slot="cert-paste-check" className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    <div data-slot="cert-paste-check" data-ui-state={uiState} className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <label htmlFor={inputId} className="font-medium">
           {t.label}
@@ -270,7 +294,8 @@ export function CertPasteCheck({
         wrap="off"
         aria-invalid={errors > 0 || undefined}
         aria-describedby={[describedBy, `${inputId}-hint`, `${inputId}-report`].filter(Boolean).join(" ")}
-        className="w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-base leading-5 shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-xs dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto resize-y py-2 font-mono leading-5 md:text-xs")}
         {...props}
       />
       <p id={`${inputId}-hint`} className="text-xs text-muted-foreground">
@@ -281,49 +306,75 @@ export function CertPasteCheck({
       </span>
       <div ref={panel} id={`${inputId}-report`} className="grid gap-1.5 text-xs empty:hidden">
         {secret && (
-          <div role="alert" className="mt-1.5 grid gap-2 rounded-md border border-red-500/50 bg-red-500/10 p-3 text-red-800 dark:text-red-200">
-            <p className="flex gap-2 text-sm font-semibold">
-              <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-              {t.keyTitle}
-            </p>
-            <p>{t.keyBody}</p>
-            <div>{fixButton(secret, "bg-background")}</div>
+          <div role="alert" className="mt-1.5">
+            <FieldHazardStatus state="failed" title={t.keyTitle} detail={t.keyBody}>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <BlastRadiusChip label={t["kind-private-key"]} tone="failed" />
+                {fixButton(secret, "bg-background")}
+              </div>
+            </FieldHazardStatus>
           </div>
         )}
-        {summary && (
-          <p className={cn("mt-1.5 flex items-center gap-1.5", counted.length ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
-            {counted.length ? <TriangleAlert aria-hidden className="size-3.5 text-amber-600 dark:text-amber-400" /> : <CircleCheck aria-hidden className="size-3.5" />}
-            {summary}
-          </p>
-        )}
+        {summary && <FieldHazardStatus state={uiState} title={summary} className="mt-1.5" />}
         {listed.length > 0 && (
-          <ul className="grid gap-1.5">
+          <ul className="grid gap-1">
             {listed.map((issue, index) => {
               const Icon = icons[issue.severity]
               return (
-                <li key={`${issue.code}-${issue.block ?? index}`} className={cn("flex gap-1.5", tones[issue.severity])}>
-                  <span className="flex h-6 shrink-0 items-center">
-                    <Icon aria-hidden className="size-3.5" />
-                  </span>
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="py-1 [overflow-wrap:anywhere]">{message(issue)}</span>
-                    {fixButton(issue)}
-                  </span>
+                <li key={`${issue.code}-${issue.block ?? index}`}>
+                  {issue.severity === "info" ? (
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1 text-muted-foreground">
+                      <Icon aria-hidden className="size-3.5 shrink-0" />
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{message(issue)}</span>
+                      {fixButton(issue)}
+                    </p>
+                  ) : (
+                    <FieldNotice
+                      state={issue.severity === "ok" ? "passed" : issue.severity === "warning" ? "warning" : "failed"}
+                      icon={<Icon />}
+                      action={fixButton(issue) || undefined}
+                    >
+                      {message(issue)}
+                    </FieldNotice>
+                  )}
                 </li>
               )
             })}
           </ul>
         )}
         {blocks.length > 0 && (
-          <ol className="mt-1.5 grid gap-1.5">
+          <section aria-label={t.ladder} data-chain-ladder="" className="mt-1.5 grid gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] text-muted-foreground">{t.ladder}</p>
+              {keyIssue && (
+                <BlastRadiusChip
+                  label={t[`chip-${keyIssue.code}` as keyof CertPasteCheckMessages]}
+                  tone={keyIssue.code === "key-match" ? "passed" : "failed"}
+                />
+              )}
+            </div>
+          <ol className="relative grid gap-1.5 pl-4 before:absolute before:top-2 before:bottom-2 before:left-1.5 before:w-0.5 before:rounded-full before:bg-border">
             {blocks.map((block, index) => {
               const cert = block.cert
               const daysLeft = cert && Number.isFinite(now) ? Math.floor((cert.notAfter - now) / DAY) : undefined
               const Icon = cert ? FileBadge : block.kind === "csr" ? FileQuestion : KeyRound
               const tone = daysLeft === undefined ? "text-muted-foreground" : daysLeft < 0 ? "text-red-700 dark:text-red-400" : daysLeft < warnDays ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"
               const names = [...(cert?.dnsNames ?? block.dnsNames ?? []), ...(cert?.ipAddresses ?? [])]
+              const blockIssues = issues.filter((issue) => issue.block === index && issue.code !== "key-match" && issue.code !== "key-mismatch")
+              const worst = blockIssues.reduce<CertIssue["severity"] | null>((acc, issue) => (acc === null || rank[issue.severity] < rank[acc] ? issue.severity : acc), null)
+              const secretBlock = block.kind === "private-key" || block.kind === "encrypted-key"
+              const rungState = secretBlock || worst === "danger" || worst === "error" ? "failed" : worst === "warning" ? "warning" : cert ? "passed" : "idle"
+              const fuse = daysLeft === undefined ? null : Math.max(0, Math.min(1, daysLeft / Math.max(warnDays * 3, 1)))
               return (
-                <li key={`${index}-${block.start}`} className={cn("grid gap-0.5 rounded-md border bg-muted/30 px-3 py-2", (block.kind === "private-key" || block.kind === "encrypted-key") && "border-red-500/40")}>
+                <React.Fragment key={`${index}-${block.start}`}>
+                <li data-rung={rungState} className={cn("relative grid gap-0.5 rounded-md border bg-muted/30 px-3 py-2", rungState === "failed" && "border-red-500/40", rungState === "warning" && "border-amber-500/40")}>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute top-3 -left-[0.95rem] size-2.5 rounded-full border-2 border-background",
+                      rungState === "failed" ? "bg-red-500" : rungState === "warning" ? "bg-amber-500" : rungState === "passed" ? "bg-emerald-500" : "bg-muted-foreground",
+                    )}
+                  />
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="font-medium">
@@ -331,7 +382,19 @@ export function CertPasteCheck({
                       {roleOf(block, index)}
                     </span>
                     {(cert?.keyLabel ?? block.keyLabel) && <span className="rounded border px-1.5 font-mono text-[11px] text-muted-foreground">{cert?.keyLabel ?? block.keyLabel}</span>}
+                    {blockIssues.map((issue) => {
+                      const chip = t[`chip-${issue.code}` as keyof CertPasteCheckMessages]
+                      return chip ? <BlastRadiusChip key={issue.code} label={chip} tone={chipTone[issue.severity]} /> : null
+                    })}
                   </p>
+                  {fuse !== null && (
+                    <span aria-hidden className="my-0.5 h-1 w-full overflow-hidden rounded-full bg-muted">
+                      <span
+                        className={cn("block h-full rounded-full", daysLeft! < 0 ? "bg-red-500" : daysLeft! < warnDays ? "bg-amber-500" : "bg-emerald-500")}
+                        style={{ width: `${daysLeft! < 0 ? 100 : Math.max(fuse * 100, 3)}%` }}
+                      />
+                    </span>
+                  )}
                   {(cert?.subject ?? block.subject) && <p className="font-mono [overflow-wrap:anywhere]">{cert?.subject ?? block.subject}</p>}
                   {cert && !cert.selfSigned && <p className="text-muted-foreground [overflow-wrap:anywhere]">{fill(t.issuedBy, { issuer: cert.issuer })}</p>}
                   {cert && Number.isFinite(cert.notAfter) && (
@@ -347,9 +410,18 @@ export function CertPasteCheck({
                     </p>
                   )}
                 </li>
+                {missingIntermediate && index === leaf && (
+                  <li data-rung="broken" className="relative flex items-center gap-2 rounded-md border border-dashed border-red-500/50 px-3 py-2 text-red-800 dark:text-red-200">
+                    <span aria-hidden className="absolute top-3 -left-[0.95rem] size-2.5 rounded-full border-2 border-background bg-red-500" />
+                    <Unlink aria-hidden className="size-3.5 shrink-0" />
+                    <span className="min-w-0">{t.brokenRung}</span>
+                  </li>
+                )}
+                </React.Fragment>
               )
             })}
           </ol>
+          </section>
         )}
       </div>
     </div>

@@ -3,9 +3,11 @@
 // Bollard UI — pin-drop-check · MIT licence · https://bollard-ui.vercel.app/components/pin-drop-check
 
 import * as React from "react"
-import { CircleAlert, CircleCheck, House, LoaderCircle, MapPin } from "lucide-react"
+import { CircleAlert, House, LoaderCircle, MapPin } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+
 import { checkPin, distanceMeters, formatDistance, isValidPoint, type LatLng, type PinIssue, type PinSurface } from "./pin-geo"
 
 export { checkPin, distanceMeters, formatDistance, isValidPoint, type LatLng, type PinCheckInput, type PinIssue, type PinSurface } from "./pin-geo"
@@ -27,6 +29,8 @@ const DEFAULT_MESSAGES = {
   pinLabel: "Pin",
   addressLabel: "Address",
   mapLabel: "Pin {distance} from the typed address",
+  /** Chip beside a far-from-address finding: how far off the rider would be. */
+  gapChip: "Rider lands {distance} off",
   distance: formatDistance,
 }
 export type PinDropMessages = typeof DEFAULT_MESSAGES
@@ -186,10 +190,14 @@ export function PinDropCheck({
     </label>
   )
 
+  const agrees = !checking && !issues.length && Number.isFinite(gap)
+  const uiState = mapFieldState({ pending: checking, warning: issues.length > 0, passed: agrees })
+
   return (
     <div
       ref={rootRef}
       data-slot="pin-drop-check"
+      data-ui-state={uiState}
       role="group"
       aria-label={props["aria-labelledby"] ? undefined : t.label}
       className={cn("grid w-full max-w-sm gap-3 text-sm", className)}
@@ -202,12 +210,18 @@ export function PinDropCheck({
         {checking ? (
           <p className="flex items-center gap-1.5 text-muted-foreground"><LoaderCircle aria-hidden className="size-3.5 animate-spin" />{t.checking}</p>
         ) : issues.length ? issues.map((i) => (
-          <p key={i.type} className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-            <span>{say(i)}</span>
-          </p>
-        )) : (
-          <p className="flex gap-1.5 text-emerald-700 dark:text-emerald-400"><CircleCheck aria-hidden className="mt-px size-3.5 shrink-0" />{status}</p>
+          <FieldNotice
+            key={i.type}
+            state="warning"
+            icon={i.type === "no-pin" ? <MapPin /> : <CircleAlert />}
+            action={i.type === "far" ? <BlastRadiusChip label={fill(t.gapChip, { distance: t.distance(i.distance) })} /> : undefined}
+          >
+            {say(i)}
+          </FieldNotice>
+        )) : agrees ? (
+          <FieldNotice state="passed">{status}</FieldNotice>
+        ) : (
+          <p className="flex items-center gap-1.5 py-1 text-muted-foreground"><MapPin aria-hidden className="size-3.5 shrink-0" />{status}</p>
         )}
       </div>
       <span className="sr-only" aria-live="polite">{announced}</span>

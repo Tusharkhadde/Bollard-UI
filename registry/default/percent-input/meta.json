@@ -20,6 +20,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Rate entered 100 times too small",
   "mistakes": [
     "0.15 vs 15 percent",

@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArrowDown, ArrowDownWideNarrow, ArrowUp, ArrowUpDown, EyeOff, Pin } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type SortDirection = "asc" | "desc"
 export interface SortState {
@@ -200,7 +201,7 @@ export function SortIndicator({
   const note = "flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
 
   return (
-    <div data-slot="sort-indicator" className={cn("grid gap-1.5 text-sm", className)} {...props}>
+    <div data-slot="sort-indicator" data-ui-state={mapFieldState({ passed: !!sort, warning: !sort })} className={cn("grid gap-1.5 text-sm", className)} {...props}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <ArrowDownWideNarrow aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <p aria-live="polite" className="min-w-0 flex-1 basis-48">
@@ -211,7 +212,7 @@ export function SortIndicator({
               {fill(sortedText.split("{label}").slice(1).join(column.label), values)}
             </>
           ) : (
-            <span className="text-muted-foreground">{unsortedText}</span>
+            <BlastRadiusChip tone="neutral" label={unsortedText} />
           )}
         </p>
         {column && sort && (

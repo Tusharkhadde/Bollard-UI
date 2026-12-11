@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleCheck, Hourglass, LoaderCircle, ShieldAlert, ShieldCheck } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, IrreversibilityMeter, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type DateInput = Date | string | number
 
@@ -213,7 +214,7 @@ export function RecoveryContactCooldown({
   )
 
   return (
-    <section data-slot="recovery-contact-cooldown" data-status={shown} aria-labelledby={titleId} className={cn("grid w-full max-w-sm min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground shadow-xs", shown === "pending" && (urgent ? "border-red-500/50" : "border-amber-500/50"), className)} {...props}>
+    <section data-slot="recovery-contact-cooldown" data-status={shown} data-ui-state={mapFieldState({ pending, failed: failed || shown === "applied", warning: shown === "pending", passed: shown === "cancelled" })} aria-labelledby={titleId} className={cn("grid w-full max-w-sm min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground shadow-xs", shown === "pending" && (urgent ? "border-red-500/50" : "border-amber-500/50"), className)} {...props}>
       {/* Announces a hold that ran out once. A cancel moves focus to its result instead, and the countdown stays quiet. */}
       <span aria-live="polite" className="sr-only">{shown === "applied" ? outcome : ""}</span>
       {shown === "pending" ? (
@@ -224,6 +225,7 @@ export function RecoveryContactCooldown({
             </span>
             <div className="grid min-w-0 gap-0.5">
               <h3 id={titleId} className="font-medium">{fill(t.pendingTitle, values)}</h3>
+              <BlastRadiusChip tone={urgent ? "failed" : "warning"} label={show(next)} />
               <p className="break-words text-muted-foreground">
                 {remaining !== undefined && remaining > 0 ? (
                   <>
@@ -244,10 +246,11 @@ export function RecoveryContactCooldown({
           <div className="grid gap-1 text-xs text-muted-foreground">
             {end !== undefined && <p suppressHydrationWarning>{fill(t.when, { when: formatWhen(new Date(end)) })}</p>}
             {previous && <p className="break-words">{fill(t.oldStillWorks, values)}{previousNotified && <> {fill(t.notified, values)}</>}</p>}
-            {urgent && <p className="font-medium text-red-700 dark:text-red-400">{t.urgent}</p>}
+            {urgent && <FieldNotice state="failed">{t.urgent}</FieldNotice>}
+            {left !== undefined && <IrreversibilityMeter value={1 - left} label="How far this change has run" />}
           </div>
           {failed && (
-            <p role="alert" className="flex items-center gap-1.5 text-xs text-red-700 dark:text-red-400"><ShieldAlert aria-hidden className="size-3.5" />{t.cancelError}</p>
+            <div role="alert"><FieldNotice state="failed" icon={<ShieldAlert />}>{t.cancelError}</FieldNotice></div>
           )}
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={cancel} disabled={pending} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors outline-none hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50">
@@ -270,6 +273,7 @@ export function RecoveryContactCooldown({
             <h3 id={titleId} className="font-medium break-words">
               {outcome}
             </h3>
+            <BlastRadiusChip tone={shown === "cancelled" ? "passed" : "warning"} label={show(next)} />
             <span className="text-xs text-muted-foreground">{secureButton}</span>
           </div>
         </div>

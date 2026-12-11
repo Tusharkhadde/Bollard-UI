@@ -6,6 +6,15 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, Cpu, Info, MemoryStick, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkResources, describeCpu, describeMemory, parseQuantity, parseResourcesYaml, qosClass, type FieldKey, type K8sResources, type NodeCapacity, type ResourceIssue, type ResourceKind, type ResourceSide } from "@/registry/default/k8s-resource-input/k8s-quantity"
 
 export { checkResources, cleanQuantity, describeCpu, describeMemory, formatCpu, formatMemory, parseQuantity, parseResourcesYaml, qosClass, suggestUnit, type FieldKey, type K8sResources, type NodeCapacity, type QosClass, type Quantity, type ResourceFix, type ResourceIssue, type ResourceIssueKind, type ResourceKind, type ResourcePair, type ResourceSide } from "@/registry/default/k8s-resource-input/k8s-quantity"
@@ -51,11 +60,7 @@ const FIELDS: [ResourceKind, ResourceSide][] = [["cpu", "request"], ["cpu", "lim
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
 const tones = { error: "text-red-700 dark:text-red-400", warning: "text-amber-700 dark:text-amber-400", info: "text-muted-foreground" }
 const icons = { error: CircleAlert, warning: TriangleAlert, info: Info }
-const fixClass = (error: boolean) =>
-  cn(
-    "inline-flex min-h-6 items-center rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    error ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
-  )
+const fixClass = (_error: boolean) => fieldFixClass
 
 function useSettled(text: string, delay = 900) {
   const [settled, setSettled] = React.useState(text)
@@ -137,6 +142,12 @@ export function K8sResourceInput({ value, defaultValue = EMPTY, onValueChange, n
     update(next)
   }
 
+  const uiState = mapFieldState({
+    failed: errors > 0,
+    warning: issues.length > errors,
+    passed: anything && issues.length === 0,
+  })
+
   const readback = (kind: ResourceKind, side: ResourceSide) => {
     const raw = current[kind][side]
     if (!raw.trim()) return side === "request" && current[kind].limit.trim() ? t.copied : t.unset
@@ -146,7 +157,7 @@ export function K8sResourceInput({ value, defaultValue = EMPTY, onValueChange, n
   }
 
   return (
-    <fieldset data-slot="k8s-resource-input" className={cn("grid w-full max-w-md min-w-0 gap-3 text-sm", className)} {...props}>
+    <fieldset data-slot="k8s-resource-input" data-ui-state={uiState} className={cn("grid w-full max-w-md min-w-0 gap-3 text-sm", className)} {...props}>
       <legend className="mb-1.5 font-medium">{t.legend}</legend>
       <div className="grid grid-cols-2 gap-x-3 gap-y-3">
         {FIELDS.map(([kind, side]) => {
@@ -178,11 +189,15 @@ export function K8sResourceInput({ value, defaultValue = EMPTY, onValueChange, n
                 autoCorrect="off"
                 aria-invalid={flagged.has(key) || undefined}
                 aria-describedby={`${id}-${key}-read`}
-                className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
+                data-state={flagged.has(key) ? "failed" : current[kind][side].trim() ? "passed" : undefined}
+                className={cn(fieldControlClass, "font-mono aria-invalid:border-destructive")}
               />
               <span id={`${id}-${key}-read`} className="min-h-4 text-xs text-muted-foreground">
                 {readback(kind, side)}
               </span>
+              {current[kind][side].trim() && readback(kind, side) && readback(kind, side) !== current[kind][side].trim() && (
+                <RadiusDiff leftLabel="Typed" rightLabel="Scheduler reads" left={current[kind][side]} right={readback(kind, side)} />
+              )}
             </div>
           )
         })}
@@ -192,34 +207,38 @@ export function K8sResourceInput({ value, defaultValue = EMPTY, onValueChange, n
       </span>
       {pasted && <p className="text-xs text-muted-foreground">{t.pasted}</p>}
       {summary && (
-        <p className={cn("flex items-center gap-1.5 text-xs", errors ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
-          {errors ? <TriangleAlert aria-hidden className="size-3.5 text-red-600 dark:text-red-400" /> : <CircleCheck aria-hidden className="size-3.5" />}
-          {summary}
-        </p>
+        <FieldNotice state={errors ? "failed" : issues.length ? "warning" : "passed"}>{summary}</FieldNotice>
       )}
       {issues.length > 0 && (
         <ul ref={list} className="grid gap-1.5 text-xs">
-          {issues.map((issue, index) => {
-            const Icon = icons[issue.severity]
-            return (
-              <li key={`${issue.kind}-${issue.field}-${index}`} className={cn("flex gap-1.5", tones[issue.severity])}>
-                <span className="flex h-6 shrink-0 items-center">
-                  <Icon aria-hidden className="size-3.5" />
-                </span>
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="py-1">{fill(t[issue.kind], { field: t[issue.field], ...issue.detail })}</span>
-                  {issue.fixes.map((fix) => (
-                    <button key={`${fix.action}-${fix.label}`} type="button" data-fix="" onClick={(event) => applyFix(issue, fix.set, event.currentTarget)} className={fixClass(issue.severity === "error")}>
-                      {fix.action === "swap" ? t.swap : fill(fix.action === "use" ? t.use : t[fix.action], { value: fix.label })}
-                    </button>
-                  ))}
-                </span>
+          {issues.map((issue, index) => (
+              <li key={`${issue.kind}-${issue.field}-${index}`}>
+                <FieldNotice
+                  state={issue.severity === "error" ? "failed" : "warning"}
+                  action={
+                    issue.fixes.length ? (
+                      <span className="flex flex-wrap gap-1">
+                        {issue.fixes.map((fix) => (
+                          <button key={`${fix.action}-${fix.label}`} type="button" data-fix="" onClick={(event) => applyFix(issue, fix.set, event.currentTarget)} className={fixClass(issue.severity === "error")}>
+                            {fix.action === "swap" ? t.swap : fill(fix.action === "use" ? t.use : t[fix.action], { value: fix.label })}
+                          </button>
+                        ))}
+                      </span>
+                    ) : undefined
+                  }
+                >
+                  {fill(t[issue.kind], { field: t[issue.field], ...issue.detail })}
+                </FieldNotice>
               </li>
-            )
-          })}
+            ))}
         </ul>
       )}
-      {anything && <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">{t[qos]}</p>}
+      {anything && (
+        <div className="grid gap-1.5">
+          <BlastRadiusChip label={qos} tone={qos === "BestEffort" ? "failed" : qos === "Burstable" ? "warning" : "passed"} />
+          <ConsequenceSentence state={qos === "BestEffort" ? "failed" : qos === "Guaranteed" ? "passed" : "warning"}>{t[qos]}</ConsequenceSentence>
+        </div>
+      )}
     </fieldset>
   )
 }

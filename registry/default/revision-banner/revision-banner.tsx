@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArchiveRestore, History, LoaderCircle, Lock, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, IrreversibilityMeter, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { diffWords } from "@/registry/default/text-diff/text-diff"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
@@ -170,6 +171,7 @@ export function RevisionBanner({
   const words = (count: number) => `${count} ${count === 1 ? "word" : "words"}`
   const impact = counts && { added: words(counts.added), removed: words(counts.removed) }
   const tone = confirming ? tones.danger : tones.warning
+  const uiState = mapFieldState({ pending, failed: failed || confirming, warning: !confirming })
 
   const block = (event: React.SyntheticEvent) => {
     event.preventDefault()
@@ -189,7 +191,7 @@ export function RevisionBanner({
   }
 
   return (
-    <div data-slot="revision-banner" data-state={confirming ? "confirming" : "viewing"} className={cn("space-y-3", className)} {...props}>
+    <div data-slot="revision-banner" data-ui-state={uiState} data-state={confirming ? "confirming" : "viewing"} className={cn("space-y-3", className)} {...props}>
       <div role="region" aria-label={`Old version: ${revision.label}`} className={cn("rounded-lg border transition-colors", tone.surface)}>
         <div className={bar}>
           <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
@@ -209,6 +211,17 @@ export function RevisionBanner({
                     ? fill(behindText, values)
                     : null}
               </p>
+              <div data-slot="revision-banner-radius" className="mt-1.5 grid gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
+                  <BlastRadiusChip tone="neutral" label={`People · ${revision.author ?? "the author"}${latest.author ? ` and ${latest.author}` : ""}`} />
+                  <BlastRadiusChip tone={confirming ? "failed" : "neutral"} label="Money · this document, not a charge" />
+                  <BlastRadiusChip tone="neutral" label={`Env · ${behind ? `${behind} behind` : "this version"}`} />
+                  <BlastRadiusChip tone="neutral" label={`Time · ${values.date}`} />
+                </div>
+                {impact && <RadiusDiff leftLabel="This old version adds" rightLabel="Latest would lose" left={impact.added} right={impact.removed} />}
+                {confirming && <IrreversibilityMeter value={0.8} label={fill(confirmText, values)} />}
+                <ConsequenceSentence state={confirming ? "failed" : "warning"}>{fill(confirming ? confirmText : message, values)}</ConsequenceSentence>
+              </div>
               {failed && (
                 <p role="alert" className="mt-0.5 text-xs font-medium text-red-700 dark:text-red-400">
                   {errorText}

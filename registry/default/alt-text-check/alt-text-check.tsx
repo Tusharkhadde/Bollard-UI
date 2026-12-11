@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleCheck, ImageOff, Type } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface AltImage {
   id: string
@@ -172,8 +173,18 @@ export function AltTextCheck({
     onPost?.(images)
   }
 
+  const uiState = mapFieldState({ warning: !!problems, passed: !problems })
   return (
-    <div data-slot="alt-text-check" data-state={problems ? "issues" : "ok"} className={cn("w-full max-w-md space-y-3 text-sm", className)} {...props}>
+    <div data-slot="alt-text-check" data-ui-state={uiState} data-state={problems ? "issues" : "ok"} className={cn("w-full max-w-md space-y-3 text-sm", className)} {...props}>
+      <div data-slot="alt-text-check-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · people who cannot see the image" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · this image" />
+          <BlastRadiusChip tone="warning" label="Time · when the page is read" />
+        </div>
+        <ConsequenceSentence state="warning">Missing alt text hides the image's meaning.</ConsequenceSentence>
+      </div>
       <style>{`@keyframes cui-alt-text-check-pop { from { transform: scale(.8); opacity: .4 } }`}</style>
       <ul className="space-y-2">
         {images.map((image, index) => {

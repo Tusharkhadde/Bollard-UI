@@ -6,6 +6,7 @@ import * as React from "react"
 import { CalendarClock, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface ChargeLine {
   label: string
@@ -161,13 +162,23 @@ export function ChargeSummary({
 
   const row = "flex items-baseline justify-between gap-4 [&>dd]:shrink-0 [&>dd]:whitespace-nowrap"
 
+  const uiState = mapFieldState({ warning: priceRises, passed: !priceRises })
   return (
     <section
       aria-label={t.region}
-      data-slot="charge-summary"
+      data-slot="charge-summary" data-ui-state={uiState}
       className={cn("w-full max-w-sm space-y-4 rounded-xl border bg-card p-5 text-sm text-card-foreground", className)}
       {...props}
     >
+      <div data-slot="charge-summary-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the payer" />
+          <BlastRadiusChip tone="neutral" label="Money · this charge and the renewal" />
+          <BlastRadiusChip tone="warning" label="Env · this checkout" />
+          <BlastRadiusChip tone="warning" label="Time · when you confirm" />
+        </div>
+        <ConsequenceSentence state="warning">Confirming starts the charge described here.</ConsequenceSentence>
+      </div>
       <div>
         <p className="text-muted-foreground">{todayLabel}</p>
         <p className="text-3xl font-semibold tabular-nums">{money.format(payToday)}</p>

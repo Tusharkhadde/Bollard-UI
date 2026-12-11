@@ -4,10 +4,18 @@
 
 import * as React from "react"
 import { autoUpdate, flip, offset, shift, size, useDismiss, useFloating, useInteractions, useMergeRefs } from "@floating-ui/react"
-import { CircleCheck, TriangleAlert, Users } from "lucide-react"
-import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react"
+import { Users } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldHazardStatus,
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { distinguishingKeys, findNamesakes, matches, type NamesakeOption } from "./namesake"
 
@@ -23,6 +31,10 @@ export const NAMESAKE_SELECT_MESSAGES = {
   confirmed: "{name} · {details}",
   others: "Others called {name}: {list}",
   wrong: "{value} is the other {name}.",
+  /** Left column of the mismatch diff. */
+  pickedLabel: "{name} you picked",
+  /** Right column of the mismatch diff. */
+  answerLabel: "{value} belongs to",
   switchTo: "Switch to them",
   pickAgain: "Pick again",
   identical: "{count} records called {name} have identical details. It may be a duplicate record, so check before you continue.",
@@ -51,7 +63,8 @@ export interface NamesakeSelectProps extends Omit<React.ComponentProps<"div">, "
 
 const fill = (t: string, v: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (k, key: string) => String(v[key] ?? k))
 const chip =
-  "inline-flex h-7 items-center rounded-md border bg-background px-2.5 text-xs font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+  "inline-flex h-8 min-w-16 items-center justify-center rounded-md border bg-background px-3 font-mono text-xs font-medium tabular-nums outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+const enter = "transition-[opacity,translate] duration-150 starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none"
 
 /**
  * A person or record picker that stops "right name, wrong one" picks: the second Ravi Kumar one row
@@ -90,7 +103,6 @@ export function NamesakeSelect({
   const inputRef = React.useRef<HTMLInputElement>(null)
   const cardRef = React.useRef<HTMLDivElement>(null)
   const quietFocus = React.useRef(false)
-  const reduce = useReducedMotion()
   const id = React.useId()
 
   const { refs, floatingStyles, context } = useFloating({
@@ -98,7 +110,7 @@ export function NamesakeSelect({
     onOpenChange: setOpen,
     placement: "bottom-start",
     strategy: "fixed",
-    // left/top instead of a transform, so the open animation's transform doesn't fight the position.
+    // left/top instead of a transform, so the CSS entrance translate doesn't fight the position.
     transform: false,
     whileElementsMounted: autoUpdate,
     middleware: [
@@ -166,7 +178,6 @@ export function NamesakeSelect({
       return focusInput()
     }
     setWrong(choice.id)
-    if (!reduce && cardRef.current) animate(cardRef.current, { x: [0, -5, 5, -2, 0] }, { duration: 0.3 })
   }
 
   const readDetails = (option: NamesakeOption) => {
@@ -186,8 +197,22 @@ export function NamesakeSelect({
     }
   }
 
+  const selectedHasTwin = Boolean(selected && twins.has(selected.id))
+  const uiState = mapFieldState({
+    failed: Boolean(pendingOption && wrong),
+    warning: Boolean(pendingOption) || (selectedHasTwin && verify === "readback"),
+    passed: selectedHasTwin && verify === "reenter",
+  })
+  const wrongOption = wrong ? byId.get(wrong) : undefined
+
   return (
-    <div data-slot="namesake-select" data-state={pending ? "confirming" : selected ? "selected" : "empty"} className={cn("grid w-full max-w-sm grid-cols-1 gap-1.5 text-sm", className)} {...props}>
+    <div
+      data-slot="namesake-select"
+      data-state={pending ? "confirming" : selected ? "selected" : "empty"}
+      data-ui-state={uiState}
+      className={cn("grid w-full max-w-sm grid-cols-1 gap-1.5 text-sm", className)}
+      {...props}
+    >
       <label htmlFor={`${id}-input`} className="font-medium">
         {label}
       </label>
@@ -214,22 +239,18 @@ export function NamesakeSelect({
           onClick: () => setOpen(true),
           onKeyDown,
         })}
-        className="h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={fieldControlClass}
       />
-      <AnimatePresence>
-        {open && (
-          <motion.ul
+      {open && (
+          <ul
             ref={refs.setFloating}
             id={`${id}-list`}
             role="listbox"
             aria-label={label}
             style={floatingStyles}
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.1 } }}
-            transition={{ type: "spring", stiffness: 600, damping: 40 }}
             {...getFloatingProps()}
-            className="z-50 overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+            className={cn("z-50 overflow-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-md", enter)}
           >
             {shown.length === 0 && <li className="px-2 py-1.5 text-muted-foreground">{fill(m.empty, { query })}</li>}
             {shown.map((option, index) => {
@@ -248,16 +269,11 @@ export function NamesakeSelect({
                 >
                   <span className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate font-medium">{option.label}</span>
-                    {others && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-amber-500/15 px-1.5 text-[11px] text-amber-800 dark:text-amber-300">
-                        <Users aria-hidden className="size-3" />
-                        {fill(m.sameName, { count: others.length + 1, name: option.label })}
-                      </span>
-                    )}
+                    {others && <BlastRadiusChip label={fill(m.sameName, { count: others.length + 1, name: option.label })} className="shrink-0" />}
                   </span>
                   <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
                     {keys.map((k) => (
-                      <span key={k} className={cn(others && "rounded-sm bg-amber-500/10 px-1 text-foreground")}>
+                      <span key={k} className={cn(others && "rounded-sm bg-amber-500/15 px-1 font-mono text-foreground")}>
                         {k} {option.details?.[k]}
                       </span>
                     ))}
@@ -270,91 +286,96 @@ export function NamesakeSelect({
                 {fill(m.more, { shown: shown.length, count: found.length })}
               </li>
             )}
-          </motion.ul>
-        )}
-      </AnimatePresence>
+          </ul>
+      )}
 
-      <AnimatePresence initial={false} mode="popLayout">
-        {pendingOption && (
-          <motion.div
-            key="confirm"
-            ref={cardRef}
-            role="group"
-            aria-labelledby={`${id}-question`}
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="grid gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-950 dark:text-amber-100"
-          >
-            {challengeKey ? (
-              <>
-                <p id={`${id}-question`} className="flex gap-1.5 font-medium">
-                  <Users aria-hidden className="mt-px size-3.5 shrink-0" />
-                  {fill(m.confirm, { count: group(pendingOption).length, name: pendingOption.label, field: challengeKey.toLowerCase() })}
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {[...group(pendingOption)]
-                    .sort((a, b) => (a.details?.[challengeKey] ?? "").localeCompare(b.details?.[challengeKey] ?? ""))
-                    .map((o) => (
-                      <button key={o.id} type="button" onClick={() => answer(o)} className={chip}>
-                        {o.details?.[challengeKey]}
-                      </button>
-                    ))}
-                </div>
-                {wrong && byId.get(wrong) && (
-                  <p role="alert" className="flex flex-wrap items-center gap-2">
-                    <span className="flex-1">{fill(m.wrong, { value: byId.get(wrong)!.details?.[challengeKey] ?? "", name: pendingOption.label })}</span>
-                    <button type="button" onClick={() => (commit(byId.get(wrong)!), focusInput())} className={chip}>
-                      {m.switchTo}
-                    </button>
+      {pendingOption && (
+        <div key="confirm" ref={cardRef} role="group" aria-label={challengeKey ? fill(m.confirm, { count: group(pendingOption).length, name: pendingOption.label, field: challengeKey.toLowerCase() }) : m.identical} className={enter}>
+          {challengeKey ? (
+            <FieldHazardStatus
+              state={wrongOption ? "failed" : "warning"}
+              title={fill(m.confirm, { count: group(pendingOption).length, name: pendingOption.label, field: challengeKey.toLowerCase() })}
+            >
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <BlastRadiusChip label={fill(m.sameName, { count: group(pendingOption).length, name: pendingOption.label })} tone="neutral" />
+                {[...group(pendingOption)]
+                  .sort((a, b) => (a.details?.[challengeKey] ?? "").localeCompare(b.details?.[challengeKey] ?? ""))
+                  .map((o) => (
                     <button
+                      key={o.id}
                       type="button"
-                      onClick={() => {
-                        commit(null)
-                        setQuery(pendingOption.label)
-                        setOpen(true)
-                        focusInput()
-                      }}
-                      className={chip}
+                      onClick={() => answer(o)}
+                      aria-pressed={wrong === o.id || undefined}
+                      className={cn(chip, wrong === o.id && "border-red-500/50 line-through decoration-red-600/70")}
                     >
-                      {m.pickAgain}
+                      {o.details?.[challengeKey]}
                     </button>
-                  </p>
-                )}
-              </>
-            ) : (
-              <>
-                <p id={`${id}-question`} className="flex gap-1.5">
-                  <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-                  {fill(m.identical, { count: group(pendingOption).length, name: pendingOption.label })}
-                </p>
-                <button type="button" onClick={() => (commit(pendingOption), focusInput())} className={cn(chip, "w-fit")}>
-                  {m.useAnyway}
-                </button>
-              </>
-            )}
-          </motion.div>
-        )}
-        {!pendingOption && selected && (
-          <motion.div
-            key={`chosen-${selected.id}`}
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="grid gap-0.5 text-xs"
-          >
-            <p className="flex items-start gap-1.5">
-              <CircleCheck aria-hidden className="mt-px size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>{fill(m.confirmed, { name: selected.label, details: readDetails(selected) })}</span>
+                  ))}
+              </div>
+              {wrongOption && (
+                <div role="alert" className="mt-2.5 grid gap-2">
+                  <RadiusDiff
+                    leftLabel={fill(m.pickedLabel, { name: pendingOption.label })}
+                    rightLabel={fill(m.answerLabel, { value: wrongOption.details?.[challengeKey] ?? "" })}
+                    left={readDetails(pendingOption)}
+                    right={<span className="font-medium">{readDetails(wrongOption)}</span>}
+                  />
+                  <FieldNotice
+                    state="failed"
+                    action={
+                      <span className="flex flex-wrap gap-1.5">
+                        <button type="button" onClick={() => (commit(wrongOption), focusInput())} className={fieldFixClass}>
+                          {m.switchTo}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            commit(null)
+                            setQuery(pendingOption.label)
+                            setOpen(true)
+                            focusInput()
+                          }}
+                          className={fieldFixClass}
+                        >
+                          {m.pickAgain}
+                        </button>
+                      </span>
+                    }
+                  >
+                    {fill(m.wrong, { value: wrongOption.details?.[challengeKey] ?? "", name: pendingOption.label })}
+                  </FieldNotice>
+                </div>
+              )}
+            </FieldHazardStatus>
+          ) : (
+            <FieldHazardStatus state="warning" title={fill(m.identical, { count: group(pendingOption).length, name: pendingOption.label })}>
+              <button type="button" onClick={() => (commit(pendingOption), focusInput())} className={cn(fieldFixClass, "mt-2")}>
+                {m.useAnyway}
+              </button>
+            </FieldHazardStatus>
+          )}
+        </div>
+      )}
+      {!pendingOption && selected && (
+        <div key={`chosen-${selected.id}`} className={cn("grid gap-1", enter)}>
+          {selectedHasTwin ? (
+            <FieldNotice
+              state={verify === "reenter" ? "passed" : "warning"}
+              icon={verify === "reenter" ? undefined : <Users />}
+              action={<BlastRadiusChip label={fill(m.sameName, { count: twins.get(selected.id)!.length + 1, name: selected.label })} tone="neutral" />}
+            >
+              {fill(m.confirmed, { name: selected.label, details: readDetails(selected) })}
+            </FieldNotice>
+          ) : (
+            <p className="px-0.5 py-1 text-xs text-muted-foreground">{fill(m.confirmed, { name: selected.label, details: readDetails(selected) })}</p>
+          )}
+          {selectedHasTwin && (
+            <p className="pl-3 text-xs text-muted-foreground">
+              {fill(m.others, { name: selected.label, list: twins.get(selected.id)!.map(readDetails).join("; ") })}
             </p>
-            {twins.has(selected.id) && (
-              <p className="pl-5 text-muted-foreground">
-                {fill(m.others, { name: selected.label, list: twins.get(selected.id)!.map(readDetails).join("; ") })}
-              </p>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </div>
+      )}
       <span role="status" className="sr-only">
         {status}
       </span>

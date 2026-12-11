@@ -6,6 +6,14 @@ import * as React from "react"
 import { Baby, MoveRight, TriangleAlert, Users } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkSeats, suggestBlock, type SeatIssue, type SeatRow, type Traveller } from "./seats"
 
 export { checkSeats, parseSeatMap, suggestBlock, type Seat, type SeatIssue, type SeatRow, type SeatStatus, type SeatSuggestion, type Traveller } from "./seats"
@@ -44,8 +52,7 @@ export type SeatGapMessages = typeof SEAT_GAP_MESSAGES
 
 const fill = (template: string, values: Record<string, unknown>) => template.replace(/\{(\w+)\}/g, (m, k: string) => (values[k] === undefined ? m : String(values[k])))
 const initials = (name: string) => (name || "?").trim().slice(0, 1).toUpperCase()
-const fixClass =
-  "inline-flex min-h-8 max-w-full min-w-0 items-center gap-1.5 rounded-md py-1 text-left border border-amber-500/40 px-3 text-sm font-medium text-amber-900 transition-colors outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
+const fixClass = fieldFixClass
 
 export interface SeatGapCheckProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
   /** The seat map, front row first. `parseSeatMap` builds one from text. */
@@ -155,8 +162,24 @@ export function SeatGapCheck({
     gridRef.current?.querySelector<HTMLButtonElement>(`[data-seat="${CSS.escape(target)}"]`)?.focus()
   }
 
-  return (
-    <div data-slot="seat-gap-check" className={cn("grid w-full max-w-md min-w-0 grid-cols-[minmax(0,1fr)] gap-3 text-sm", className)} {...props}>
+    const uiState = mapFieldState({ pending: false, failed: false, warning: (Array.isArray(issues) ? issues.length > 0 : typeof issues === "number" ? issues > 0 : !!issues), passed: false })
+return (
+    <div data-ui-state={uiState} data-slot="seat-gap-check" className={cn("grid w-full max-w-md min-w-0 grid-cols-[minmax(0,1fr)] gap-3 text-sm", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       {t.front && <div aria-hidden className="mx-auto h-1.5 w-3/4 rounded-full bg-muted-foreground/30 text-center"><span className="relative -top-5 text-xs text-muted-foreground">{t.front}</span></div>}
       {/* Seats never shrink below 24px (WCAG 2.5.8); a wide map scrolls sideways instead. */}
       <div className="-m-1 min-w-0 overflow-x-auto overscroll-x-contain p-1">

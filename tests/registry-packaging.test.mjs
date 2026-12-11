@@ -20,7 +20,7 @@ test("registry docs include an installable usage snippet and dependency guidance
   const item = readItem("amount-input")
   assert.equal(item.docs, "https://bollard-ui.vercel.app/components/amount-input")
   assert.match(item.meta.usage, /import \{ AmountInput \}/)
-  assert.deepEqual(item.meta.runtimeDependencies, ["@number-flow/react", "lucide-react", "motion"])
+  assert.deepEqual(item.meta.runtimeDependencies, ["@number-flow/react", "lucide-react"])
   assert.equal(item.meta.zeroRuntimeDependencies, false)
   assert.equal(readItem("file-guard").meta.zeroRuntimeDependencies, false)
   assert.equal(readItem("slug-input").meta.zeroRuntimeDependencies, false)

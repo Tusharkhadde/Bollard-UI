@@ -6,6 +6,7 @@ import * as React from "react"
 import { AtSign, Link2, Rows3, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { findFold, moveSentenceToStart, SURFACES, tightenOpening, URL_PATTERN, type FoldRule, type SurfaceId } from "./truncation"
 
 export { findFold, SURFACES, type FoldRule, type SurfaceId } from "./truncation"
@@ -147,8 +148,18 @@ export function TruncationPreview({
   const current = results[Math.min(active, results.length - 1)]
   const body = text.replace(/\s+$/, "")
 
+  const uiState = mapFieldState({ warning: keyWhere.length > 0 || linkWhere.length > 0, passed: keyWhere.length === 0 && linkWhere.length === 0 })
   return (
-    <div data-slot="truncation-preview" data-state={keyWhere.length || linkWhere.length ? "hidden" : "ok"} className={cn("grid w-full max-w-sm gap-3", className)} {...props}>
+    <div data-slot="truncation-preview" data-ui-state={uiState} data-state={keyWhere.length || linkWhere.length ? "hidden" : "ok"} className={cn("grid w-full max-w-sm gap-3", className)} {...props}>
+      <div data-slot="truncation-preview-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the reader" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · the cut-off text" />
+          <BlastRadiusChip tone="warning" label="Time · what they see first" />
+        </div>
+        <ConsequenceSentence state="warning">The rest of the text is hidden on that surface.</ConsequenceSentence>
+      </div>
       <div className="grid gap-1.5">
         <label htmlFor={baseId} className="w-fit text-sm font-medium">{label}</label>
         <textarea id={baseId} rows={rows} value={text} onChange={(e) => update(e.target.value)} className={cn(fieldClass, "min-h-24 resize-y py-2")} />

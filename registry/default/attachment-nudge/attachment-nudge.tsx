@@ -6,6 +6,14 @@ import * as React from "react"
 import { Paperclip, Send, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const PHRASES = [
   // Hinglish and Hindi
@@ -147,10 +155,11 @@ export function AttachmentNudge({
     onSend(value)
   }
 
-  return (
+    const uiState = mapFieldState({ warning: asking })
+return (
     <div
       ref={rootRef}
-      data-slot="attachment-nudge"
+      data-ui-state={uiState} data-slot="attachment-nudge"
       data-state={showPrompt ? "asking" : phrase ? "missing" : "ok"}
       className={cn(
         "w-full max-w-lg rounded-xl border bg-card text-card-foreground shadow-xs transition-shadow has-[textarea:focus-visible]:ring-[3px] has-[textarea:focus-visible]:ring-ring/50",
@@ -158,6 +167,21 @@ export function AttachmentNudge({
       )}
       {...props}
     >
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <textarea
         ref={textareaRef}
         value={value}

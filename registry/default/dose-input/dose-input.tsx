@@ -3,9 +3,10 @@
 // Bollard UI — dose-input · MIT licence · https://bollard-ui.vercel.app/components/dose-input
 
 import * as React from "react"
-import { Pill, TriangleAlert } from "lucide-react"
+import { Pill } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { ConsequenceSentence, FieldNotice, IrreversibilityMeter, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkRange, formatAmount, readDose, spellDose, type DoseIssue, type DoseRange, type DoseUnit } from "./dose"
 
 export { checkRange, convertDose, formatAmount, readDose, spellDose, type Dose, type DoseIssue, type DoseRange, type DoseUnit } from "./dose"
@@ -76,10 +77,8 @@ export interface DoseInputProps extends Omit<React.ComponentProps<"input">, "val
   messages?: Partial<typeof DOSE_MESSAGES>
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 aria-invalid:border-destructive data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "tabular-nums")
+const fixClass = fieldFixClass
 
 /**
  * A dose field that catches the notations behind ten-fold medication errors, following the ISMP list of
@@ -125,8 +124,14 @@ export function DoseInput({
     inputRef.current?.focus()
   }
 
+  const uiState = mapFieldState({
+    failed: issue?.kind === "unreadable" || (flagged?.factor ?? 0) >= 10,
+    warning: (!!issue && issue.kind !== "unreadable") || (!!flagged && flagged.factor < 10),
+    passed: !!dose && !issue && !flagged,
+  })
+
   return (
-    <div data-slot="dose-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="dose-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <div className="flex items-baseline justify-between gap-2">
         <label htmlFor={inputId} className="text-sm font-medium">
           {label}
@@ -145,54 +150,64 @@ export function DoseInput({
         aria-describedby={hintId}
         aria-invalid={issue?.kind === "unreadable" || undefined}
         data-warning={(issue && issue.kind !== "unreadable") || (flagged && flagged.factor >= 10) ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         className={fieldClass}
         {...props}
       />
       <div id={hintId} aria-live="polite" className="grid min-h-6 gap-1 text-xs">
         {issue && (
-          <p className={cn("flex gap-1.5", issue.kind === "unreadable" ? "text-destructive" : "text-amber-700 dark:text-amber-400")}>
-            <span className="flex h-6 shrink-0 items-center">
-              <Pill aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">
-                {m.issue[issue.kind](issue)}
-                {reading.issues.length > 1 && <span className="opacity-75"> {m.more(reading.issues.length - 1)}</span>}
-              </span>
-              {reading.safe && (
+          <FieldNotice
+            state={issue.kind === "unreadable" ? "failed" : "warning"}
+            icon={<Pill />}
+            action={
+              reading.safe ? (
                 <button type="button" onClick={() => update(reading.safe!)} className={fixClass}>
                   {m.write(reading.safe)}
                 </button>
-              )}
-              {!reading.safe &&
-                issue.options?.map((option) => (
-                  <button key={option} type="button" onClick={() => update(option)} className={fixClass}>
-                    {m.write(option)}
-                  </button>
-                ))}
-            </span>
-          </p>
+              ) : issue.options ? (
+                <span className="flex flex-wrap gap-1">
+                  {issue.options.map((option) => (
+                    <button key={option} type="button" onClick={() => update(option)} className={fixClass}>
+                      {m.write(option)}
+                    </button>
+                  ))}
+                </span>
+              ) : undefined
+            }
+          >
+            {m.issue[issue.kind](issue)}
+            {reading.issues.length > 1 && <span className="opacity-75"> {m.more(reading.issues.length - 1)}</span>}
+          </FieldNotice>
         )}
         {flagged && range && (
-          <p className={cn("flex gap-1.5", flagged.factor >= 10 ? "text-red-700 dark:text-red-400" : "text-muted-foreground")}>
-            <span className="flex h-6 shrink-0 items-center">
-              <TriangleAlert aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{m.outlier(flagged.factor, flagged.above, range)}</span>
-              {flagged.suggestions.length > 0 && <span className="py-1">{m.meant}</span>}
-              {flagged.suggestions.map((s) => (
-                <button key={s} type="button" onClick={() => update(s)} className={fixClass} aria-label={`${m.meant} ${s}?`}>
-                  {s}?
-                </button>
-              ))}
-            </span>
-          </p>
+          <>
+            <IrreversibilityMeter value={Math.min(1, Math.log10(Math.max(flagged.factor, 1)) / 2)} label={`${flagged.factor}× the usual dose`} />
+            <FieldNotice
+              state={flagged.factor >= 10 ? "failed" : "warning"}
+              action={
+                flagged.suggestions.length > 0 ? (
+                  <span className="flex flex-wrap gap-1">
+                    {flagged.suggestions.map((s) => (
+                      <button key={s} type="button" onClick={() => update(s)} className={fixClass} aria-label={`${m.meant} ${s}?`}>
+                        {s}?
+                      </button>
+                    ))}
+                  </span>
+                ) : undefined
+              }
+            >
+              {m.outlier(flagged.factor, flagged.above, range)}
+              {flagged.suggestions.length > 0 && <span> {m.meant}</span>}
+            </FieldNotice>
+            {flagged.suggestions[0] && (
+              <RadiusDiff leftLabel="Typed" rightLabel="Likely meant" left={<span className="font-mono">{text}</span>} right={<span className="font-mono">{flagged.suggestions[0]}</span>} />
+            )}
+          </>
         )}
         {dose && issue?.kind !== "unreadable" && (
-          <p className="py-1 text-muted-foreground">
-            {m.readsAs} <span className="font-medium text-foreground">“{spellDose(dose, m.unitWords)}”</span>
-          </p>
+          <ConsequenceSentence state={flagged || issue ? "warning" : "passed"}>
+            {m.readsAs} <span className="font-medium">“{spellDose(dose, m.unitWords)}”</span>
+          </ConsequenceSentence>
         )}
       </div>
     </div>

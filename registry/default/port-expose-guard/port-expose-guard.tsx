@@ -3,9 +3,17 @@
 // Bollard UI — port-expose-guard · MIT licence · https://bollard-ui.vercel.app/components/port-expose-guard
 
 import * as React from "react"
-import { ArrowRight, Globe, Info, Loader2, Lock, ShieldAlert, TriangleAlert } from "lucide-react"
+import { ArrowRight, Info, Loader2, ShieldAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldHazardStatus,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { bindAddressFor, checkPorts, fixPort, reachOf, type CheckPortsOptions, type PortFinding, type PortMapping } from "./ports"
 
 export { bindAddressFor, checkPorts, detectSource, fixPort, imageName, IMAGE_PORTS, isAllInterfaces, isLoopback, isVariable, parsePortSpec, reachOf, resolveVar, SENSITIVE_PORTS, sexagesimal, type CheckPortsOptions, type PortFinding, type PortMapping, type PortReport, type PortSource } from "./ports"
@@ -39,9 +47,28 @@ export const PORT_EXPOSE_MESSAGES = {
   fixed: "Fixed. {count} left.",
   apply: "Apply",
   applyAnyway: "Apply anyway",
+  rings: { machine: "This machine", network: "Network", world: "Internet" },
 }
 
-export type PortExposeMessages = Omit<typeof PORT_EXPOSE_MESSAGES, "source" | "reach"> & { source: Record<keyof typeof PORT_EXPOSE_MESSAGES.source, string>; reach: Record<keyof typeof PORT_EXPOSE_MESSAGES.reach, string> }
+export type PortExposeMessages = Omit<typeof PORT_EXPOSE_MESSAGES, "source" | "reach" | "rings"> & {
+  source: Record<keyof typeof PORT_EXPOSE_MESSAGES.source, string>
+  reach: Record<keyof typeof PORT_EXPOSE_MESSAGES.reach, string>
+  rings: Record<keyof typeof PORT_EXPOSE_MESSAGES.rings, string>
+}
+
+/** How far a published port reaches: 1 this machine, 2 a private network or cluster, 3 any network. */
+const REACH_LEVEL: Record<keyof typeof PORT_EXPOSE_MESSAGES.reach, 1 | 2 | 3> = {
+  local: 1,
+  address: 2,
+  variable: 2,
+  cluster: 2,
+  internal: 2,
+  ranges: 2,
+  anyone: 3,
+  nodes: 3,
+  internet: 3,
+  host: 3,
+}
 
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
@@ -69,7 +96,11 @@ export interface PortExposeGuardProps extends Omit<React.ComponentProps<"textare
   /** Called on Apply. With findings left, the first click jumps to them and the second applies. May return a Promise. */
   onApply?: (text: string) => void | Promise<void>
   /** Any visible string; `source` and `reach` may be partial. */
-  messages?: Partial<Omit<PortExposeMessages, "source" | "reach">> & { source?: Partial<PortExposeMessages["source"]>; reach?: Partial<PortExposeMessages["reach"]> }
+  messages?: Partial<Omit<PortExposeMessages, "source" | "reach" | "rings">> & {
+    source?: Partial<PortExposeMessages["source"]>
+    reach?: Partial<PortExposeMessages["reach"]>
+    rings?: Partial<PortExposeMessages["rings"]>
+  }
   /** Class for the outer wrapper. */
   className?: string
 }
@@ -100,7 +131,13 @@ export function PortExposeGuard({
   "aria-describedby": describedBy,
   ...props
 }: PortExposeGuardProps) {
-  const t = { ...PORT_EXPOSE_MESSAGES, ...messages, source: { ...PORT_EXPOSE_MESSAGES.source, ...messages?.source }, reach: { ...PORT_EXPOSE_MESSAGES.reach, ...messages?.reach } }
+  const t = {
+    ...PORT_EXPOSE_MESSAGES,
+    ...messages,
+    source: { ...PORT_EXPOSE_MESSAGES.source, ...messages?.source },
+    reach: { ...PORT_EXPOSE_MESSAGES.reach, ...messages?.reach },
+    rings: { ...PORT_EXPOSE_MESSAGES.rings, ...messages?.rings },
+  }
   const [inner, setInner] = React.useState(defaultValue)
   const text = typeof (value ?? inner) === "string" ? (value ?? inner) : ""
   const [settled, setSettled] = React.useState(text)
@@ -194,10 +231,12 @@ export function PortExposeGuard({
   }
   const major = Number(/^\s*v?(\d+)/.exec(dockerVersion ?? "")?.[1])
   const loopbackLan = !(major >= 28) && report.mappings.some((m) => m.source !== "k8s" && reachOf(m) === "local")
-  const small = "inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  const small = "inline-flex h-7 shrink-0 items-center rounded-md px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  const uiState = mapFieldState({ failed: findings.some(danger), warning: findings.length > 0, passed: !!report.source && findings.length === 0 })
+  const worldCount = report.mappings.filter((m) => REACH_LEVEL[reachText(m).reach] === 3).length
 
   return (
-    <div data-slot="port-expose-guard" data-state={findings.some(danger) ? "danger" : findings.length ? "warning" : "ok"} className={cn("grid w-full max-w-lg gap-1.5 text-sm", className)}>
+    <div data-slot="port-expose-guard" data-state={findings.some(danger) ? "danger" : findings.length ? "warning" : "ok"} data-ui-state={uiState} className={cn("grid w-full max-w-lg gap-1.5 text-sm", className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <label htmlFor={fieldId} className="font-medium">{label ?? t.label}</label>
         {report.source && <span className="text-xs text-muted-foreground">{t.source[report.source]}</span>}
@@ -222,7 +261,8 @@ export function PortExposeGuard({
         }}
         aria-describedby={[describedBy, readbackId].filter(Boolean).join(" ")}
         data-warning={findings.length ? "" : undefined}
-        className="min-h-24 w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-[13px] leading-5 shadow-xs outline-none transition-[color,box-shadow] placeholder:font-sans placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 data-warning:border-amber-500 dark:bg-input/30 dark:data-warning:border-amber-400"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto min-h-24 resize-y py-2 font-mono text-[13px] leading-5 placeholder:font-sans md:text-[13px]")}
         {...props}
       />
       <span aria-live="polite" className="sr-only">{announcement}</span>
@@ -230,32 +270,50 @@ export function PortExposeGuard({
         {report.mappings.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t.nothing}</p>
         ) : (
-          <ul className="divide-y rounded-md border text-xs">
-            {report.mappings.map((m, i) => {
-              const { reach, label: reachLabel } = reachText(m)
-              const open = reach === "anyone" || reach === "internet" || reach === "nodes" || reach === "host"
-              const bad = flagged.has(m) || (hostNet && m.source === "docker")
-              return (
-                <li key={`${m.raw}-${i}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2">
-                  <span className="flex min-w-0 flex-1 basis-40 items-center gap-1.5 font-mono">
-                    <span className="break-all">{m.source === "k8s" ? `:${m.hostPort}` : `${m.hostIp ?? "0.0.0.0"}:${m.hostPort ?? "random"}`}</span>
-                    <ArrowRight aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-                    <span className="sr-only">to</span>
-                    <span className="break-all">{m.service ? `${m.service}:` : ""}{m.containerPort ?? "?"}/{m.protocol}</span>
-                  </span>
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium",
-                      bad ? "bg-red-500/10 text-red-800 dark:text-red-300" : open ? "bg-muted text-foreground" : "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
-                    )}
-                  >
-                    {open ? <Globe aria-hidden className="size-3" /> : <Lock aria-hidden className="size-3" />}
-                    {reachLabel}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
+          <div data-reach-ladder="" className="rounded-lg bg-muted/40 p-2.5 text-xs">
+            <div aria-hidden className="mb-1.5 grid grid-cols-[minmax(0,1fr)_repeat(3,3.25rem)] gap-x-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              <span />
+              <span className="text-center">{t.rings.machine}</span>
+              <span className="text-center">{t.rings.network}</span>
+              <span className="text-center">{t.rings.world}</span>
+            </div>
+            <ul className="grid gap-1.5">
+              {report.mappings.map((m, i) => {
+                const { reach, label: reachLabel } = reachText(m)
+                const level = REACH_LEVEL[reach]
+                const bad = flagged.has(m) || (hostNet && m.source === "docker")
+                return (
+                  <li key={`${m.raw}-${i}`} data-reach={level} className="grid grid-cols-[minmax(0,1fr)_repeat(3,3.25rem)] items-center gap-x-1 gap-y-1">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span className="flex min-w-0 items-center gap-1.5 font-mono">
+                        <span className="break-all">{m.source === "k8s" ? `:${m.hostPort}` : `${m.hostIp ?? "0.0.0.0"}:${m.hostPort ?? "random"}`}</span>
+                        <ArrowRight aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+                        <span className="sr-only">to</span>
+                        <span className="break-all">{m.service ? `${m.service}:` : ""}{m.containerPort ?? "?"}/{m.protocol}</span>
+                      </span>
+                      <BlastRadiusChip label={reachLabel} tone={bad ? "failed" : level === 3 ? "warning" : level === 1 ? "passed" : "neutral"} />
+                    </span>
+                    {([1, 2, 3] as const).map((ring) => (
+                      <span
+                        key={ring}
+                        aria-hidden
+                        className={cn(
+                          "h-2 rounded-full",
+                          ring > level
+                            ? "bg-muted"
+                            : bad
+                              ? "bg-red-500 dark:bg-red-400"
+                              : level === 3
+                                ? "bg-amber-500 dark:bg-amber-400"
+                                : "bg-emerald-500 dark:bg-emerald-400",
+                        )}
+                      />
+                    ))}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
         )}
       </div>
       {loopbackLan && t.oldEngine && (
@@ -265,44 +323,50 @@ export function PortExposeGuard({
         </p>
       )}
       {report.source && (
-        <p className={cn("mt-1.5 flex items-center gap-1.5 text-xs", findings.length ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400")}>
-          {findings.length ? <TriangleAlert aria-hidden className="size-3.5 shrink-0" /> : <Lock aria-hidden className="size-3.5 shrink-0" />}
-          {summary}
-        </p>
+        <FieldHazardStatus state={uiState} title={summary} className="mt-1.5">
+          {worldCount > 0 && findings.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <BlastRadiusChip label={`${t.rings.world} · ${worldCount}`} tone={findings.some(danger) ? "failed" : "warning"} />
+            </div>
+          )}
+        </FieldHazardStatus>
       )}
       {findings.length > 0 && (
-        <div ref={panelRef} className="space-y-2">
+        <div ref={panelRef} className="grid gap-1">
           {findings.map((f, index) => {
-            const tone = danger(f) ? "border-red-500/30 bg-red-500/5 text-red-800 dark:text-red-300" : "border-amber-500/30 bg-amber-500/5 text-amber-800 dark:text-amber-300"
             const canFix = fixPort(text, f) !== null
             const descId = `${fieldId}-f${index}`
             return (
-              <div key={keyOf(f)} data-finding className={cn("flex gap-2 rounded-md border p-3 text-xs", tone)}>
-                <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                <div className="min-w-0 flex-1 space-y-2">
-                  <p id={descId} className="break-words">
+              <div key={keyOf(f)} data-finding>
+                <FieldNotice
+                  state={danger(f) ? "failed" : "warning"}
+                  icon={danger(f) ? <ShieldAlert /> : <TriangleAlert />}
+                  action={
+                    <span className="flex flex-wrap gap-1.5">
+                      {canFix && (
+                        <button type="button" onClick={() => fix(f, index)} aria-describedby={descId} className={cn(fieldFixClass, danger(f) && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")}>
+                          {fixLabel(f)}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setKept((k) => new Set(k).add(keyOf(f)))
+                          focusAfter(index)
+                        }}
+                        aria-describedby={descId}
+                        className={cn(small, "text-muted-foreground hover:bg-accent hover:text-foreground")}
+                      >
+                        {t.keep}
+                      </button>
+                    </span>
+                  }
+                >
+                  <span id={descId} className="break-words">
                     {"mapping" in f && <code className="mr-1.5 rounded bg-current/10 px-1 font-mono">{f.mapping.raw}</code>}
                     {describe(f)}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {canFix && (
-                      <button type="button" onClick={() => fix(f, index)} aria-describedby={descId} className={cn(small, "border border-current/30 hover:bg-current/10")}>
-                        {fixLabel(f)}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setKept((k) => new Set(k).add(keyOf(f)))
-                        focusAfter(index)
-                      }}
-                      aria-describedby={descId}
-                      className={cn(small, "text-muted-foreground hover:bg-accent hover:text-foreground")}
-                    >
-                      {t.keep}
-                    </button>
-                  </div>
-                </div>
+                  </span>
+                </FieldNotice>
               </div>
             )
           })}

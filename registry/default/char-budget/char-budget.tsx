@@ -3,9 +3,10 @@
 // Bollard UI — char-budget · MIT licence · https://bollard-ui.vercel.app/components/char-budget
 
 import * as React from "react"
-import { TriangleAlert, WandSparkles } from "lucide-react"
+import { WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type CharTarget =
   | { kind: "x"; label?: string }
@@ -81,10 +82,8 @@ export interface CharBudgetProps
   messages?: Partial<typeof CHAR_BUDGET_MESSAGES>
 }
 
-const fieldClass =
-  "min-h-24 w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "h-auto min-h-24 resize-y py-2")
+const fixClass = fieldFixClass
 
 const describeChar = (g: string) =>
   NAMES[g] ?? (/\p{Extended_Pictographic}/u.test(g) ? "emoji" : `U+${g.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0")}`)
@@ -154,9 +153,11 @@ export function CharBudget({
   const t = { ...CHAR_BUDGET_MESSAGES, ...messages }
   const rowsData = measureTargets(text, targets, messages)
   const overLabels = rowsData.filter((row) => row.over).map((row) => row.label)
-  const culprits = targets.some((t) => t.kind === "sms") ? smsInfo(text).culprits : []
+  const sms = smsInfo(text)
+  const culprits = targets.some((t) => t.kind === "sms") ? sms.culprits : []
   const unique = [...new Set(culprits)]
   const fixable = culprits.some((g) => GSM_SAFE[g])
+  const uiState = mapFieldState({ failed: overLabels.length > 0, warning: unique.length > 0 })
 
   /** Selects the next occurrence of a character after the caret, wrapping around. */
   const find = (grapheme: string) => {
@@ -169,7 +170,7 @@ export function CharBudget({
   }
 
   return (
-    <div data-slot="char-budget" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="char-budget" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
       <textarea
         ref={textareaRef}
@@ -178,6 +179,7 @@ export function CharBudget({
         value={text}
         aria-describedby={`${inputId}-summary`}
         data-warning={overLabels.length || unique.length ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         onChange={(event) => update(event.target.value)}
         className={fieldClass}
         {...props}
@@ -210,10 +212,12 @@ export function CharBudget({
         })}
       </ul>
       {unique.length > 0 && (
-        <div aria-live="polite" className="flex gap-1.5 pt-1 text-xs text-amber-700 dark:text-amber-400">
-          <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-          <div className="grid min-w-0 gap-1.5">
-            <span className="py-1">{ucs2Message}</span>
+        <FieldNotice state="warning" className="pt-1">
+          <div aria-live="polite" className="grid min-w-0 gap-1.5">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {ucs2Message}
+              <BlastRadiusChip label={t.smsNote(sms.encoding, sms.segments)} />
+            </span>
             <div className="flex flex-wrap gap-1.5">
               {unique.map((g) => (
                 <button key={g} type="button" onClick={() => find(g)} aria-label={t.find(describeChar(g))} className={cn(fixClass, "font-normal")}>
@@ -229,7 +233,7 @@ export function CharBudget({
               )}
             </div>
           </div>
-        </div>
+        </FieldNotice>
       )}
     </div>
   )

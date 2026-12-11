@@ -6,6 +6,7 @@ import * as React from "react"
 import { EyeOff, ScreenShare } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -147,7 +148,8 @@ export function Sensitive({ kind = "text", mask, peekDelay = 250, maskedLabel = 
   }, [holding, peekDelay])
   React.useEffect(() => setHolding(false), [presenting])
 
-  if (!presenting) return <span data-slot="sensitive" className={className} {...props}>{children}</span>
+  const uiState = mapFieldState({ warning: presenting && !peeking, passed: !presenting || peeking })
+  if (!presenting) return <span data-slot="sensitive" data-ui-state={uiState} className={className} {...props}>{children}</span>
   const hold = (on: boolean) => () => {
     setHolding(on)
     if (!on) setPeeking(false)
@@ -156,6 +158,7 @@ export function Sensitive({ kind = "text", mask, peekDelay = 250, maskedLabel = 
   return (
     <span
       data-slot="sensitive"
+      data-ui-state={uiState}
       data-state={peeking ? "peeking" : "masked"}
       role="button"
       tabIndex={0}
@@ -222,10 +225,12 @@ export function PresentingBar({
   if (!presenting && !suggested) return null
   const tone = presenting ? tones.success : tones.warning
   const count = `${hiddenCount} ${hiddenCount === 1 ? "value" : "values"}`
+  const uiState = mapFieldState({ warning: !presenting && suggested, passed: presenting })
 
   return (
     <div
       data-slot="presenting-bar"
+      data-ui-state={uiState}
       data-state={presenting ? "presenting" : "suggested"}
       role="status"
       className={cn(bar, "rounded-lg border motion-safe:animate-[cui-presenter-mode-in_220ms_ease-out]", tone.surface, className)}
@@ -244,6 +249,13 @@ export function PresentingBar({
           <span className="font-medium">{presenting ? presentingText.replace("{count}", count) : suggestText}</span>{" "}
           <span className={tone.muted}>{presenting ? hintText : suggestHint}</span>
         </p>
+        <div data-slot="presenting-bar-radius" className="mt-1.5 flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone={presenting ? "passed" : "warning"} label={`People · viewers · ${count}`} />
+          <BlastRadiusChip tone="neutral" label="Money · amounts stay hidden" />
+          <BlastRadiusChip tone={presenting ? "passed" : "warning"} label={presenting ? "Env · presenting" : "Env · screen share"} />
+          <BlastRadiusChip tone="neutral" label="Time · while the share lasts" />
+        </div>
+        <ConsequenceSentence state={presenting ? "passed" : "warning"}>{presenting ? hintText : suggestHint}</ConsequenceSentence>
       </div>
       <div className="ml-auto flex gap-2">
         {presenting ? (
@@ -276,6 +288,7 @@ export function PresenterToggle({ label = "Presenter mode", className, ...props 
       role="switch"
       aria-checked={presenting}
       data-slot="presenter-toggle"
+      data-ui-state={mapFieldState({ warning: !presenting, passed: presenting })}
       onClick={() => setPresenting(!presenting)}
       className={cn("group inline-flex h-8 items-center gap-2 rounded-md px-2 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50", className)}
       {...props}

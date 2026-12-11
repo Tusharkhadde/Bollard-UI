@@ -17,13 +17,15 @@
     "Visible <label> on the input; aria-invalid and status via aria-describedby",
     "Two readings form a roving-tabindex radiogroup operated with arrow keys",
     "Read-back renders in a polite live region",
-    "Animations respect reduced motion (useReducedMotion)",
+    "CSS transitions respect prefers-reduced-motion",
     "After the rewrite, focus returns to the input"
   ],
   "dependencies": [
     "lucide-react",
-    "date-fns",
-    "motion"
+    "date-fns"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Next Friday lands on the wrong day",
   "mistakes": [

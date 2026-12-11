@@ -6,6 +6,7 @@ import * as React from "react"
 import { AtSign, Eye, Forward, LoaderCircle, Paperclip, StickyNote } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface ThreadAttachment {
   id: string
@@ -169,8 +170,18 @@ export function ForwardGuard({
     }
   }
 
+  const uiState = mapFieldState({ warning: true })
   return (
-    <div data-slot="forward-guard" className={cn("w-full max-w-lg overflow-hidden rounded-lg border bg-background text-sm", className)} {...props}>
+    <div data-slot="forward-guard" data-ui-state={uiState} className={cn("w-full max-w-lg overflow-hidden rounded-lg border bg-background text-sm", className)} {...props}>
+      <div data-slot="forward-guard-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the new recipients" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · this thread" />
+          <BlastRadiusChip tone="warning" label="Time · the history you include" />
+        </div>
+        <ConsequenceSentence state="warning">Forwarding can reveal the earlier conversation.</ConsequenceSentence>
+      </div>
       <style>{`@keyframes cui-forward-guard-pop{from{transform:scale(1.25)}}`}</style>
       <div
         aria-live="polite"

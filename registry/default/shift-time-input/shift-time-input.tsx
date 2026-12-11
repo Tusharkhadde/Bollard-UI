@@ -5,9 +5,10 @@
 import * as React from "react"
 import { TZDate } from "@date-fns/tz"
 import NumberFlow, { NumberFlowGroup } from "@number-flow/react"
-import { CalendarClock, CircleAlert, Clock, Moon, TriangleAlert } from "lucide-react"
+import { CalendarClock, Clock, Moon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { analyzeShift, formatClock, formatLength, parseClock, type BreakRule, type ShiftSummary } from "./shift"
 
 export { analyzeShift, formatClock, formatLength, parseClock, type BreakRule, type ParsedClock, type ShiftIssue, type ShiftSummary } from "./shift"
@@ -75,10 +76,8 @@ export interface ShiftTimeInputProps extends Omit<React.ComponentProps<"fieldset
   dstMessages?: Partial<typeof SHIFT_DST_MESSAGES>
 }
 
-const field =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fix =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const field = cn(fieldControlClass, "tabular-nums")
+const fix = cn(fieldFixClass, "whitespace-nowrap")
 const segment = "absolute inset-y-0 rounded-full transition-[left,width,background-color,opacity] duration-300 ease-out motion-reduce:transition-none"
 const pct = (minutes: number) => `${(minutes / 1440) * 100}%`
 
@@ -141,7 +140,7 @@ export function ShiftTimeInput({
   const length = summary?.lengthMinutes ?? 0
 
   return (
-    <fieldset data-slot="shift-time-input" className={cn("grid w-full max-w-sm min-w-0 gap-1.5", className)} {...props}>
+    <fieldset data-slot="shift-time-input" data-ui-state={mapFieldState({ failed: issues.some((i) => i.kind === "zero" || i.kind === "break-too-long"), warning: issues.some((i) => i.kind !== "zero" && i.kind !== "break-too-long") || dstDelta !== 0, passed: !!summary && length > 0 && issues.length === 0 && dstDelta === 0 })} className={cn("grid w-full max-w-sm min-w-0 gap-1.5", className)} {...props}>
       <legend className="mb-1.5 text-sm font-medium">{label}</legend>
       <div className="grid grid-cols-[1fr_1fr_5.5rem] gap-2">
         {(["start", "end"] as const).map((f) => {
@@ -200,6 +199,7 @@ export function ShiftTimeInput({
         {summary && length > 0 && (
           <p className="flex flex-wrap items-center gap-x-1.5 py-1 text-sm">
             {overnight ? <Moon aria-hidden className="size-4 text-muted-foreground" /> : <Clock aria-hidden className="size-4 text-muted-foreground" />}
+            <BlastRadiusChip tone={issues.length || dstDelta !== 0 ? "warning" : "passed"} label={formatLength(length)} />
             <span className="font-medium tabular-nums" aria-label={formatLength(length)}>
               <NumberFlowGroup>
                 {length >= 60 && <NumberFlow value={Math.floor(length / 60)} suffix=" h" />}
@@ -213,35 +213,35 @@ export function ShiftTimeInput({
           </p>
         )}
         {dstDelta !== 0 && wall && (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><CalendarClock aria-hidden className="size-3.5" /></span>
-            <span className="py-1">
+          <>
+            <FieldNotice state="warning" icon={<CalendarClock />}>
               {(dstDelta < 0 ? (dstMessages?.forward ?? SHIFT_DST_MESSAGES.forward) : (dstMessages?.back ?? SHIFT_DST_MESSAGES.back))
                 .replace("{wall}", formatLength(wall.lengthMinutes))
                 .replace("{real}", formatLength(length))
                 .replace("{change}", formatLength(Math.abs(dstDelta)))}
-            </span>
-          </p>
+            </FieldNotice>
+            <RadiusDiff leftLabel="Wall clock" rightLabel="Real time" left={<span className="font-mono">{formatLength(wall.lengthMinutes)}</span>} right={<span className="font-mono">{formatLength(length)}</span>} />
+          </>
         )}
         {issues.map((issue) => {
           const error = issue.kind === "zero" || issue.kind === "break-too-long"
+          const action = issue.kind === "meridiem" ? (
+            <span className="flex flex-wrap gap-1">
+              {issue.options.map((o) => (
+                <button key={o.field} type="button" onClick={() => update({ [o.field]: formatClock(o.minutes, false) })} className={fix}>
+                  {o.field === "end" ? "End" : "Start"} {formatClock(o.minutes)} · {formatLength(o.length)}
+                </button>
+              ))}
+            </span>
+          ) : issue.kind === "next-day-notation" ? (
+            <button type="button" onClick={() => update({ end: formatClock(issue.fixMinutes, false) })} className={fix}>Use {formatClock(issue.fixMinutes, false)}</button>
+          ) : issue.kind === "break-in-hours" || issue.kind === "break-missing" ? (
+            <button type="button" onClick={() => update({ breakMinutes: issue.fixBreak })} className={fix}>Make it {formatLength(issue.fixBreak)}</button>
+          ) : undefined
           return (
-            <p key={issue.kind} role={error ? "alert" : undefined} className={cn("flex gap-1.5", error ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400")}>
-              <span className="flex h-6 shrink-0 items-center">{error ? <CircleAlert aria-hidden className="size-3.5" /> : <TriangleAlert aria-hidden className="size-3.5" />}</span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="py-1">{issue.message}</span>
-                {issue.kind === "meridiem" &&
-                  issue.options.map((o) => (
-                    <button key={o.field} type="button" onClick={() => update({ [o.field]: formatClock(o.minutes, false) })} className={fix}>
-                      {o.field === "end" ? "End" : "Start"} {formatClock(o.minutes)} · {formatLength(o.length)}
-                    </button>
-                  ))}
-                {issue.kind === "next-day-notation" && <button type="button" onClick={() => update({ end: formatClock(issue.fixMinutes, false) })} className={fix}>Use {formatClock(issue.fixMinutes, false)}</button>}
-                {(issue.kind === "break-in-hours" || issue.kind === "break-missing") && (
-                  <button type="button" onClick={() => update({ breakMinutes: issue.fixBreak })} className={fix}>Make it {formatLength(issue.fixBreak)}</button>
-                )}
-              </span>
-            </p>
+            <FieldNotice key={issue.kind} state={error ? "failed" : "warning"} action={action}>
+              <span role={error ? "alert" : undefined}>{issue.message}</span>
+            </FieldNotice>
           )
         })}
       </div>

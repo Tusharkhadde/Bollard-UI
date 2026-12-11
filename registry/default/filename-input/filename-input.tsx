@@ -3,9 +3,10 @@
 // Bollard UI — filename-input · MIT licence · https://bollard-ui.vercel.app/components/filename-input
 
 import * as React from "react"
-import { CircleAlert, FileWarning } from "lucide-react"
+import { FileWarning } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkFilename, splitFilename, type FilenameIssue } from "@/registry/default/filename-input/filename"
 
 export * from "@/registry/default/filename-input/filename"
@@ -48,13 +49,10 @@ export interface FilenameInputProps
   messages?: Partial<typeof FILENAME_MESSAGES>
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 aria-invalid:border-destructive data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixBase =
-  "inline-flex h-6 max-w-full items-center gap-1 rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-const tones = {
-  error: { text: "text-destructive", fix: "border-destructive/40 hover:bg-destructive/10" },
-  warning: { text: "text-amber-700 dark:text-amber-400", fix: "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200" },
+const fieldClass = fieldControlClass
+const fixClass = {
+  error: cn(fieldFixClass, "max-w-full border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200"),
+  warning: cn(fieldFixClass, "max-w-full"),
 }
 const keyframes = `@keyframes cui-filename-input-in{0%{opacity:0;transform:translateY(-3px)}100%{opacity:1;transform:none}}`
 const NO_NAMES: string[] = []
@@ -131,9 +129,10 @@ export function FilenameInput({
         : issue.code === "long" ? t.longFix
           : issue.code.startsWith("ext") ? fill(t.keep, { other: issue.other })
             : fill(t.use, { fix: issue.fix })
+  const uiState = mapFieldState({ failed: hasError, warning: issues.length > 0 })
 
   return (
-    <div data-slot="filename-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="filename-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <style>{keyframes}</style>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
@@ -170,6 +169,7 @@ export function FilenameInput({
         aria-invalid={hasError || undefined}
         aria-describedby={`${inputId}-status`}
         data-warning={!hasError && issues.length ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         className={fieldClass}
         {...props}
       />
@@ -188,22 +188,21 @@ export function FilenameInput({
           </p>
         )}
         {issues.map((issue) => (
-          <p
+          <FieldNotice
             key={issue.code}
-            className={cn("flex gap-1.5 motion-safe:animate-[cui-filename-input-in_200ms_ease-out]", tones[issue.severity].text)}
-          >
-            <span className="flex h-6 shrink-0 items-center">
-              {issue.severity === "error" ? <CircleAlert aria-hidden className="size-3.5" /> : <FileWarning aria-hidden className="size-3.5" />}
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="min-w-0 py-1 break-words">{text(issue)}</span>
-              {issue.fix !== undefined && (
-                <button type="button" onClick={() => apply(issue.fix as string)} className={cn(fixBase, tones[issue.severity].fix)}>
+            state={issue.severity === "error" ? "failed" : "warning"}
+            icon={issue.severity === "error" ? undefined : <FileWarning />}
+            className="motion-safe:animate-[cui-filename-input-in_200ms_ease-out]"
+            action={
+              issue.fix !== undefined && (
+                <button type="button" onClick={() => apply(issue.fix as string)} className={fixClass[issue.severity]}>
                   <span className="truncate">{fixLabel(issue)}</span>
                 </button>
-              )}
-            </span>
-          </p>
+              )
+            }
+          >
+            {text(issue)}
+          </FieldNotice>
         ))}
         {!issues.length && size > maxBytes * 0.8 && (
           <p className="py-1 text-muted-foreground tabular-nums">{size}/{maxBytes} bytes</p>

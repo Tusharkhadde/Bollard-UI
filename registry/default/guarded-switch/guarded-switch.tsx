@@ -6,6 +6,7 @@ import * as React from "react"
 import { LoaderCircle, ShieldAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Cockpit convention: red guards protect actions you can't take back, black guards ones you can. */
 const tones = {
@@ -145,6 +146,7 @@ export function GuardedSwitch({
   return (
     <div
       data-slot="guarded-switch"
+      data-ui-state={mapFieldState({ pending, warning: open, failed: checked })}
       data-state={checked ? "on" : "off"}
       data-cover={open ? "open" : "closed"}
       className={cn("w-full rounded-lg border bg-card p-3 text-card-foreground", disabled && "opacity-50", className)}
@@ -163,6 +165,7 @@ export function GuardedSwitch({
           <p id={labelId} className="text-sm font-medium">
             {label}
           </p>
+          <BlastRadiusChip tone={checked ? "failed" : open ? "warning" : "neutral"} label={label} className="mt-1" />
           <p className="text-xs text-muted-foreground first-letter:uppercase">{state(checked)}</p>
         </div>
         <div

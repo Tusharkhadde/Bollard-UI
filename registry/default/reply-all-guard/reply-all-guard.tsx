@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleCheck, EyeOff, Globe, Reply, Undo2, Users } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { domainOf, isInternal, parseAddressList, planReplyAll, type Mailbox, type ReplyAllOptions, type ReplySource } from "./reply"
 
 export { addressKey, domainOf, isInternal, parseAddressList, planReplyAll, type AddressInput, type Mailbox, type ReplyAllOptions, type ReplyAllPlan, type ReplySource } from "./reply"
@@ -134,8 +135,18 @@ export function ReplyAllGuard({ message, me, orgDomains, listSizes, myLists, val
   const chosenText = mode === "sender" ? fill(t.chosenSender, { name: senderName }) : mode === "internal" ? fill(t.chosenInternal, { count: internalReach.toLocaleString(), org }) : fill(t.chosenAll, { count: plan.reach.toLocaleString() })
   const settled = mode !== "all" || confirmed
 
+  const uiState = mapFieldState({ warning: mode === "all" && !confirmed, passed: settled })
   return (
-    <section ref={rootRef} tabIndex={-1} data-slot="reply-all-guard" data-state={!risky ? "ok" : settled ? "settled" : "warning"} aria-label={t.label} className={cn("grid w-full max-w-md min-w-0 gap-2.5 rounded-xl border bg-card p-3 text-sm text-card-foreground shadow-xs outline-none", risky && !settled && (plan.bcc ? "border-red-500/50" : "border-amber-500/50"), className)} {...props}>
+    <section ref={rootRef} tabIndex={-1} data-slot="reply-all-guard" data-ui-state={uiState} data-state={!risky ? "ok" : settled ? "settled" : "warning"} aria-label={t.label} className={cn("grid w-full max-w-md min-w-0 gap-2.5 rounded-xl border bg-card p-3 text-sm text-card-foreground shadow-xs outline-none", risky && !settled && (plan.bcc ? "border-red-500/50" : "border-amber-500/50"), className)} {...props}>
+      <div data-slot="reply-all-guard-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · everyone on the thread" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · this mailbox" />
+          <BlastRadiusChip tone="warning" label="Time · as soon as you send" />
+        </div>
+        <ConsequenceSentence state="warning">Reply all delivers to every address, including ones you did not mean.</ConsequenceSentence>
+      </div>
       <span aria-live="polite" className="sr-only">{announcement}</span>
       {!risky ? (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

@@ -3,10 +3,10 @@
 // Bollard UI — mcp-tool-review · MIT licence · https://bollard-ui.vercel.app/components/mcp-tool-review
 
 import * as React from "react"
-import { AlertTriangle, Check, ChevronDown, Fingerprint, Loader2, Power, ShieldCheck, Undo2, Wrench } from "lucide-react"
-import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react"
+import { AlertTriangle, Check, ChevronDown, Fingerprint, Loader2, Power, Undo2, Wrench } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldHazardStatus, FieldNotice, RadiusDiff } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { markDanger, revealHidden, reviewTools, type McpTool, type ToolChange, type ToolReview } from "./tool-diff"
 
@@ -30,6 +30,9 @@ export const MCP_TOOL_REVIEW_MESSAGES = {
   resolved: { accept: "Accepted", keep: "Kept the approved version", disable: "Turned off" },
   undo: "Undo",
   failed: "That didn't save. Try again.",
+  reach: "Every AI chat that uses {server} reads these descriptions",
+  pinApproved: "Approved",
+  pinNow: "Now",
 }
 
 type Messages = typeof MCP_TOOL_REVIEW_MESSAGES
@@ -54,6 +57,18 @@ const fill = (t: string, v: Record<string, string | number>) =>
   (t.includes("|") ? t.split("|")[Number(v.count) === 1 ? 0 : 1] : t).replace(/\{(\w+)\}/g, (k, key: string) => String(v[key] ?? k))
 const btn = "inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60"
 const RANK = { danger: 0, warn: 1, ok: 2 }
+const RISK_TONE = { danger: "failed", warn: "warning", ok: "passed" } as const
+const KEYFRAMES =
+  "@keyframes cui-mcp-tool-review-shake{0%,100%{transform:none}25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}" +
+  "@keyframes cui-mcp-tool-review-in{from{opacity:0;transform:translateY(-4px)}}"
+
+/** Restarts the CSS shake even when it is already running. */
+function shake(el: HTMLElement | null | undefined) {
+  if (!el) return
+  el.removeAttribute("data-shake")
+  void el.offsetWidth
+  el.setAttribute("data-shake", "")
+}
 
 /**
  * Stops an MCP "rug pull": a server that changes its tools after you approved them, slipping in orders for
@@ -83,7 +98,6 @@ export function McpToolReview({ server, approved, current, otherTools, onResolve
   const [failed, setFailed] = React.useState<string | null>(null)
   const [status, setStatus] = React.useState("")
   const rootRef = React.useRef<HTMLDivElement>(null)
-  const reduce = useReducedMotion()
   const id = React.useId()
 
   const poisoned = reviews.filter((r) => r.risk === "danger").length
@@ -100,7 +114,7 @@ export function McpToolReview({ server, approved, current, otherTools, onResolve
     const one = names.length === 1 ? reviews.find((r) => r.name === names[0]) : undefined
     if (how === "accept" && one?.risk === "danger" && armed !== one.name) {
       setArmed(one.name)
-      if (!reduce && button) animate(button, { x: [0, -5, 5, -3, 0] }, { duration: 0.3 })
+      shake(button)
       return
     }
     setPending(names.join())
@@ -119,21 +133,42 @@ export function McpToolReview({ server, approved, current, otherTools, onResolve
   }
 
   const pins = (r: ToolReview) => (
-    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
-      <Fingerprint aria-hidden className="size-3" />
-      {r.pinBefore ?? "—"} → {r.pinAfter ?? "—"}
-    </span>
+    <RadiusDiff
+      leftLabel={m.pinApproved}
+      rightLabel={m.pinNow}
+      left={
+        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
+          <Fingerprint aria-hidden className="size-3" />
+          {r.pinBefore ?? "—"}
+        </span>
+      }
+      right={
+        <span className={cn("inline-flex items-center gap-1 font-mono text-[11px]", r.risk === "danger" ? "text-red-700 dark:text-red-300" : "text-muted-foreground")}>
+          <Fingerprint aria-hidden className="size-3" />
+          {r.pinAfter ?? "—"}
+        </span>
+      }
+    />
   )
+  const counts = (["added", "changed", "removed"] as const).map((c) => [c, reviews.filter((r) => r.change === c).length] as const).filter(([, n]) => n > 0)
 
   return (
     <div ref={rootRef} data-slot="mcp-tool-review" data-state={poisoned ? "suspicious" : reviews.length ? "changed" : "unchanged"} className={cn("grid w-full min-w-0 gap-2", className)} {...props}>
-      <div className={cn("flex min-w-0 gap-2 rounded-lg border p-3 text-sm", poisoned ? "border-red-500/40 bg-red-500/5 dark:bg-red-500/10" : reviews.length ? "border-amber-500/40 bg-amber-500/5 dark:bg-amber-500/10" : "")}>
-        {reviews.length ? <AlertTriangle aria-hidden className={cn("mt-0.5 size-4 shrink-0", poisoned ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400")} /> : <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />}
-        <div className="grid min-w-0 gap-0.5">
-          <p className="font-medium break-words">{reviews.length ? fill(m.changed, { server, count: reviews.length }) : fill(m.unchanged, { server })}</p>
-          {poisoned > 0 && <p className="text-xs text-red-700 dark:text-red-400">{fill(m.poisoned, { count: poisoned })}</p>}
-        </div>
-      </div>
+      <FieldHazardStatus
+        state={poisoned ? "failed" : reviews.length ? "warning" : "passed"}
+        title={reviews.length ? fill(m.changed, { server, count: reviews.length }) : fill(m.unchanged, { server })}
+        detail={poisoned > 0 ? fill(m.poisoned, { count: poisoned }) : undefined}
+        className="[overflow-wrap:anywhere]"
+      >
+        {reviews.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            <BlastRadiusChip tone={poisoned ? "failed" : "warning"} label={fill(m.reach, { server })} className="whitespace-normal" />
+            {counts.map(([c, n]) => (
+              <BlastRadiusChip key={c} tone="neutral" label={`${m.change[c]}: ${n}`} />
+            ))}
+          </div>
+        )}
+      </FieldHazardStatus>
 
       <ul className="grid gap-1.5">
         {reviews.map((r) => {
@@ -141,7 +176,7 @@ export function McpToolReview({ server, approved, current, otherTools, onResolve
           const expanded = !resolved && isOpen(r)
           const body = `${id}-${r.name}`
           return (
-            <motion.li key={r.name} layout={!reduce} data-open-card={expanded || undefined} className={cn("min-w-0 rounded-lg border bg-card", !resolved && r.risk === "danger" && "border-red-500/40")}>
+            <li key={r.name} data-open-card={expanded || undefined} className={cn("min-w-0 rounded-lg border bg-card", !resolved && r.risk === "danger" && "border-red-500/40")}>
               <h3 className="flex min-w-0 items-center">
                 <button
                   type="button"
@@ -164,13 +199,13 @@ export function McpToolReview({ server, approved, current, otherTools, onResolve
                         </React.Fragment>
                       ))}
                     </span>
-                    <span className="shrink-0 rounded-full border px-1.5 text-[11px] text-muted-foreground">{m.change[r.change]}</span>
+                    <BlastRadiusChip tone="neutral" label={m.change[r.change]} className="shrink-0" />
                   </span>
                   <span className="shrink-0 text-xs font-medium">
                     {resolved ? (
                       <span className="text-muted-foreground">{m.resolved[resolved]}</span>
                     ) : (
-                      <span className={r.risk === "danger" ? "text-red-700 dark:text-red-400" : r.risk === "warn" ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}>{m.risk[r.risk]}</span>
+                      <BlastRadiusChip tone={RISK_TONE[r.risk]} label={m.risk[r.risk]} />
                     )}
                   </span>
                   {!resolved && <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-180")} />}
@@ -189,28 +224,20 @@ export function McpToolReview({ server, approved, current, otherTools, onResolve
                   </button>
                 )}
               </h3>
-              <AnimatePresence initial={false}>
                 {expanded && (
-                  <motion.div
-                    id={body}
-                    initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                    animate={reduce ? { opacity: 1 } : { opacity: 1, height: "auto" }}
-                    exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                    className="overflow-hidden"
-                  >
+                  <div id={body} className="motion-safe:animate-[cui-mcp-tool-review-in_200ms_ease-out]">
                     <div className="grid gap-2.5 border-t px-3 pt-2.5 pb-3">
                       {r.findings.length > 0 && (
-                        <ul className="grid gap-1">
+                        <ul className="grid gap-0.5">
                           {r.findings.map((f) => (
-                            <li key={f.code + f.message} className="flex min-w-0 gap-1.5 text-xs">
-                              <AlertTriangle aria-hidden className={cn("mt-0.5 size-3.5 shrink-0", f.level === "danger" ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400")} />
-                              <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                            <li key={f.code + f.message} className="min-w-0">
+                              <FieldNotice state={f.level === "danger" ? "failed" : "warning"} icon={<AlertTriangle />}>
                                 {f.message}
                                 {/* The trigger can sit outside the description diff (a nested parameter, an enum), so quote it. */}
                                 {f.excerpt && f.code !== "shadowing" && f.code !== "exfil-param" && !r.diff.some((d) => d.op === "add" && d.text.includes(f.excerpt!)) && (
                                   <code className="ml-1 rounded-sm bg-red-500/10 px-1 font-mono text-[11px] text-red-800 dark:text-red-200">{revealHidden(f.excerpt)}</code>
                                 )}
-                              </span>
+                              </FieldNotice>
                             </li>
                           ))}
                         </ul>
@@ -273,7 +300,12 @@ export function McpToolReview({ server, approved, current, otherTools, onResolve
                               disabled={!!pending}
                               aria-describedby={armed === r.name ? `${body}-confirm` : undefined}
                               onClick={(e) => resolve([r.name], "accept", e.currentTarget)}
-                              className={cn(btn, armed === r.name ? "bg-destructive text-white hover:bg-destructive/90" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
+                              onAnimationEnd={(e) => e.currentTarget.removeAttribute("data-shake")}
+                              className={cn(
+                                btn,
+                                "motion-safe:data-[shake]:animate-[cui-mcp-tool-review-shake_300ms_ease-out]",
+                                armed === r.name ? "bg-destructive text-white hover:bg-destructive/90" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                              )}
                             >
                               {armed === r.name ? m.acceptAnyway : m.accept}
                             </button>
@@ -281,20 +313,19 @@ export function McpToolReview({ server, approved, current, otherTools, onResolve
                         )}
                       </div>
                       {armed === r.name && (
-                        <p id={`${body}-confirm`} role="alert" className="text-xs text-red-700 dark:text-red-400">
-                          {fill(m.confirm, { server })}
-                        </p>
+                        <div id={`${body}-confirm`} role="alert">
+                          <FieldNotice state="failed">{fill(m.confirm, { server })}</FieldNotice>
+                        </div>
                       )}
                       {failed === r.name && (
-                        <p role="alert" className="text-xs text-red-700 dark:text-red-400">
-                          {m.failed}
-                        </p>
+                        <div role="alert">
+                          <FieldNotice state="failed">{m.failed}</FieldNotice>
+                        </div>
                       )}
                     </div>
-                  </motion.div>
+                  </div>
                 )}
-              </AnimatePresence>
-            </motion.li>
+            </li>
           )
         })}
       </ul>
@@ -306,6 +337,7 @@ export function McpToolReview({ server, approved, current, otherTools, onResolve
         </button>
       )}
       <span role="status" className="sr-only">{status}</span>
+      <style>{KEYFRAMES}</style>
     </div>
   )
 }

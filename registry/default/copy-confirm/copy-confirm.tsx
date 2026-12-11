@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, CircleAlert, Copy, Eraser, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Zero-width, BOM, no-break space, soft hyphen, bidi controls and tag characters: invisible but copied. */
 const HIDDEN = "\\u200B-\\u200D\\u2060\\uFEFF\\u00AD\\u202A-\\u202E\\u2066-\\u2069\\u{E0000}-\\u{E007F}"
@@ -180,6 +181,7 @@ export function CopyConfirm({
   return (
     <span
       data-slot="copy-confirm"
+      data-ui-state={mapFieldState({ warning: open && !error, failed: !!error })}
       className="relative inline-flex"
       onKeyDown={(event) => event.key === "Escape" && open && close()}
     >
@@ -214,6 +216,7 @@ export function CopyConfirm({
           <span className="flex w-max max-w-72 items-start gap-2 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-950 shadow-md dark:border-red-900 dark:bg-red-950 dark:text-red-50">
             <CircleAlert className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" aria-hidden />
             {error}
+            <BlastRadiusChip tone="failed" label="Not copied" />
           </span>
         )}
         {copied !== null && (
@@ -221,6 +224,7 @@ export function CopyConfirm({
             <span className="flex items-center gap-2 font-medium">
               <Check className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
               {copiedLabel}
+              <BlastRadiusChip tone={warn ? "warning" : "passed"} label={copiedLabel} />
               {formatted && copied === plain && <span className="font-normal text-muted-foreground">{asPlainLabel}</span>}
             </span>
             <code className="rounded-md bg-muted px-2 py-1 font-mono text-xs break-all whitespace-pre-wrap" title={copied}>

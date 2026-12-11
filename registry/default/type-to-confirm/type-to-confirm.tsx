@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleAlert, LoaderCircle, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, IrreversibilityMeter, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** How many leading characters of `typed` match `phrase` exactly. */
 export function matchedLength(typed: string, phrase: string) {
@@ -99,6 +100,7 @@ export function TypeToConfirm({
   const matches = value === phrase
   const matched = matchedLength(value, phrase)
   const mismatch = value.length > 0 && matched < value.length
+  const uiState = mapFieldState({ pending, failed: Boolean(error) || mismatch, warning: open && !matches, passed: matches })
 
   const handleConfirm = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -119,6 +121,7 @@ export function TypeToConfirm({
     <dialog
       ref={dialogRef}
       data-slot="type-to-confirm"
+      data-ui-state={uiState}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-description`}
       onClose={() => open && setOpen(false)}
@@ -140,8 +143,10 @@ export function TypeToConfirm({
             <h2 id={`${id}-title`} className="text-base font-semibold">
               {title}
             </h2>
-            <div id={`${id}-description`} className="text-sm text-muted-foreground">
-              {description}
+            <div id={`${id}-description`} className="space-y-2 text-sm text-muted-foreground">
+              <ConsequenceSentence state="failed">{description}</ConsequenceSentence>
+              <BlastRadiusChip tone="failed" label={phrase} />
+              <IrreversibilityMeter value={1} label="Can't be undone" />
             </div>
           </div>
         </div>
@@ -169,19 +174,19 @@ export function TypeToConfirm({
             onChange={(event) => setTyped(event.target.value)}
             className="mt-2 h-9 w-full rounded-md border bg-transparent px-3 font-mono text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:border-destructive dark:bg-input/30"
           />
-          <p id={`${id}-hint`} aria-live="polite" className="mt-1.5 min-h-4 text-xs text-destructive">
+          <div id={`${id}-hint`} aria-live="polite" className="mt-1.5 min-h-4">
             {mismatch && (
-              <span className="inline-flex items-center gap-1.5">
-                <CircleAlert aria-hidden className="size-3.5" /> {mismatchHint}
-              </span>
+              <FieldNotice state="failed" icon={<CircleAlert />}>
+                {mismatchHint}
+              </FieldNotice>
             )}
-          </p>
+          </div>
         </div>
 
         {error && (
-          <p role="alert" className="-mt-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {error}
-          </p>
+          <div role="alert" className="-mt-2">
+            <FieldNotice state="failed">{error}</FieldNotice>
+          </div>
         )}
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

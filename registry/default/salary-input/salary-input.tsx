@@ -3,9 +3,10 @@
 // Bollard UI — salary-input · MIT licence · https://bollard-ui.vercel.app/components/salary-input
 
 import * as React from "react"
-import { TriangleAlert, X } from "lucide-react"
+import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { amountInWords, checkSalary, parseSalary, toYearly, type SalaryPeriod, type SalarySlip } from "./salary"
 
 export * from "./salary"
@@ -38,8 +39,7 @@ export const SALARY_MESSAGES = {
 }
 
 const fill = (s: string, d: Record<string, string>) => s.replace(/\{(\w+)\}/g, (m, k: string) => d[k] ?? m)
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = cn(fieldFixClass, "whitespace-nowrap")
 
 /** The field's value: the amount as typed and the period it is paid in. */
 export interface SalaryValue {
@@ -192,8 +192,10 @@ export function SalaryInput({
     </button>
   )
 
+  const uiState = mapFieldState({ warning: !!slip || (ready && !parsed && !!current.text.trim()), passed: !!parsed && parsed.amount > 0 && !slip })
+
   return (
-    <div data-slot="salary-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="salary-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
       <div className="flex gap-2">
         <input
@@ -209,7 +211,8 @@ export function SalaryInput({
           }}
           aria-describedby={[parsed && parsed.amount > 0 && `${inputId}-readback`, `${inputId}-status`, describedBy].filter(Boolean).join(" ")}
           data-warning={slip ? "" : undefined}
-          className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
+          data-state={uiState === "idle" ? undefined : uiState}
+          className={cn(fieldControlClass, "tabular-nums")}
           {...props}
         />
         <div role="radiogroup" aria-label={t.periodLabel} className="flex h-9 shrink-0 items-center gap-0.5 rounded-md border bg-muted p-0.5">
@@ -220,17 +223,14 @@ export function SalaryInput({
       <div className="grid min-h-6 gap-1 text-xs">
         {/* Updates on every keystroke, so it sits outside the live region; the settled reading is announced below. */}
         {parsed && parsed.amount > 0 && (
-          <p id={`${inputId}-readback`} className="flex flex-wrap gap-x-1.5 py-1 text-muted-foreground tabular-nums">
-            <span className="font-medium text-foreground">{money.format(yearly)} {t.aYear}</span>
-            {yearly >= 1000 && (
-              <>
-                <span aria-hidden>·</span>
-                <span>{words(yearly)}</span>
-              </>
-            )}
-            <span aria-hidden>·</span>
-            <span>{money.format(Math.round(yearly / 12))} {t.aMonth}</span>
-          </p>
+          <div id={`${inputId}-readback`} className="grid gap-2 py-1">
+            <RadiusDiff
+              leftLabel={t.aYear}
+              rightLabel={t.aMonth}
+              left={<span className="font-mono tabular-nums">{money.format(yearly)}{yearly >= 1000 ? ` · ${words(yearly)}` : ""}</span>}
+              right={<span className="font-mono tabular-nums">{money.format(Math.round(yearly / 12))}</span>}
+            />
+          </div>
         )}
         <div id={`${inputId}-status`} aria-live="polite" className="grid gap-1">
         {ready && !slip && parsed && parsed.amount > 0 && (
@@ -238,24 +238,21 @@ export function SalaryInput({
         )}
         {ready && !parsed && current.text.trim() && <p className="py-1 text-muted-foreground">{t.unreadable}</p>}
         {slip && (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{message}</span>
-              {fixes.map((f) => (
-                <button key={f.label} type="button" onClick={() => apply(f.next)} className={fixClass}>{f.label}</button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setDismissed(key)}
-                aria-label={t.keep}
-                title={t.keep}
-                className="grid size-6 place-items-center rounded-md transition-colors hover:bg-amber-500/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              >
-                <X aria-hidden className="size-3.5" />
-              </button>
-            </span>
-          </p>
+          <FieldNotice
+            state="warning"
+            action={
+              <span className="flex flex-wrap items-center gap-1">
+                {fixes.map((f) => (
+                  <button key={f.label} type="button" onClick={() => apply(f.next)} className={fixClass}>{f.label}</button>
+                ))}
+                <button type="button" onClick={() => setDismissed(key)} aria-label={t.keep} title={t.keep} className="grid size-6 place-items-center rounded-md outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                  <X aria-hidden className="size-3.5" />
+                </button>
+              </span>
+            }
+          >
+            {message}
+          </FieldNotice>
         )}
         </div>
       </div>

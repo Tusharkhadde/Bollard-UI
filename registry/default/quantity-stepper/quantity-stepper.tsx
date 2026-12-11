@@ -3,9 +3,10 @@
 // Bollard UI — quantity-stepper · MIT licence · https://bollard-ui.vercel.app/components/quantity-stepper
 
 import * as React from "react"
-import { Minus, Plus, TriangleAlert } from "lucide-react"
+import { Minus, Plus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, RadiusDiff, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /**
  * Decides what a typed quantity should do: commit it (clamped, with a reason) or hold it for
@@ -84,8 +85,7 @@ export interface QuantityStepperProps
   messages?: Partial<QuantityMessages>
 }
 
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 
 /**
  * A quantity stepper that won't let a stray keystroke order 100 instead of 10. It clamps to min,
@@ -197,13 +197,15 @@ export function QuantityStepper({
     ? (soldOutMessage ?? say.soldOut)
     : [typical !== undefined && say.typical(typical), stock !== undefined && stock <= 10 && say.left(stock)].filter(Boolean).join(" · ")
   const warning = pending ? say.confirm(pending.typed, typical, pending.suggestion) : note
+  const uiState = mapFieldState({ warning: !!warning, passed: !soldOut && !warning && current > 0 })
 
   return (
-    <div data-slot="quantity-stepper" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="quantity-stepper" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
       <div
         data-warning={pending ? "" : undefined}
-        className="flex h-9 w-fit items-stretch rounded-md border bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className="flex h-9 w-fit items-stretch rounded-md border bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30 data-[state=warning]:border-amber-500/70 dark:data-[state=warning]:border-amber-400/70 data-[state=passed]:border-emerald-500/55"
       >
         {stepButton(-1)}
         <input
@@ -242,21 +244,30 @@ export function QuantityStepper({
       </div>
       <div id={`${inputId}-hint`} aria-live="polite" className="min-h-6 text-xs">
         {warning ? (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{warning}</span>
-              {pending && (
-                <>
+          <FieldNotice
+            state="warning"
+            action={
+              pending ? (
+                <span className="flex flex-wrap gap-1">
                   <button type="button" onClick={() => set(pending.suggestion)} className={fixClass}>{say.useSuggestion(pending.suggestion)}</button>
                   <button type="button" onClick={() => set(pending.typed)} className={cn(fixClass, "font-normal")}>{say.keepTyped(pending.typed)}</button>
-                </>
-              )}
-            </span>
-          </p>
+                </span>
+              ) : undefined
+            }
+          >
+            {warning}
+          </FieldNotice>
         ) : hint ? (
-          <p className="py-1 text-muted-foreground">{hint}</p>
+          <p className="flex flex-wrap items-center gap-1.5 py-1 text-muted-foreground">
+            {hint}
+            {!soldOut && <BlastRadiusChip tone="neutral" label={String(current)} />}
+          </p>
+        ) : !soldOut ? (
+          <BlastRadiusChip tone="passed" label={String(current)} />
         ) : null}
+        {pending && (
+          <RadiusDiff leftLabel="Typed" rightLabel="Usual" left={<span className="font-mono tabular-nums">{pending.typed}</span>} right={<span className="font-mono tabular-nums">{pending.suggestion}</span>} />
+        )}
       </div>
     </div>
   )

@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleCheck, Download, History, LoaderCircle, Trash2, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 type When = Date | number | string
 const DAY = 86_400_000
@@ -196,6 +197,7 @@ export function RetentionChange({
   return (
     <section
       data-slot="retention-change"
+      data-ui-state={mapFieldState({ pending: busy !== null, failed: lowering, warning: days !== current && !lowering })}
       aria-labelledby={`${baseId}-title`}
       className={cn("w-full max-w-md space-y-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5", className)}
       {...props}
@@ -204,6 +206,7 @@ export function RetentionChange({
       <fieldset className="space-y-1.5">
         <legend id={`${baseId}-title`} className="mb-1.5 flex items-center gap-2 font-medium">
           <History aria-hidden className="size-4 shrink-0 text-muted-foreground" /> {t.legend(noun)}
+          <BlastRadiusChip tone={lowering ? "failed" : days !== current ? "warning" : "neutral"} label={lowering ? `${impact.deletedCount} deleted sooner` : `${days} days`} />
         </legend>
         <div className="grid gap-1 rounded-lg bg-muted p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
           {options.map((d) => (

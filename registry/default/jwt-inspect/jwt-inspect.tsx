@@ -3,9 +3,16 @@
 // Bollard UI — jwt-inspect · MIT licence · https://bollard-ui.vercel.app/components/jwt-inspect
 
 import * as React from "react"
-import { CircleAlert, CircleCheck, Clock, Info, Lock, ShieldAlert, TriangleAlert, X } from "lucide-react"
+import { CircleAlert, Clock, Info, Lock, ShieldAlert, TriangleAlert, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldHazardStatus,
+  FieldNotice,
+  fieldControlClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { formatSpan, inspectJwt, type JwtAnalysis, type JwtIssue } from "@/registry/default/jwt-inspect/jwt"
 
 export { cleanToken, decodeBase64Url, formatSpan, inspectJwt, type DecodedJwt, type JwtAnalysis, type JwtIssue, type JwtIssueCode, type JwtOptions } from "@/registry/default/jwt-inspect/jwt"
@@ -53,12 +60,22 @@ export const JWT_INSPECT_MESSAGES = {
   "kid-suspicious": "The key ID “{detail}” has quotes, slashes or dots. kid is used to look up a key, so this looks like an injection attempt.",
   "typ-mismatch": "typ is “{detail}”, not {type}. This may be a different kind of token (an ID token used as an access token, say).",
   nested: "This token wraps another JWT. Verify the inner one too.",
+  anatomy: "Token anatomy",
+  signature: "Signature",
+  sigNone: "No seal",
+  sigWrongLock: "Wrong lock",
+  sigUnchecked: "Not checked here",
+  lifetime: "Lifetime left",
 }
 export type JwtInspectMessages = typeof JWT_INSPECT_MESSAGES
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-const tones = { danger: "text-red-700 dark:text-red-400", error: "text-red-700 dark:text-red-400", warning: "text-amber-700 dark:text-amber-400", info: "text-muted-foreground" }
 const icons = { danger: ShieldAlert, error: CircleAlert, warning: TriangleAlert, info: Info }
+const HEADER_CODES = new Set(["alg-missing", "alg-unexpected", "key-in-header", "crit", "kid-suspicious", "typ-mismatch", "encrypted"])
+const SIGNATURE_CODES = new Set(["alg-none", "no-signature", "alg-confusion"])
+type BeadState = "failed" | "warning" | "passed" | "idle"
+const beadOf = (list: JwtIssue[]): BeadState =>
+  list.some((issue) => issue.severity === "danger" || issue.severity === "error") ? "failed" : list.some((issue) => issue.severity === "warning") ? "warning" : "passed"
 
 function useSettled(text: string, delay = 800) {
   const [settled, setSettled] = React.useState(text)
@@ -205,8 +222,25 @@ export function JwtInspect({
     onValueChange?.(next)
   }
 
+  const uiState = mapFieldState({ failed: errors > 0, warning: counted.length > errors, passed: !!decoded && !counted.length })
+  const sigIssues = issues.filter((issue) => SIGNATURE_CODES.has(issue.code))
+  const beads: { key: string; label: string; state: BeadState; note?: string }[] = decoded
+    ? [
+        { key: "header", label: t.header, state: beadOf(issues.filter((issue) => HEADER_CODES.has(issue.code))), note: typeof decoded.header?.alg === "string" ? decoded.header.alg : undefined },
+        { key: "payload", label: t.payload, state: beadOf(issues.filter((issue) => !HEADER_CODES.has(issue.code) && !SIGNATURE_CODES.has(issue.code) && issue.severity !== "info")) },
+        {
+          key: "signature",
+          label: t.signature,
+          state: sigIssues.length ? "failed" : decoded.signature ? "idle" : "failed",
+          note: sigIssues.some((issue) => issue.code === "alg-confusion") ? t.sigWrongLock : sigIssues.length || !decoded.signature ? t.sigNone : t.sigUnchecked,
+        },
+      ]
+    : []
+  const iat = typeof payload?.iat === "number" && payload.iat < 1e11 ? payload.iat : undefined
+  const life = left !== undefined && exp !== undefined && iat !== undefined && exp > iat ? Math.max(0, Math.min(1, left / (exp - iat))) : undefined
+
   return (
-    <div data-slot="jwt-inspect" className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    <div data-slot="jwt-inspect" data-ui-state={uiState} className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
       <p className="flex gap-1.5 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
         <Lock aria-hidden className="mt-px size-3.5 shrink-0" />
         <span id={`${inputId}-local`}>{t.local}</span>
@@ -245,42 +279,70 @@ export function JwtInspect({
         data-1p-ignore=""
         aria-invalid={errors > 0 || undefined}
         aria-describedby={[describedBy, `${inputId}-local`, `${inputId}-report`].filter(Boolean).join(" ")}
-        className="w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-base leading-5 break-all shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-xs dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto resize-y py-2 font-mono leading-5 break-all md:text-xs")}
         {...props}
       />
       <span role="status" className="sr-only">
         {announced}
       </span>
       <div id={`${inputId}-report`} className="grid gap-1.5 text-xs empty:hidden">
-        {(chip || summary) && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        {beads.length > 0 && (
+          <div data-token-anatomy="" role="group" aria-label={t.anatomy} className="mt-1.5 grid gap-2 rounded-lg bg-muted/40 p-2.5">
+            <ol className="grid grid-cols-3 gap-1.5">
+              {beads.map((bead) => (
+                <li key={bead.key} data-bead={bead.key} data-state={bead.state} className="grid min-w-0 gap-1">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "h-2 rounded-full",
+                      bead.state === "failed" && "bg-red-500 dark:bg-red-400",
+                      bead.state === "warning" && "bg-amber-500 dark:bg-amber-400",
+                      bead.state === "passed" && "bg-emerald-500 dark:bg-emerald-400",
+                      bead.state === "idle" && "bg-muted-foreground/40",
+                      bead.key === "signature" && bead.state === "failed" && "h-2 border border-dashed border-red-500 bg-transparent dark:bg-transparent",
+                    )}
+                  />
+                  <span className="flex min-w-0 flex-wrap items-center gap-1">
+                    <span className="font-medium">{bead.label}</span>
+                    {bead.note && <span className="truncate font-mono text-[11px] text-muted-foreground">{bead.note}</span>}
+                  </span>
+                </li>
+              ))}
+            </ol>
             {chip && (
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium tabular-nums",
-                  chip.tone === "ok" ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400" : chip.tone === "warning" ? "border-amber-500/40 text-amber-700 dark:text-amber-400" : "border-red-500/40 text-red-700 dark:text-red-400",
+              <div className="grid gap-1">
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <Clock aria-hidden className="size-3.5 text-muted-foreground" />
+                  <BlastRadiusChip label={chip.text} tone={chip.tone === "ok" ? "passed" : chip.tone === "warning" ? "warning" : "failed"} className="tabular-nums" />
+                </span>
+                {life !== undefined && (
+                  <span role="meter" aria-label={t.lifetime} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(life * 100)} className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <span className={cn("block h-full rounded-full", life > 0.5 ? "bg-emerald-500" : life > 0.15 ? "bg-amber-500" : "bg-red-500")} style={{ width: `${life * 100}%` }} />
+                  </span>
                 )}
-              >
-                <Clock aria-hidden className="size-3.5" />
-                {chip.text}
-              </span>
-            )}
-            {summary && (
-              <span className={cn("flex items-center gap-1.5", counted.length ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
-                {!counted.length && <CircleCheck aria-hidden className="size-3.5" />}
-                {summary}
-              </span>
+              </div>
             )}
           </div>
         )}
+        {!beads.length && chip && <BlastRadiusChip label={chip.text} tone={chip.tone === "ok" ? "passed" : chip.tone === "warning" ? "warning" : "failed"} className="mt-1.5 w-fit" />}
+        {summary && <FieldHazardStatus state={uiState} title={summary} />}
         {issues.length > 0 && (
           <ul className="grid gap-1">
             {issues.map((issue) => {
               const Icon = icons[issue.severity]
               return (
-                <li key={`${issue.code}-${issue.claim ?? ""}`} className={cn("flex gap-1.5", tones[issue.severity], issue.severity === "danger" && "font-medium")}>
-                  <Icon aria-hidden className="mt-px size-3.5 shrink-0" />
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{message(issue)}</span>
+                <li key={`${issue.code}-${issue.claim ?? ""}`}>
+                  {issue.severity === "info" ? (
+                    <p className="flex gap-1.5 py-1 text-muted-foreground">
+                      <Icon aria-hidden className="mt-px size-3.5 shrink-0" />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{message(issue)}</span>
+                    </p>
+                  ) : (
+                    <FieldNotice state={issue.severity === "warning" ? "warning" : "failed"} icon={<Icon />} className={issue.severity === "danger" ? "font-medium" : undefined}>
+                      {message(issue)}
+                    </FieldNotice>
+                  )}
                 </li>
               )
             })}

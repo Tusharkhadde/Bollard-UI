@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArrowDown, ArrowUp, Minus, UserMinus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface RankEntry {
   id: string
@@ -142,7 +143,8 @@ export function FairRank({
 
   const tied = ranked.some((r) => r.tied)
   return (
-    <div data-slot="fair-rank" className={cn("grid w-full max-w-sm gap-2", className)} {...props}>
+    <div data-slot="fair-rank" data-ui-state={mapFieldState({ warning: tied, passed: ranked.length > 0 && !tied })} className={cn("grid w-full max-w-sm gap-2", className)} {...props}>
+      {tied && <BlastRadiusChip tone="warning" label={`${ranked.filter((r) => r.tied).length} tied`} />}
       <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
         {caption && <caption className="pb-2 text-left font-medium">{caption}</caption>}
         <colgroup>

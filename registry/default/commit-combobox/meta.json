@@ -16,12 +16,15 @@
     "role=\"combobox\" with aria-autocomplete=\"list\", aria-expanded, aria-controls and aria-activedescendant",
     "Arrow keys move through options, Enter picks, Escape closes or undoes",
     "Visible <label> tied to the input",
-    "Motion respects prefers-reduced-motion"
+    "CSS transitions respect prefers-reduced-motion",
+    "Not saved, picked and typed-over states are spelled out in text, not colour alone"
   ],
   "dependencies": [
     "lucide-react",
-    "@floating-ui/react",
-    "motion"
+    "@floating-ui/react"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Typed text saved instead of a pick",
   "mistakes": [

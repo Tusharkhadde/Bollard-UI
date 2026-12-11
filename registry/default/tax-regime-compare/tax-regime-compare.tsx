@@ -3,9 +3,10 @@
 // Bollard UI — tax-regime-compare · MIT licence · https://bollard-ui.vercel.app/components/tax-regime-compare
 
 import * as React from "react"
-import { ExternalLink, IndianRupee, Scale, TriangleAlert } from "lucide-react"
+import { ExternalLink, IndianRupee, Scale } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, RadiusDiff, fieldControlClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { compareRegimes, HRA_FIFTY_PERCENT_CITIES, type DeductionKey, type Regime, type TaxComparison, type TaxInput, type TaxIssue, type TaxOptions } from "./tax"
 
 export { compareRegimes, HRA_FIFTY_PERCENT_CITIES, LIMITS, regimeTax, type AgeBand, type DeductionKey, type Regime, type RegimeTax, type TaxComparison, type TaxInput, type TaxIssue, type TaxOptions } from "./tax"
@@ -46,7 +47,7 @@ export const TAX_REGIME_MESSAGES = {
 export type TaxRegimeMessages = typeof TAX_REGIME_MESSAGES
 
 const fill = (s: string, v: Record<string, string | number | undefined>) => s.replace(/\{(\w+)\}/g, (m, k: string) => String(v[k] ?? m))
-const field = "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 [&>option]:bg-popover"
+const field = cn(fieldControlClass, "[&>option]:bg-popover")
 const SOURCE = "https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1"
 const AMOUNTS = ["salary", "basic", "hra", "rent", "otherIncome", "d80C", "d80D", "d80DParents", "homeLoanInterest", "nps", "employerNps", "professionalTax"] as const
 type AmountKey = (typeof AMOUNTS)[number]
@@ -167,7 +168,7 @@ export function TaxRegimeCompare({ value, defaultValue, onValueChange, onCompare
   }
 
   return (
-    <section ref={rootRef} aria-labelledby={`${id}-h`} data-slot="tax-regime-compare" data-state={result.issues.length ? "warning" : "ok"}
+    <section ref={rootRef} aria-labelledby={`${id}-h`} data-slot="tax-regime-compare" data-state={result.issues.length ? "warning" : "ok"} data-ui-state={mapFieldState({ warning: result.issues.length > 0, passed: num(input.salary) > 0 && result.issues.length === 0 })}
       className={cn("@container grid w-full max-w-md min-w-0 gap-3 rounded-lg border bg-card p-4 text-sm text-card-foreground shadow-xs", className)} {...props}>
       <h3 id={`${id}-h`} className="flex items-center gap-2 font-medium">
         <Scale aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -208,6 +209,12 @@ export function TaxRegimeCompare({ value, defaultValue, onValueChange, onCompare
 
       {num(input.salary) > 0 && (
         <div className="grid gap-3">
+          <RadiusDiff
+            leftLabel={regimeName("old")}
+            rightLabel={regimeName("new")}
+            left={<span className="font-mono tabular-nums">{rupees(result.old.total)}</span>}
+            right={<span className="font-mono tabular-nums">{rupees(result.new.total)}</span>}
+          />
           <div className="grid grid-cols-2 gap-2">{card("old")}{card("new")}</div>
           <p className="flex gap-1.5 text-xs text-muted-foreground">
             <IndianRupee aria-hidden className="mt-0.5 size-3.5 shrink-0" />
@@ -218,12 +225,10 @@ export function TaxRegimeCompare({ value, defaultValue, onValueChange, onCompare
               {result.issues.map((issue, i) => {
                 const [text, fixes] = render(issue)
                 return (
-                  <li key={`${issue.kind}-${i}`} className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                    <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                    <span className="min-w-0 space-y-1">
-                      <span className="block break-words">{text}</span>
-                      {fixes.length > 0 && <span className="flex flex-wrap gap-2">{fixes}</span>}
-                    </span>
+                  <li key={`${issue.kind}-${i}`}>
+                    <FieldNotice state="warning" action={fixes.length > 0 ? <span className="flex flex-wrap gap-2">{fixes}</span> : undefined}>
+                      {text}
+                    </FieldNotice>
                   </li>
                 )
               })}

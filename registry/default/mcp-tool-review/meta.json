@@ -22,8 +22,7 @@
   ],
   "server": "Pin approved tool definitions in the MCP host and refuse calls to tools whose fingerprint changed until re-approved.",
   "dependencies": [
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "stops": "Helps catch an MCP server swapping in poisoned tools",
   "mistakes": [
@@ -51,5 +50,8 @@
   "fields": [
     "code",
     "text"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

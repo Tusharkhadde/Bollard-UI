@@ -3,9 +3,10 @@
 // Bollard UI — feature-flag-rollout · MIT licence · https://bollard-ui.vercel.app/components/feature-flag-rollout
 
 import * as React from "react"
-import { ArrowRight, Check, TriangleAlert, Undo2 } from "lucide-react"
+import { ArrowRight, Check, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface RolloutEnvironment {
   id: string
@@ -128,6 +129,10 @@ export interface FeatureFlagRolloutProps extends Omit<React.ComponentProps<"div"
   everyoneText?: string
   /** Joins segments and the percentage in the readback, e.g. "{segments} + {percent}% of everyone else". */
   restText?: string
+  /** Blast-radius chip for users the edit newly includes. `{count}` is filled in. */
+  gainText?: string
+  /** Blast-radius chip for users the edit takes the flag from. `{count}` is filled in. */
+  lossText?: string
 }
 
 const fill = (text: string, values: Record<string, string | number>) =>
@@ -162,6 +167,8 @@ export function FeatureFlagRollout({
   nobodyText = "Nobody gets this flag.",
   everyoneText = "Everyone ({total} users)",
   restText = "{percent}% of everyone else",
+  gainText = "+{count} users newly get it",
+  lossText = "−{count} users lose it",
   className,
   ...props
 }: FeatureFlagRolloutProps) {
@@ -223,13 +230,16 @@ export function FeatureFlagRollout({
         const state = draft[env.id] ?? EMPTY
         const envIssues = issues.filter((issue) => issue.env === env.id)
         const sliderId = `${baseId}-${env.id}`
+        const before = rolloutReach(env, from, segments)
+        const after = rolloutReach(env, state, segments)
+        const share = (n: number) => `${env.users > 0 ? (Math.max(0, n) / env.users) * 100 : 0}%`
         return (
           <fieldset key={env.id} className={cn("grid gap-2 rounded-lg border p-3", env.production && "border-red-500/30")}>
             <legend className="sr-only">{env.name}</legend>
             <div className="flex items-center justify-between gap-2">
               <label htmlFor={sliderId} className="flex items-center gap-2 font-medium">
                 {env.name}
-                {env.production && <span className="rounded-md border border-red-500/40 px-1.5 py-0.5 font-mono text-[11px] text-red-700 dark:text-red-300">{productionLabel}</span>}
+                {env.production && <BlastRadiusChip tone="failed" label={productionLabel} className="font-mono" />}
               </label>
               <span className="flex items-center gap-1 font-mono text-xs tabular-nums">
                 {state.percent !== from.percent && (
@@ -280,26 +290,31 @@ export function FeatureFlagRollout({
                 })}
               </div>
             )}
-            <p className="text-xs text-muted-foreground">{readback(env, state)}</p>
-            <div aria-live="polite" className="grid gap-1 empty:hidden">
+            <div aria-hidden className="flex h-1.5 overflow-hidden rounded-full bg-muted">
+              <span className="bg-foreground/60 transition-[width] duration-200 motion-reduce:transition-none" style={{ width: share(Math.min(before, after)) }} />
+              <span className="bg-amber-500 transition-[width] duration-200 motion-reduce:transition-none" style={{ width: share(after - before) }} />
+              <span className="bg-[repeating-linear-gradient(135deg,rgb(239_68_68/0.7)_0_3px,transparent_3px_6px)] transition-[width] duration-200 motion-reduce:transition-none" style={{ width: share(before - after) }} />
+            </div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="min-w-0 flex-1 text-xs text-muted-foreground">{readback(env, state)}</p>
+              {after > before && <BlastRadiusChip tone={env.production ? "warning" : "neutral"} label={fill(gainText, { count: nf.format(after - before) })} />}
+              {before > after && <BlastRadiusChip tone="failed" label={fill(lossText, { count: nf.format(before - after) })} />}
+            </div>
+            <div aria-live="polite" className="grid gap-0.5 empty:hidden">
               {envIssues.map((issue) => {
                 const values = { env: env.name, from: issue.from, to: issue.to, fix: issue.fix ?? "", prev: issue.prev ?? "", lost: nf.format(issue.lost ?? 0) }
                 return (
-                <p key={issue.kind} className={cn("flex gap-1.5 text-xs", issue.kind === "pullback" ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}>
-                  <TriangleAlert aria-hidden className="mt-1 size-3.5 shrink-0" />
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="py-0.5">{fill(text[issue.kind], values)}</span>
-                    {issue.kind !== "pullback" && issue.fix !== undefined && (
-                      <button
-                        type="button"
-                        onClick={() => edit(env.id, { percent: issue.fix ?? 0 })}
-                        className="inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
-                      >
+                  <FieldNotice
+                    key={issue.kind}
+                    state="warning"
+                    action={issue.kind !== "pullback" && issue.fix !== undefined && (
+                      <button type="button" onClick={() => edit(env.id, { percent: issue.fix ?? 0 })} className={fieldFixClass}>
                         {fill(fixes[issue.kind], values)}
                       </button>
                     )}
-                  </span>
-                </p>
+                  >
+                    {fill(text[issue.kind], values)}
+                  </FieldNotice>
                 )
               })}
             </div>
@@ -308,9 +323,9 @@ export function FeatureFlagRollout({
       })}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {armed && (
-          <p role="status" className="mr-auto text-xs font-medium text-red-700 dark:text-red-400">
-            {armedText}
-          </p>
+          <div role="status" className="mr-auto">
+            <FieldNotice state="failed">{armedText}</FieldNotice>
+          </div>
         )}
         {dirty && (
           <button type="button" onClick={() => (setDraft(saved), setArmed(false))} className={cn(button, "border shadow-xs hover:bg-accent dark:bg-input/30")}>

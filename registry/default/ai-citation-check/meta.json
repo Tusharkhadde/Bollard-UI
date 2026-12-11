@@ -22,8 +22,7 @@
     "Statuses use text and icons, not colour alone; motion respects prefers-reduced-motion"
   ],
   "dependencies": [
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "stops": "Unverified references slip into AI text",
   "mistakes": [
@@ -51,5 +50,8 @@
   "fields": [
     "text",
     "url"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

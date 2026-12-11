@@ -4,9 +4,11 @@
 
 import * as React from "react"
 import { Trash2, Undo2 } from "lucide-react"
-import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+
+const KEYFRAMES = "@keyframes cui-swipe-delete-row-in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}"
 
 /** iOS-style rubber band: the further past a limit you drag, the less the row follows. */
 export function rubberBand(distance: number, dimension: number, constant = 0.55) {
@@ -15,6 +17,7 @@ export function rubberBand(distance: number, dimension: number, constant = 0.55)
 }
 
 const fill = (template: string, item: string) => template.replace(/\{item\}/g, item)
+const prefersReduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
 
 export interface SwipeDeleteRowProps extends Omit<React.ComponentProps<"div">, "onDrag"> {
   /** Name of the thing in the row, used in labels: "Invoice #1042". */
@@ -45,15 +48,11 @@ export interface SwipeDeleteRowProps extends Omit<React.ComponentProps<"div">, "
  * A list row with swipe-left-to-delete that's hard to trigger by accident.
  * The row follows 1:1 up to a visible line, then resists like a rubber band;
  * the trash icon grows and the red fills as you approach it. Releasing early
- * springs back. Vertical drags are left to the page's scroll, and a fast flick
+ * eases back. Vertical drags are left to the page's scroll, and a fast flick
  * across the line is ignored (with a hint) because only distance commits,
  * never velocity. A trash button does the same for keyboard and screen reader
  * users, and every delete keeps an Undo before `onDelete` fires.
- * The row rides a motion value: an early release springs back with the
- * finger's own velocity, a delete throws the row off the edge and the Undo
- * bar slides in under it, and Undo springs the row back in from the left, so
- * the user sees exactly where their item went and came back from. Reduced
- * motion swaps all of it for instant moves.
+ * Reduced motion swaps the throw and the return for instant moves.
  */
 export function SwipeDeleteRow({
   itemLabel,
@@ -74,11 +73,13 @@ export function SwipeDeleteRow({
   const rowRef = React.useRef<HTMLDivElement>(null)
   const undoRef = React.useRef<HTMLButtonElement>(null)
   const gesture = React.useRef<{ id: number; x: number; y: number; t: number; axis?: "x" | "y" } | null>(null)
-  const offset = useMotionValue(0)
+  const offsetRef = React.useRef(0)
+  const widthRef = React.useRef(0)
+  const anim = React.useRef(0)
+  const samples = React.useRef<{ x: number; t: number }[]>([])
+  const [offset, setOffset] = React.useState(0)
   const [width, setWidth] = React.useState(0)
-  const [armed, setArmed] = React.useState(false)
   const [restored, setRestored] = React.useState(false)
-  const reduce = useReducedMotion()
   const [dragging, setDragging] = React.useState(false)
   const [phase, setPhase] = React.useState<"idle" | "leaving" | "deleted">("idle")
   const [height, setHeight] = React.useState<number>()
@@ -96,16 +97,56 @@ export function SwipeDeleteRow({
   React.useLayoutEffect(() => {
     lineRef.current = line
   })
-  const progress = useTransform(offset, (v) => (lineRef.current > 0 ? Math.min(1, Math.max(0, -v / lineRef.current)) : 0))
-  const backdrop = useTransform(progress, (p) =>
-    p >= 1 ? "var(--destructive)" : `color-mix(in oklab, var(--destructive) ${Math.round(p * 45)}%, var(--muted))`,
-  )
-  const iconScale = useTransform(progress, (p) => (p >= 1 ? 1.15 : 0.6 + p * 0.4))
-  useMotionValueEvent(progress, "change", (p) => setArmed(p >= 1))
 
-  /** Spring the row home, carrying the finger's velocity so it feels thrown back, not reset. */
-  const springBack = () =>
-    reduce ? offset.set(0) : void animate(offset, 0, { type: "spring", stiffness: 520, damping: 34, velocity: offset.getVelocity() })
+  const writeOffset = (next: number) => {
+    offsetRef.current = next
+    setOffset(next)
+  }
+
+  const velocity = () => {
+    const sample = samples.current
+    if (sample.length < 2) return 0
+    const a = sample[0]
+    const b = sample[sample.length - 1]
+    const dt = (b.t - a.t) / 1000
+    return dt > 0 ? (b.x - a.x) / dt : 0
+  }
+
+  const note = (value: number) => {
+    const t = performance.now()
+    samples.current.push({ x: value, t })
+    samples.current = samples.current.filter((entry) => t - entry.t < 80)
+  }
+
+  /** Ease the row home, carrying the finger's velocity so it feels thrown back, not reset. */
+  const springTo = (target: number, stiffness = 520, damping = 34, speed = velocity(), onDone?: () => void) => {
+    cancelAnimationFrame(anim.current)
+    if (prefersReduced()) {
+      writeOffset(target)
+      onDone?.()
+      return
+    }
+    let x = offsetRef.current
+    let v = speed
+    let last = performance.now()
+    const step = (now: number) => {
+      const dt = Math.min(0.032, (now - last) / 1000)
+      last = now
+      const acc = -stiffness * (x - target) - damping * v
+      v += acc * dt
+      x += v * dt
+      if (Math.abs(x - target) < 0.6 && Math.abs(v) < 12) {
+        writeOffset(target)
+        onDone?.()
+        return
+      }
+      writeOffset(x)
+      anim.current = requestAnimationFrame(step)
+    }
+    anim.current = requestAnimationFrame(step)
+  }
+
+  const springBack = () => springTo(0)
 
   const remove = (fromKeyboard: boolean) => {
     setHeight(rowRef.current?.offsetHeight)
@@ -115,8 +156,23 @@ export function SwipeDeleteRow({
       setPhase("deleted")
       if (fromKeyboard) requestAnimationFrame(() => undoRef.current?.focus())
     }
-    if (reduce) return done()
-    animate(offset, -(rowRef.current?.offsetWidth ?? 400), { duration: 0.2, ease: "easeIn", onComplete: done })
+    const dest = -(rowRef.current?.offsetWidth ?? 400)
+    if (prefersReduced()) {
+      writeOffset(dest)
+      done()
+      return
+    }
+    cancelAnimationFrame(anim.current)
+    const from = offsetRef.current
+    const started = performance.now()
+    const step = (now: number) => {
+      const t = Math.min(1, (now - started) / 200)
+      const eased = t * t
+      writeOffset(from + (dest - from) * eased)
+      if (t < 1) anim.current = requestAnimationFrame(step)
+      else done()
+    }
+    anim.current = requestAnimationFrame(step)
   }
 
   const commit = React.useCallback(() => {
@@ -125,7 +181,6 @@ export function SwipeDeleteRow({
     deleteRef.current()
   }, [])
 
-  // Commit after the undo window...
   React.useEffect(() => {
     phaseRef.current = phase
     if (phase !== "deleted") return
@@ -141,8 +196,8 @@ export function SwipeDeleteRow({
     }
   }, [phase, undoFor, commit])
 
-  // ...or straight away if the row goes away while Undo is still showing.
   React.useEffect(() => () => void (phaseRef.current === "deleted" && commit()), [commit])
+  React.useEffect(() => () => cancelAnimationFrame(anim.current), [])
 
   React.useEffect(() => {
     if (!hint) return
@@ -151,16 +206,14 @@ export function SwipeDeleteRow({
   }, [hint])
 
   const undo = () => {
-    // The row comes back in from the edge it left by, then springs into place.
-    offset.set(reduce ? 0 : -(width || 320))
-    setArmed(false)
+    cancelAnimationFrame(anim.current)
+    writeOffset(prefersReduced() ? 0 : -(width || 320))
     setRestored(true)
     setPhase("idle")
-    if (!reduce) animate(offset, 0, { type: "spring", stiffness: 380, damping: 32 })
+    if (!prefersReduced()) springTo(0, 380, 32, 0)
     onUndo?.()
   }
 
-  // Focus follows the restored row's trash button, so keyboard users land where they were.
   React.useEffect(() => {
     if (!restored || phase !== "idle") return
     setRestored(false)
@@ -172,7 +225,8 @@ export function SwipeDeleteRow({
     gesture.current = null
     if (!dragging || !g) return
     setDragging(false)
-    if (!armed) return springBack()
+    const past = lineRef.current > 0 && -offsetRef.current >= lineRef.current
+    if (!past) return springBack()
     if (performance.now() - g.t < minSwipeMs) {
       setHint(true)
       return springBack()
@@ -180,19 +234,24 @@ export function SwipeDeleteRow({
     remove(false)
   }
 
+  const progress = line > 0 ? Math.min(1, Math.max(0, -offset / line)) : 0
+  const armed = progress >= 1
+  const backdrop =
+    progress >= 1 ? "var(--destructive)" : `color-mix(in oklab, var(--destructive) ${Math.round(progress * 45)}%, var(--muted))`
+  const iconScale = progress >= 1 ? 1.15 : 0.6 + progress * 0.4
+
   if (phase === "deleted") {
     return (
-      <div data-slot="swipe-delete-row" data-state="deleted" className={className} {...props}>
-        <motion.div
-          initial={reduce ? false : { opacity: 0, x: 24 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ type: "spring", stiffness: 420, damping: 34 }}
-          className="relative flex items-center gap-3 overflow-hidden rounded-lg border border-dashed bg-muted/50 px-3 text-sm"
+      <div data-slot="swipe-delete-row" data-state="deleted" data-ui-state={mapFieldState({ warning: true })} className={className} {...props}>
+        <style>{KEYFRAMES}</style>
+        <div
+          className="relative flex items-center gap-3 overflow-hidden rounded-lg border border-dashed bg-muted/50 px-3 py-2 text-sm motion-safe:animate-[cui-swipe-delete-row-in_280ms_ease-out]"
           style={{ minHeight: height }}
         >
-          <p role="status" className="min-w-0 flex-1 truncate text-muted-foreground">
-            {fill(deletedText, itemLabel)}
-          </p>
+          <div role="status" className="min-w-0 flex-1 space-y-1">
+            <ConsequenceSentence state="warning">{fill(deletedText, itemLabel)}</ConsequenceSentence>
+            <BlastRadiusChip tone="failed" label={itemLabel} />
+          </div>
           <button
             ref={undoRef}
             type="button"
@@ -206,37 +265,43 @@ export function SwipeDeleteRow({
             className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-foreground/25 ease-linear motion-reduce:hidden"
             style={{ transform: `scaleX(${draining ? 0 : 1})`, transition: draining ? `transform ${undoFor}ms linear` : "none" }}
           />
-        </motion.div>
+        </div>
       </div>
     )
   }
 
   return (
-    <div data-slot="swipe-delete-row" data-state={armed ? "armed" : phase} className={className} {...props}>
+    <div
+      data-slot="swipe-delete-row"
+      data-state={armed ? "armed" : phase}
+      data-ui-state={mapFieldState({ failed: phase === "leaving", warning: armed || hint })}
+      className={className}
+      {...props}
+    >
       <div className="relative overflow-hidden rounded-lg border bg-card">
-        <motion.div
+        <div
           aria-hidden
           className={cn("absolute inset-0 flex items-center justify-end gap-2 pr-4 text-sm font-medium", armed ? "text-white" : "text-muted-foreground")}
           style={{ backgroundColor: backdrop }}
         >
-          <motion.span initial={false} animate={{ opacity: armed ? 1 : 0, x: armed || reduce ? 0 : 8 }} transition={{ duration: 0.15 }}>
-            {releaseText}
-          </motion.span>
-          <motion.span className="grid shrink-0 place-items-center" style={{ scale: iconScale }}>
+          <span className={cn("transition-[opacity,transform] duration-150", armed ? "opacity-100" : "translate-x-2 opacity-0")}>{releaseText}</span>
+          <span className="grid shrink-0 place-items-center" style={{ transform: `scale(${iconScale})` }}>
             <Trash2 className="size-5" />
-          </motion.span>
-          {dragging && !armed && (
-            <span className="absolute inset-y-2 border-l-2 border-dashed border-current opacity-50" style={{ right: line }} />
-          )}
-        </motion.div>
-        <motion.div
+          </span>
+          {dragging && !armed && <span className="absolute inset-y-2 border-l-2 border-dashed border-current opacity-50" style={{ right: line }} />}
+        </div>
+        <div
           ref={rowRef}
           className="relative flex touch-pan-y select-none items-center gap-3 bg-card px-3 py-2.5"
-          style={{ x: offset }}
+          style={{ transform: `translateX(${offset}px)` }}
           onPointerDown={(event) => {
             if (event.button !== 0 || phase !== "idle" || (event.target as HTMLElement).closest("button,a,input")) return
+            cancelAnimationFrame(anim.current)
             gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, t: performance.now() }
-            setWidth(event.currentTarget.offsetWidth)
+            const nextWidth = event.currentTarget.offsetWidth
+            widthRef.current = nextWidth
+            setWidth(nextWidth)
+            samples.current = []
           }}
           onPointerMove={(event) => {
             const g = gesture.current
@@ -245,15 +310,17 @@ export function SwipeDeleteRow({
             const dy = event.clientY - g.y
             if (!g.axis) {
               if (Math.hypot(dx, dy) < 8) return
-              // Mostly-vertical movement is a scroll: let go and never claim it.
               g.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y"
               if (g.axis === "y") return void (gesture.current = null)
               event.currentTarget.setPointerCapture(event.pointerId)
               setDragging(true)
             }
-            const next = dx > 0 ? rubberBand(dx, width) * 0.3 : -(-dx <= line ? -dx : line + rubberBand(-dx - line, width - line))
-            if (next <= -line && offset.get() > -line && typeof navigator !== "undefined") navigator.vibrate?.(10)
-            offset.set(next)
+            const span = widthRef.current
+            const mark = lineRef.current || span * threshold
+            const next = dx > 0 ? rubberBand(dx, span) * 0.3 : -(-dx <= mark ? -dx : mark + rubberBand(-dx - mark, span - mark))
+            if (next <= -mark && offsetRef.current > -mark && typeof navigator !== "undefined") navigator.vibrate?.(10)
+            note(next)
+            writeOffset(next)
           }}
           onPointerUp={end}
           onPointerCancel={() => {
@@ -262,7 +329,10 @@ export function SwipeDeleteRow({
             springBack()
           }}
         >
-          <div className="min-w-0 flex-1">{children}</div>
+          <div className="min-w-0 flex-1">
+            {children}
+            {armed && <BlastRadiusChip tone="failed" label={fill(deleteLabel, itemLabel)} className="mt-1" />}
+          </div>
           <button
             type="button"
             data-trash
@@ -272,10 +342,10 @@ export function SwipeDeleteRow({
           >
             <Trash2 aria-hidden className="size-4" />
           </button>
-        </motion.div>
+        </div>
       </div>
-      <p aria-live="polite" className="text-xs text-amber-700 empty:hidden dark:text-amber-400">
-        {hint && <span className="mt-1.5 block">{tooFastText}</span>}
+      <p aria-live="polite" className="empty:hidden">
+        {hint && <FieldNotice state="warning">{tooFastText}</FieldNotice>}
       </p>
     </div>
   )

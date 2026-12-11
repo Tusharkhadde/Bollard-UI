@@ -3,9 +3,17 @@
 // Bollard UI — invoice-number-check · MIT licence · https://bollard-ui.vercel.app/components/invoice-number-check
 
 import * as React from "react"
-import { CircleAlert, Hash, TriangleAlert } from "lucide-react"
+import { Hash } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface IssuedInvoice {
   number: string
@@ -141,6 +149,12 @@ export const INVOICE_NUMBER_CHECK_MESSAGES = {
   next: "Next in series",
   newYear: (fy: string) => `FY ${fy} starts a new series`,
   gaps: (list: string, more: number) => `Missing from this year's series: ${list}${more ? ` +${more} more` : ""}. Report unused numbers as cancelled in GSTR-1.`,
+  /** Left column of the duplicate diff. */
+  thisInvoice: "This invoice",
+  /** Right column of the duplicate diff. */
+  alreadyIssued: (date: string) => `Already issued ${date}`,
+  /** Chip naming the scope a number must be unique in. */
+  uniqueIn: (fy: string) => `Unique within FY ${fy}`,
 }
 export type InvoiceNumberCheckMessages = typeof INVOICE_NUMBER_CHECK_MESSAGES
 
@@ -165,8 +179,6 @@ export interface InvoiceNumberCheckProps extends Omit<React.ComponentProps<"inpu
   wrapperClassName?: string
 }
 
-const fixClass =
-  "inline-flex h-6 max-w-full items-center rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 const ERRORS = new Set(["chars", "length", "duplicate"])
 
 /**
@@ -235,11 +247,18 @@ export function InvoiceNumberCheck({
     return () => clearTimeout(id)
   }, [summary])
 
+  const hasError = lines.some((l) => l.error)
+  const uiState = mapFieldState({ failed: hasError, warning: lines.length > 0 })
+  const dup = issues.find((i): i is Extract<InvoiceIssue, { code: "duplicate" }> => i.code === "duplicate")
+
   return (
-    <div data-slot="invoice-number-check" className={cn("grid w-full min-w-0 max-w-sm gap-1.5", wrapperClassName)}>
+    <div data-slot="invoice-number-check" data-ui-state={uiState} className={cn("grid w-full min-w-0 max-w-sm gap-1.5", wrapperClassName)}>
       <div className="flex items-baseline justify-between gap-2">
         <label htmlFor={inputId} className="text-sm font-medium">{t.label}</label>
-        <span className={cn("text-xs tabular-nums text-muted-foreground", text.trim().length > 16 && "font-medium text-red-700 dark:text-red-400")}>{t.count(text.trim().length)}</span>
+        <span className="flex items-center gap-2">
+          {when && <BlastRadiusChip label={t.uniqueIn(fy.label)} tone={dup ? "failed" : "neutral"} />}
+          <span className={cn("text-xs tabular-nums text-muted-foreground", text.trim().length > 16 && "font-medium text-red-700 dark:text-red-400")}>{t.count(text.trim().length)}</span>
+        </span>
       </div>
       <input
         ref={ref}
@@ -249,34 +268,42 @@ export function InvoiceNumberCheck({
         spellCheck={false}
         autoCapitalize="characters"
         autoComplete="off"
-        aria-invalid={lines.some((l) => l.error) || undefined}
+        aria-invalid={hasError || undefined}
         aria-describedby={[`${inputId}-hint`, describedBy].filter(Boolean).join(" ")}
-        data-warning={lines.length && !lines.some((l) => l.error) ? "" : undefined}
-        className={cn(
-          "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400",
-          className,
-        )}
+        data-warning={lines.length && !hasError ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "font-mono", className)}
         {...props}
       />
       <div id={`${inputId}-hint`} className="grid gap-1 text-xs">
         {lines.map(({ issue, error, text: [message, fix] }) => (
-          <p key={issue.code} className={cn("flex gap-1.5", error ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400")}>
-            <span className="flex h-6 shrink-0 items-center">{error ? <CircleAlert aria-hidden className="size-3.5" /> : <TriangleAlert aria-hidden className="size-3.5" />}</span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1 break-words">{message}</span>
-              {fix && fix !== text && (
-                <button type="button" onClick={() => set(fix, true)} className={cn(fixClass, error ? "border-red-500/40 text-red-900 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200")}>
+          <FieldNotice
+            key={issue.code}
+            state={error ? "failed" : "warning"}
+            action={
+              fix && fix !== text ? (
+                <button type="button" onClick={() => set(fix, true)} className={cn(fieldFixClass, "max-w-full", error && "border-red-500/40 text-red-900 hover:bg-red-500/10 dark:text-red-200")}>
                   <span className="truncate font-mono">{t.fixTo(fix)}</span>
                 </button>
-              )}
-            </span>
-          </p>
+              ) : undefined
+            }
+          >
+            <span className="break-words">{message}</span>
+          </FieldNotice>
         ))}
+        {dup && (
+          <RadiusDiff
+            leftLabel={t.thisInvoice}
+            rightLabel={t.alreadyIssued(day(dup.match.date))}
+            left={<span className="font-mono">{text.trim()}</span>}
+            right={<span className={cn("font-mono font-medium", dup.match.cancelled && "line-through decoration-red-600/60")}>{dup.match.number}</span>}
+          />
+        )}
         {!lines.length && next && next.toUpperCase() !== text.trim().toUpperCase() && (
           <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
             <Hash aria-hidden className="size-3.5 shrink-0" />
             <span className="py-1">{fresh ? t.newYear(fy.label) : t.next}</span>
-            <button type="button" onClick={() => set(next, true)} className={cn(fixClass, "font-mono hover:bg-accent dark:border-input")}>{next}</button>
+            <button type="button" onClick={() => set(next, true)} className="inline-flex h-7 items-center rounded-md border bg-background/80 px-2 font-mono font-medium transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-input">{next}</button>
           </p>
         )}
         {missing.length > 0 && <p className="py-1 text-muted-foreground">{t.gaps(missing.slice(0, 4).join(", "), Math.max(0, missing.length - 4))}</p>}

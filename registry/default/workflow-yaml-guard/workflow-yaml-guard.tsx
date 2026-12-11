@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, Info, Loader2, ShieldAlert, TriangleAlert, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, IrreversibilityMeter, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkWorkflow, pinAction, workflowSummary, type WorkflowIssue } from "@/registry/default/workflow-yaml-guard/workflow"
 
 export { checkWorkflow, endLine, parseYaml, pinAction, workflowSummary, type WorkflowContext, type WorkflowIssue, type WorkflowIssueKind, type YNode } from "@/registry/default/workflow-yaml-guard/workflow"

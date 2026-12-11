@@ -3,9 +3,10 @@
 // Bollard UI — seat-reduce · MIT licence · https://bollard-ui.vercel.app/components/seat-reduce
 
 import * as React from "react"
-import { LoaderCircle, Mail, Minus, Plus, TriangleAlert, Users } from "lucide-react"
+import { LoaderCircle, Mail, Minus, Plus, Users } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 type When = Date | number | string
 
@@ -82,6 +83,8 @@ export const SEAT_REDUCE_MESSAGES = {
   lowerTo: "Lower to {seats} seats",
   owner: "Owner",
   admin: "Admin",
+  losesAccess: "Loses access on {date}",
+  emptySeat: "Not chosen yet",
 }
 export type SeatReduceMessages = typeof SEAT_REDUCE_MESSAGES
 
@@ -95,8 +98,6 @@ const activity = (d: When | null | undefined, now: number, locale: string, t: Se
 const button =
   "inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap shadow-xs outline-none transition-[color,background-color,box-shadow] focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-busy:cursor-progress aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
 const step = "grid size-9 place-items-center rounded-md border bg-background shadow-xs outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 dark:border-input dark:bg-input/30"
-const fix =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
 const badge = { owner: "bg-primary text-primary-foreground", admin: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300", member: "" }
 
 export interface SeatReduceProps extends Omit<React.ComponentProps<"section">, "defaultValue" | "title"> {
@@ -211,7 +212,7 @@ export function SeatReduce({
         <label htmlFor={`${baseId}-${id}`} className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-medium">{label}</span>
-            {suggested.includes(id) && !on && <span className="rounded-full border border-dashed px-1.5 text-[11px] text-muted-foreground">{t.suggested}</span>}
+            {suggested.includes(id) && !on && <BlastRadiusChip tone="neutral" label={t.suggested} className="border-dashed" />}
           </span>
           <span id={`${baseId}-${id}-meta`} className="block text-xs text-muted-foreground">{locked ?? meta}</span>
           {on && extra}
@@ -263,6 +264,25 @@ export function SeatReduce({
 
       {needed > 0 ? (
         <div>
+          <div className="mb-2 grid gap-1">
+            <span className="text-[11px] text-muted-foreground">{fill(t.losesAccess, { date })}</span>
+            <ul className="flex flex-wrap gap-1">
+              {picked.map((id) => {
+                const who = members.find((m) => m.id === id)?.name ?? invites.find((i) => i.id === id)?.email ?? id
+                return (
+                  <li key={id}>
+                    <BlastRadiusChip tone={members.some((m) => m.id === id) ? "failed" : "neutral"} label={who} />
+                  </li>
+                )
+              })}
+              {Array.from({ length: Math.max(0, short) }, (_, i) => (
+                <li key={`empty-${i}`} className="inline-flex h-[22px] w-14 items-center justify-center rounded-md border border-dashed border-amber-500/60 text-[11px] text-amber-800 dark:text-amber-200">
+                  <span className="sr-only">{t.emptySeat}</span>
+                  <span aria-hidden>?</span>
+                </li>
+              ))}
+            </ul>
+          </div>
           <p aria-live="polite" className="mb-1.5 text-xs font-medium text-muted-foreground">
             {short > 0 ? fill(t.chooseMore, { short, needed }) : fill(t.chosen, { needed, date })}
           </p>
@@ -273,32 +293,29 @@ export function SeatReduce({
                 m.id,
                 <>{m.name}{m.role !== "member" && <span className={cn("ml-2 rounded-full px-1.5 text-[11px] font-medium", badge[m.role])}>{t[m.role]}</span>}</>,
                 now ? ago(m.lastActive) : "\u00a0",
-                m.work && <span className="block text-xs text-red-700 dark:text-red-400">{workFate(m.work)}</span>,
+                m.work && <span data-consequence="failed" className="block text-xs text-red-800 dark:text-red-200">{workFate(m.work)}</span>,
                 m.role === "owner" ? t.ownerLocked : undefined,
               ),
             )}
           </ul>
           <div aria-live="polite" className="min-h-6 text-xs">
             {short > 0 && suggested.length > 0 && picked.length === 0 ? (
-              <p className="mt-1.5 flex gap-1.5 text-amber-700 dark:text-amber-400">
-                <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                  <span className="py-1">{t.nobodyChosen}</span>
-                  <button type="button" onClick={() => setChosen(suggested)} className={fix}>{fill(t.chooseSuggested, { count: suggested.length })}</button>
-                </span>
-              </p>
+              <FieldNotice
+                state="warning"
+                className="mt-1.5"
+                action={<button type="button" onClick={() => setChosen(suggested)} className={fieldFixClass}>{fill(t.chooseSuggested, { count: suggested.length })}</button>}
+              >
+                {t.nobodyChosen}
+              </FieldNotice>
             ) : flagged.length > 0 && (
-              <p className="mt-1.5 flex gap-1.5 text-amber-700 dark:text-amber-400">
-                <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-                <span>
-                  {flagged.map((m) => fill(m.role === "admin" ? t.adminFlag : t.activeFlag, { name: m.name, activity: ago(m.lastActive) })).join("; ")}.
-                </span>
-              </p>
+              <FieldNotice state="warning" className="mt-1.5">
+                {flagged.map((m) => fill(m.role === "admin" ? t.adminFlag : t.activeFlag, { name: m.name, activity: ago(m.lastActive) })).join("; ")}.
+              </FieldNotice>
             )}
           </div>
         </div>
       ) : (
-        target < seats && <p className="text-sm text-emerald-700 dark:text-emerald-400">{fill(seats - target === 1 ? t.unusedSeat : t.unusedSeats, { count: seats - target })}</p>
+        target < seats && <FieldNotice state="passed" className="text-sm">{fill(seats - target === 1 ? t.unusedSeat : t.unusedSeats, { count: seats - target })}</FieldNotice>
       )}
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

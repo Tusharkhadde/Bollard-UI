@@ -20,6 +20,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Licence key misread, 0 vs O",
   "mistakes": [
     "zero vs o confusion",

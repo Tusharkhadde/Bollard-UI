@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArrowRight, Gauge, OctagonAlert, TrendingUp } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const DAY = 86_400_000
 
@@ -77,9 +78,6 @@ const tones = {
   warning: { fill: "bg-amber-500 dark:bg-amber-400", text: "text-amber-700 dark:text-amber-400", stripe: "text-amber-500/45 dark:text-amber-400/40" },
   danger: { fill: "bg-red-600 dark:bg-red-500", text: "text-red-700 dark:text-red-400", stripe: "text-red-600/40 dark:text-red-400/40" },
 } as const
-
-const fixClass =
-  "inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-current/30 px-2 font-medium transition-colors hover:bg-current/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
 const fill = (template: string, values: Record<string, string>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match)
@@ -185,15 +183,23 @@ export function QuotaForecast({
   const Icon = forecast?.status === "out" ? OctagonAlert : forecast?.status === "runs-out" ? TrendingUp : Gauge
   const width = (ratio: number) => `${Math.min(1, Math.max(0, ratio)) * 100}%`
   const ratio = forecast?.ratio ?? used / limit
+  const uiState = mapFieldState({ failed: tone === "danger", warning: tone === "warning", passed: tone === "ok" && forecast?.status === "on-track" })
 
   return (
-    <div data-slot="quota-forecast" data-tone={tone} className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
+    <div data-slot="quota-forecast" data-tone={tone} data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="font-medium">{label}</span>
         <span className="text-muted-foreground tabular-nums">
           <span className="font-medium text-foreground">{number(used)}</span> of {number(limit)}
         </span>
       </div>
+      <div data-slot="quota-forecast-radius" className="flex flex-wrap gap-1.5">
+        <BlastRadiusChip tone="neutral" label="People · this workspace" />
+        <BlastRadiusChip tone={tone === "danger" ? "failed" : tone === "warning" ? "warning" : "neutral"} label={`Money · ${number(used)} of ${number(limit)} ${label}`} />
+        <BlastRadiusChip tone="neutral" label="Env · this quota" />
+        <BlastRadiusChip tone={forecast?.status === "runs-out" || forecast?.status === "out" ? "warning" : "neutral"} label={`Time · resets ${values.reset}`} />
+      </div>
+      {message && <ConsequenceSentence state={tone === "danger" ? "failed" : tone === "warning" ? "warning" : "passed"}>{message}</ConsequenceSentence>}
 
       <div
         role="meter"
@@ -233,7 +239,7 @@ export function QuotaForecast({
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-5">
             {atLimit && <span className={cn(tone === "ok" && "text-muted-foreground")}>{fill(atLimit, values)}</span>}
             {tone !== "ok" && actionLabel && onAction && (
-              <button type="button" onClick={onAction} className={fixClass}>
+              <button type="button" onClick={onAction} className={fieldFixClass}>
                 {actionLabel}
                 <ArrowRight aria-hidden className="size-3" />
               </button>

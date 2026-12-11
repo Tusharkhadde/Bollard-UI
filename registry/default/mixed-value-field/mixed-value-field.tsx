@@ -6,6 +6,7 @@ import * as React from "react"
 import { Eraser, PencilLine, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** `null` keeps every record's own value; `{ set }` writes one value to all (`set: null` clears it). */
 export type BulkChange = { set: string | null } | null
@@ -30,8 +31,7 @@ const CLEAR = "\u0000clear"
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-changed:border-sky-500 dark:data-changed:border-sky-400"
+const fieldClass = cn(fieldControlClass, "data-changed:border-sky-500 dark:data-changed:border-sky-400")
 
 const ghost =
   "inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-accent aria-pressed:text-foreground"
@@ -143,11 +143,15 @@ export function MixedValueField({
     !change ? (summary.find((s) => s.value === key)?.count ?? 0) : key === (change.set || null) ? total : 0
   const swatch = (index: number, key: string | null) =>
     key === null ? "bg-muted-foreground/30" : (swatches[index] ?? "bg-foreground/30")
+  const noop = !!change && changed === 0
+  const clearing = change?.set === null && changed > 0
+  const uiState = mapFieldState({ warning: noop || clearing })
 
   return (
     <div
       data-slot="mixed-value-field"
       data-state={!change ? "keep" : changed ? "change" : "noop"}
+      data-ui-state={uiState}
       className={cn("grid w-full max-w-sm gap-1.5", className)}
       {...props}
     >
@@ -228,21 +232,18 @@ export function MixedValueField({
           )
         })}
       </ul>
-      <p
-        id={`${fieldId}-readback`}
-        aria-live="polite"
-        className={cn(
-          "flex gap-1.5 text-xs",
-          !change
-            ? "text-muted-foreground"
-            : changed
-              ? "font-medium text-sky-800 dark:text-sky-300"
-              : "text-amber-700 dark:text-amber-400",
+      <div id={`${fieldId}-readback`} aria-live="polite">
+        {uiState === "warning" ? (
+          <FieldNotice state="warning" icon={clearing ? <Eraser /> : <PencilLine />} className="font-medium">
+            {readback}
+          </FieldNotice>
+        ) : (
+          <p className={cn("flex gap-1.5 text-xs", change ? "font-medium text-sky-800 dark:text-sky-300" : "text-muted-foreground")}>
+            {change && <PencilLine aria-hidden className="mt-px size-3.5 shrink-0" />}
+            {readback}
+          </p>
         )}
-      >
-        {change && <PencilLine aria-hidden className="mt-px size-3.5 shrink-0" />}
-        {readback}
-      </p>
+      </div>
     </div>
   )
 }

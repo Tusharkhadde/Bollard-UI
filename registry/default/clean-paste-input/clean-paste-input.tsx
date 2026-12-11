@@ -6,6 +6,7 @@ import * as React from "react"
 import { Eraser, EyeOff, Undo2, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const HIDDEN: { label: string; pattern: RegExp; replacement: string }[] = [
   { label: "zero-width character", pattern: /[\u200B-\u200D\u2060\u180E]/g, replacement: "" },
@@ -83,8 +84,7 @@ export interface CleanPasteInputProps extends FieldProps {
 type Notice = { found: HiddenCharacterReport["found"]; total: number; trimmed: boolean; original: string }
 
 const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-const warnFix = "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200"
+  "inline-flex h-7 items-center gap-1 rounded-md border bg-background/80 px-2 text-[11px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 const iconButton =
   "grid size-6 place-items-center rounded-md transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
@@ -168,15 +168,14 @@ export function CleanPasteInput({
     },
     "aria-describedby": `${inputId}-notice`,
     "data-warning": warning ? "" : undefined,
-    className: cn(
-      "w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400",
-      multiline ? "min-h-20 py-2" : "h-9"
-    ),
+    "data-state": warning ? "warning" : undefined,
+    className: cn(fieldControlClass, multiline ? "h-auto min-h-20 py-2" : "h-9"),
     ...props,
   }
+  const uiState = mapFieldState({ warning: !!warning })
 
   return (
-    <div data-slot="clean-paste-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="clean-paste-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
@@ -206,17 +205,17 @@ export function CleanPasteInput({
             </div>
           </div>
         ) : warning ? (
-          <div className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center">
-              <EyeOff aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{t.contains(describe(warning.found))}</span>
-              <button type="button" onClick={() => finish(warning.text)} className={cn(fixClass, warnFix)}>
+          <FieldNotice
+            state="warning"
+            icon={<EyeOff />}
+            action={
+              <button type="button" onClick={() => finish(warning.text)} className={fieldFixClass}>
                 {t.remove(warning.total)}
               </button>
-            </span>
-          </div>
+            }
+          >
+            {t.contains(describe(warning.found))}
+          </FieldNotice>
         ) : hint ? (
           <p className="py-1 text-muted-foreground">{hint}</p>
         ) : null}

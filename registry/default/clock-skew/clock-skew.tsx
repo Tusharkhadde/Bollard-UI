@@ -6,6 +6,7 @@ import * as React from "react"
 import { ChevronDown, ClockAlert, LoaderCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { formatCountdown, formatSkew, measureClockOffset, skewSeverity, type ClockOffset } from "./skew"
 
 export * from "./skew"
@@ -255,8 +256,10 @@ export function ClockSkew({
     severity === "major" ? secureSitesText : null,
   ].filter(Boolean) as string[]
 
+  const uiState = mapFieldState({ failed: severity === "major", warning: severity === "minor", passed: severity === "none" && !!estimate })
+
   return (
-    <div data-slot="clock-skew" data-severity={severity} className={cn("flex flex-col gap-3", className)} {...props}>
+    <div data-slot="clock-skew" data-ui-state={uiState} data-severity={severity} className={cn("flex flex-col gap-3", className)} {...props}>
       {significant && estimate && !dismissed && (
         <div
           role="region"
@@ -305,6 +308,16 @@ export function ClockSkew({
                 </div>
               ))}
             </dl>
+            <div data-slot="clock-skew-radius" className="grid gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
+                <BlastRadiusChip tone="neutral" label="People · you" />
+                <BlastRadiusChip tone={severity === "major" ? "failed" : "warning"} label="Money · codes and payments can miss their window" />
+                <BlastRadiusChip tone="neutral" label="Env · this device clock" />
+                <BlastRadiusChip tone={severity === "major" ? "failed" : "warning"} label={`Time · ${values.skew} ${values.direction}`} />
+              </div>
+              <RadiusDiff leftLabel={deviceLabel} rightLabel={actualLabel} left={clock(now)} right={clock(now + estimate.offset)} />
+              <ConsequenceSentence state={severity === "major" ? "failed" : "warning"}>{fill(title, values)}</ConsequenceSentence>
+            </div>
             <ul className={cn("list-disc space-y-0.5 pl-4 text-xs", tone.muted)}>
               {consequences.map((text) => (
                 <li key={text}>{fill(text, values)}</li>

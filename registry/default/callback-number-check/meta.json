@@ -22,8 +22,10 @@
   ],
   "dependencies": [
     "lucide-react",
-    "libphonenumber-js",
-    "motion"
+    "libphonenumber-js"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Called back a premium-rate scam number",
   "mistakes": [

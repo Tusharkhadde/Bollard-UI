@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleAlert, LoaderCircle, PencilLine, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Structural equality for plain data: primitives, arrays, plain objects and Dates. */
 export function isEqual(a: unknown, b: unknown): boolean {
@@ -168,9 +176,10 @@ export function UnsavedChangesBar({
     requestAnimationFrame(() => discardRef.current?.focus())
   }
 
-  return (
+    const uiState = mapFieldState({ warning: !!dirty, passed: !dirty })
+return (
     <div
-      data-slot="unsaved-changes-bar"
+      data-ui-state={uiState} data-slot="unsaved-changes-bar"
       role="region"
       aria-label={regionLabel}
       hidden={!dirty}
@@ -180,6 +189,21 @@ export function UnsavedChangesBar({
       )}
       {...props}
     >
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       {/* Always mounted, so the first change is announced even though the bar was hidden. */}
       <span className="sr-only" aria-live="polite">
         {dirty ? `${headline}: ${names.join(", ")}` : ""}

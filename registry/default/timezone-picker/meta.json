@@ -16,16 +16,16 @@
     "Visible <label>; input is a combobox with aria-expanded, aria-controls and aria-activedescendant",
     "Arrow keys move, Enter picks, Escape clears",
     "Results are a listbox of options with aria-selected; status is role=status",
-    "Animations respect reduced motion"
+    "Popover transition is skipped under reduced motion"
   ],
   "dependencies": [
     "@date-fns/tz",
     "@floating-ui/react",
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "registryDependencies": [
-    "https://bollard-ui.vercel.app/r/timezone-mismatch.json"
+    "https://bollard-ui.vercel.app/r/timezone-mismatch.json",
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Meeting scheduled in the wrong zone",
   "mistakes": [

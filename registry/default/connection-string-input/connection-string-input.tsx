@@ -3,10 +3,20 @@
 // Bollard UI — connection-string-input · MIT licence · https://bollard-ui.vercel.app/components/connection-string-input
 
 import * as React from "react"
-import { Check, CircleAlert, CircleCheck, Copy, Database, Eye, EyeOff, Info, TriangleAlert } from "lucide-react"
+import { Check, CircleAlert, Copy, Database, Eye, EyeOff, Info, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { checkConnectionString, maskConnectionString, parseConnectionString, safeDecode, type ConnectionFix, type ConnectionIssue, type DbEnvironment } from "@/registry/default/connection-string-input/connection-string"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldHazardStatus,
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
+import { checkConnectionString, maskConnectionString, parseConnectionString, safeDecode, strictHost, type ConnectionFix, type ConnectionIssue, type DbEnvironment } from "@/registry/default/connection-string-input/connection-string"
 
 export { checkConnectionString, cleanConnectionString, editDistance, encodePassword, maskConnectionString, parseConnectionString, safeDecode, strictHost, type ConnectionFix, type ConnectionIssue, type ConnectionIssueKind, type DbEnvironment, type DbFamily, type ParsedConnection } from "@/registry/default/connection-string-input/connection-string"
 
@@ -74,17 +84,17 @@ export const CONNECTION_STRING_INPUT_MESSAGES = {
   "fix-encode": "Encode the password",
   "fix-drop-port": "Remove the port",
   "fix-use": "Use {value}",
+  lenientHost: "Lenient parsers dial",
+  strictHost: "libpq / psql dial",
+  splitHost: "Two parsers read two different hosts. The strict one connects to “{host}”, not your database.",
+  tlsChip: "TLS: {mode}",
 }
 export type ConnectionStringInputMessages = typeof CONNECTION_STRING_INPUT_MESSAGES
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-const tones = { error: "text-red-700 dark:text-red-400", warning: "text-amber-700 dark:text-amber-400", info: "text-muted-foreground" }
 const icons = { error: CircleAlert, warning: TriangleAlert, info: Info }
 const fixClass = (error: boolean) =>
-  cn(
-    "inline-flex min-h-6 items-center rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    error ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
-  )
+  cn(fieldFixClass, error && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")
 const iconButton = "grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
 function useSettled(text: string, delay = 900) {
@@ -200,9 +210,20 @@ export function ConnectionStringInput({ value, defaultValue = "", onValueChange,
         ...(tls ? ([[t.tls, tls]] as [string, string][]) : []),
       ]
     : []
+  const lenient = parsed?.hosts[0]?.host ?? ""
+  const strict = parsed ? strictHost(parsed.clean) : ""
+  const split = !!parsed && parsed.family === "postgres" && !!strict && strict !== lenient
+  const tlsTone: "passed" | "warning" | "failed" | "neutral" = !tls
+    ? "neutral"
+    : tls === t["tls-disable"] || tls === t["tls-off"] || tls === t["tls-allow"]
+      ? "failed"
+      : tls === t["tls-prefer"] || tls === t["tls-default"] || tls === t["tls-require"]
+        ? "warning"
+        : "passed"
+  const uiState = mapFieldState({ failed: errors > 0, warning: counted > errors, passed: !!text.trim() && counted === 0 && !!parsed })
 
   return (
-    <div data-slot="connection-string-input" className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    <div data-slot="connection-string-input" data-ui-state={uiState} className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
       <label htmlFor={inputId} className="flex w-fit items-center gap-1.5 font-medium">
         <Database aria-hidden className="size-4 text-muted-foreground" />
         {t.label}
@@ -240,7 +261,8 @@ export function ConnectionStringInput({ value, defaultValue = "", onValueChange,
         data-lpignore="true"
         aria-invalid={errors > 0 || undefined}
         aria-describedby={[describedBy, `${inputId}-status`].filter(Boolean).join(" ")}
-        className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-xs dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "font-mono placeholder:font-sans md:text-xs")}
         {...props}
       />
       {/* The visible field shows a masked password when blurred, so forms get the real value from here. */}
@@ -249,11 +271,12 @@ export function ConnectionStringInput({ value, defaultValue = "", onValueChange,
         {announced}
       </span>
       {parsed && (
-        <section aria-labelledby={`${inputId}-readback`} className="mt-1.5 grid gap-1.5 rounded-md border bg-muted/40 p-3 text-xs">
-          <div className="flex items-center justify-between gap-2">
+        <section aria-labelledby={`${inputId}-readback`} className="mt-1.5 grid gap-2 rounded-lg bg-muted/40 p-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 id={`${inputId}-readback`} className="font-medium text-muted-foreground">
               {t.readback}
             </h3>
+            {tls && <BlastRadiusChip label={fill(t.tlsChip, { mode: sslmode ?? (tlsTone === "passed" ? "on" : tlsTone === "failed" ? "off" : "prefer") })} tone={tlsTone} className="ml-auto font-mono" />}
             <button type="button" onClick={copyMasked} className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
               {copied ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
               <span aria-live="polite">{copied ? t.copied : t.copy}</span>
@@ -274,32 +297,43 @@ export function ConnectionStringInput({ value, defaultValue = "", onValueChange,
               </React.Fragment>
             ))}
           </dl>
+          {split && (
+            <div data-parser-split="" className="grid gap-1.5">
+              <RadiusDiff
+                leftLabel={t.lenientHost}
+                rightLabel={t.strictHost}
+                left={<span className="font-mono">{lenient}</span>}
+                right={<span className="font-mono font-medium text-red-800 underline decoration-red-500 decoration-wavy underline-offset-2 dark:text-red-200">{strict}</span>}
+              />
+              <ConsequenceSentence state="failed">{fill(t.splitHost, { host: strict })}</ConsequenceSentence>
+            </div>
+          )}
         </section>
       )}
       <div id={`${inputId}-status`} className="mt-1.5 grid gap-1.5 text-xs">
-        {summary && (
-          <span className={cn("flex items-center gap-1.5", counted ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
-            {counted ? <TriangleAlert aria-hidden className={cn("size-3.5", errors ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400")} /> : <CircleCheck aria-hidden className="size-3.5" />}
-            {summary}
-          </span>
-        )}
+        {summary && <FieldHazardStatus state={uiState} title={summary} />}
         {issues.length > 0 && (
-          <ul ref={list} className="grid gap-1.5">
+          <ul ref={list} className="grid gap-1">
             {issues.map((issue, index) => {
               const Icon = icons[issue.severity]
+              const actions = issue.fixes.map((next) => (
+                <button key={next.next} type="button" data-fix="" onClick={(event) => fix(next, event.currentTarget)} className={fixClass(issue.severity === "error")}>
+                  {fill(t[next.label as keyof ConnectionStringInputMessages] ?? next.label, next.detail ?? {})}
+                </button>
+              ))
               return (
-                <li key={`${issue.kind}-${index}`} className={cn("flex gap-1.5", tones[issue.severity])}>
-                  <span className="flex h-6 shrink-0 items-center">
-                    <Icon aria-hidden className="size-3.5" />
-                  </span>
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="py-1 [overflow-wrap:anywhere]">{message(issue)}</span>
-                    {issue.fixes.map((next) => (
-                      <button key={next.next} type="button" data-fix="" onClick={(event) => fix(next, event.currentTarget)} className={fixClass(issue.severity === "error")}>
-                        {fill(t[next.label as keyof ConnectionStringInputMessages] ?? next.label, next.detail ?? {})}
-                      </button>
-                    ))}
-                  </span>
+                <li key={`${issue.kind}-${index}`}>
+                  {issue.severity === "info" ? (
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1 text-muted-foreground">
+                      <Icon aria-hidden className="size-3.5 shrink-0" />
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{message(issue)}</span>
+                      {actions}
+                    </p>
+                  ) : (
+                    <FieldNotice state={issue.severity === "error" ? "failed" : "warning"} icon={<Icon />} action={actions.length ? <span className="flex flex-wrap gap-1.5">{actions}</span> : undefined}>
+                      {message(issue)}
+                    </FieldNotice>
+                  )}
                 </li>
               )
             })}

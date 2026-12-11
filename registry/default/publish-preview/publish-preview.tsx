@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, Info, Loader2, Package, RefreshCw, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { exclusionSnippet, formatBytes, parsePackJsonAll, reviewPack, type PackageJson, type PackIssue, type PackIssueKind, type PackReviewOptions, type PackResult } from "./pack-review"
 
 export { entryPoints, exclusionSnippet, formatBytes, nextFreeVersion, parsePackJson, parsePackJsonAll, parseSemver, reviewPack, type PackageJson, type PackFile, type PackIssue, type PackIssueKind, type PackResult, type PackReviewOptions } from "./pack-review"
@@ -168,8 +169,18 @@ export function PublishPreview({ pack, pkg, packageName, published, hasNpmignore
   const tone = !result || blockers.length ? "border-red-500/30 bg-red-500/5 text-red-800 dark:text-red-300" : warnings.length ? "border-amber-500/30 bg-amber-500/5 text-amber-900 dark:text-amber-200" : "border-emerald-500/30 bg-emerald-500/5 text-emerald-800 dark:text-emerald-300"
   const SummaryIcon = !result || blockers.length ? CircleAlert : warnings.length ? TriangleAlert : CircleCheck
 
+  const uiState = mapFieldState({ failed: !result || blockers.length > 0, warning: warnings.length > 0, passed: !!result && blockers.length === 0 && warnings.length === 0 })
   return (
-    <div data-slot="publish-preview" data-state={blockers.length ? "blocked" : "ready"} className={cn("w-full max-w-lg min-w-0 overflow-hidden rounded-xl border bg-background text-sm", className)} {...props}>
+    <div data-slot="publish-preview" data-ui-state={uiState} data-state={blockers.length ? "blocked" : "ready"} className={cn("w-full max-w-lg min-w-0 overflow-hidden rounded-xl border bg-background text-sm", className)} {...props}>
+      <div data-slot="publish-preview-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the public audience" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · the published page" />
+          <BlastRadiusChip tone="warning" label="Time · as soon as it goes live" />
+        </div>
+        <ConsequenceSentence state="warning">Publishing shows this version to everyone who can open it.</ConsequenceSentence>
+      </div>
       <div className="grid gap-0.5 border-b px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
           <Package aria-hidden className="size-4 shrink-0 text-muted-foreground" />

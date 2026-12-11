@@ -3,9 +3,10 @@
 // Bollard UI — schedule-readback · MIT licence · https://bollard-ui.vercel.app/components/schedule-readback
 
 import * as React from "react"
-import { CalendarClock, CircleAlert, TriangleAlert } from "lucide-react"
+import { CalendarClock } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { cronWarnings, describeCron, nextRuns, parseCron, type CronSchedule, type CronWarning } from "./cron"
 
 export { cronWarnings, describeCron, nextRuns, parseCron } from "./cron"
@@ -43,10 +44,8 @@ export interface ScheduleReadbackProps
   formatError?: (error: string, field?: number) => string
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "font-mono")
+const fixClass = fieldFixClass
 
 /** "in 25 min", "in 3 hr", "in 2 days", in the given locale. */
 function fromNow(time: number, now: number, locale?: string) {
@@ -128,7 +127,7 @@ export function ScheduleReadback({
   const showError = !parsed.ok && expression.trim() !== ""
 
   return (
-    <div data-slot="schedule-readback" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="schedule-readback" data-ui-state={mapFieldState({ failed: showError, warning: warnings.length > 0, passed: parsed.ok && warnings.length === 0 })} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
@@ -146,45 +145,50 @@ export function ScheduleReadback({
         aria-invalid={showError || undefined}
         aria-describedby={`${inputId}-readback`}
         data-warning={warnings.length ? "" : undefined}
+        data-state={showError ? "failed" : warnings.length ? "warning" : parsed.ok ? "passed" : undefined}
         className={fieldClass}
         {...props}
       />
       <div id={`${inputId}-readback`} className="grid gap-1.5 text-xs">
         {showError ? (
-          <p role="alert" className="flex items-start gap-1.5 py-1 text-destructive">
-            <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-            {formatError ? formatError(parsed.error, parsed.field) : parsed.error}
-          </p>
+          <FieldNotice state="failed">
+            <span role="alert">{formatError ? formatError(parsed.error, parsed.field) : parsed.error}</span>
+          </FieldNotice>
         ) : parsed.ok ? (
           <p aria-live="polite" className="flex items-start gap-1.5 py-1 text-sm text-foreground">
             <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <span data-slot="schedule-readback-text">{describe ? describe(parsed.schedule, expression) : describeCron(parsed.schedule)}</span>
+            {start !== undefined && <BlastRadiusChip tone={warnings.length ? "warning" : "passed"} label={`${count} runs`} />}
           </p>
         ) : null}
         <div aria-live="polite" className="grid gap-1.5 empty:hidden">
           {warnings.map((warning) => (
-            <p key={warning.id} data-warning-id={warning.id} className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-              <span className="flex h-6 shrink-0 items-center">
-                <TriangleAlert aria-hidden className="size-3.5" />
-              </span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="py-1">{formatWarning ? formatWarning(warning) : warning.message}</span>
-                {warning.fixes?.map((fix) => (
-                  <button
-                    key={fix.expression}
-                    type="button"
-                    onClick={() => {
-                      update(fix.expression)
-                      inputRef.current?.focus()
-                    }}
-                    aria-label={`${fix.label}: ${fix.expression}`}
-                    className={fixClass}
-                  >
-                    {fix.label}
-                  </button>
-                ))}
-              </span>
-            </p>
+            <FieldNotice
+              key={warning.id}
+              state="warning"
+              action={
+                warning.fixes?.length ? (
+                  <span className="flex flex-wrap gap-1">
+                    {warning.fixes.map((fix) => (
+                      <button
+                        key={fix.expression}
+                        type="button"
+                        onClick={() => {
+                          update(fix.expression)
+                          inputRef.current?.focus()
+                        }}
+                        aria-label={`${fix.label}: ${fix.expression}`}
+                        className={fixClass}
+                      >
+                        {fix.label}
+                      </button>
+                    ))}
+                  </span>
+                ) : undefined
+              }
+            >
+              <span data-warning-id={warning.id}>{formatWarning ? formatWarning(warning) : warning.message}</span>
+            </FieldNotice>
           ))}
         </div>
         {parsed.ok && start !== undefined && (

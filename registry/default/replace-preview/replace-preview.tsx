@@ -6,6 +6,7 @@ import * as React from "react"
 import { ALargeSmall, CaseSensitive, Replace, TriangleAlert, Undo2, WholeWord } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface ReplaceMatch {
   /** Offset of the match in the text. */
@@ -169,8 +170,10 @@ export function ReplacePreview({
     })
 
   return (
-    <div data-slot="replace-preview" className={cn("grid w-full max-w-md gap-3", className)} {...props}>
+    <div data-slot="replace-preview" data-ui-state={mapFieldState({ warning: partials.length > 0, passed: chosen.length > 0 && partials.length === 0 })} className={cn("grid w-full max-w-md gap-3", className)} {...props}>
       <style>{"@keyframes cui-replace-preview-in{from{opacity:0;transform:translateY(-3px)}}"}</style>
+      <RadiusDiff leftLabel={findLabel} rightLabel="Replacement" left={<span className="font-mono">{find || "—"}</span>} right={<span className="font-mono">{replace || "—"}</span>} />
+      <BlastRadiusChip tone={partials.length ? "warning" : chosen.length ? "passed" : "neutral"} label={`${chosen.length} of ${matches.length}`} />
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5 text-sm font-medium">
           {findLabel}

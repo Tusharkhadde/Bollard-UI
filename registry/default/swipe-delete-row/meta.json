@@ -19,8 +19,7 @@
     "Spring motion respects reduced motion"
   ],
   "dependencies": [
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "stops": "Swipe while scrolling deleted row",
   "mistakes": [
@@ -42,5 +41,8 @@
     "danger-zone",
     "messaging"
   ],
-  "fields": []
+  "fields": [],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ]
 }

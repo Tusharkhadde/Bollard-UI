@@ -22,6 +22,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Upload fails on GB vs GiB",
   "mistakes": [
     "file too large upload",

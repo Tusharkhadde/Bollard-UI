@@ -3,9 +3,10 @@
 // Bollard UI — leave-request-check · MIT licence · https://bollard-ui.vercel.app/components/leave-request-check
 
 import * as React from "react"
-import { CalendarDays, CircleCheck, Loader2, Scale, TriangleAlert, Users } from "lucide-react"
+import { CalendarDays, Loader2, Scale, Users } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkLeave, countLeave, type DayPart, type Holiday, type LeaveIssue, type LeavePolicy, type LeaveRequest, type TeamAbsence } from "./leave"
 
 export { checkLeave, countLeave, dayNumber, type DayPart, type Holiday, type LeaveCount, type LeaveDay, type LeaveIssue, type LeavePolicy, type LeaveRequest, type TeamAbsence } from "./leave"
@@ -53,6 +54,11 @@ export const LEAVE_REQUEST_MESSAGES = {
   submitAnyway: "Request anyway",
   submitted: "Sent for approval.",
   legend: "Day by day",
+  barCalendar: "Calendar",
+  barWorking: "Working",
+  barCharged: "Charged",
+  balanceAfter: "{left} days left after",
+  balanceShort: "{short} days unpaid",
   kinds: { leave: "leave", half: "half day", weekend: "weekend", holiday: "holiday", sandwich: "charged as leave" },
 }
 export type LeaveRequestMessages = typeof LEAVE_REQUEST_MESSAGES
@@ -118,6 +124,11 @@ export function LeaveRequestCheck({
   // Teammates being away is worth knowing, not worth a second press, unless it breaks the team's limit.
   const blocking = issues.filter((i) => !(i.kind === "team" && !i.overLimit))
   const nothingToRequest = !count || count.cost <= 0
+  const uiState = mapFieldState({
+    failed: issues.some((i) => i.kind === "invalid" || i.kind === "reversed"),
+    warning: blocking.length > 0,
+    passed: !!count && issues.length === 0,
+  })
 
   const date = (iso: string, weekday = true) => {
     const d = new Date(`${iso}T00:00:00Z`)
@@ -149,7 +160,7 @@ export function LeaveRequestCheck({
       type="button"
       data-fix
       onClick={() => { commit(patch); refocus() }}
-      className="inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
+      className={fieldFixClass}
     >
       {label}
     </button>
@@ -236,7 +247,8 @@ export function LeaveRequestCheck({
         value={req[which]}
         aria-invalid={issues.some((i) => i.kind === "invalid" || i.kind === "reversed") || undefined}
         onChange={(e) => commit(which === "start" && (!req.end || req.end === req.start) ? { start: e.target.value, end: e.target.value } : { [which]: e.target.value })}
-        className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
+        data-state={uiState === "failed" || uiState === "warning" ? uiState : undefined}
+        className={cn(fieldControlClass, "aria-invalid:border-red-500/70")}
       />
       {(which === "start" || !single) && partSelect(which === "start" ? "startPart" : "endPart")}
     </div>
@@ -251,7 +263,7 @@ export function LeaveRequestCheck({
   }
 
   return (
-    <div ref={rootRef} data-slot="leave-request-check" data-state={issues.length ? "warning" : count ? "ok" : "empty"} className={cn("grid w-full max-w-md gap-3 text-sm", className)} {...props}>
+    <div ref={rootRef} data-slot="leave-request-check" data-state={issues.length ? "warning" : count ? "ok" : "empty"} data-ui-state={uiState} className={cn("grid w-full max-w-md gap-3 text-sm", className)} {...props}>
       <div className="grid gap-3 min-[400px]:grid-cols-2">
         {dateField("start")}
         {dateField("end")}
@@ -278,27 +290,60 @@ export function LeaveRequestCheck({
             {fill(balance === undefined ? t.costNoBalance : t.cost, { cost: n(count.cost), balance: n(balance ?? 0) })}
             {count.back && <span className="font-normal text-muted-foreground"> · {fill(count.back.afternoon ? t.backAfternoon : t.back, { date: date(count.back.date) })}</span>}
           </p>
+          {(() => {
+            const top = Math.max(count.calendarDays, count.cost, balance ?? 0, 1)
+            const rows: [string, number, string][] = [
+              [t.barCalendar, count.calendarDays, "bg-muted-foreground/40"],
+              [t.barWorking, count.workingDays, "bg-primary/60"],
+              [t.barCharged, count.cost, count.cost > count.workingDays || (balance !== undefined && count.cost > balance) ? "bg-amber-500" : "bg-primary"],
+            ]
+            return (
+              <div data-leave-bars="" className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-x-2 gap-y-1 text-[11px]">
+                {rows.map(([label, v, bar]) => (
+                  <React.Fragment key={label}>
+                    <span className="text-muted-foreground">{label}</span>
+                    <span aria-hidden className="relative h-2 rounded-full bg-background">
+                      <span className={cn("absolute inset-y-0 left-0 rounded-full", bar)} style={{ width: `${(v / top) * 100}%` }} />
+                      {balance !== undefined && <span className="absolute -inset-y-0.5 w-0.5 bg-foreground/70" style={{ left: `calc(${(Math.max(0, balance) / top) * 100}% - 1px)` }} />}
+                    </span>
+                    <span className="font-mono tabular-nums">{n(v)}</span>
+                  </React.Fragment>
+                ))}
+              </div>
+            )
+          })()}
+          {balance !== undefined && (
+            <BlastRadiusChip
+              className="w-fit"
+              tone={count.cost > balance ? "failed" : "neutral"}
+              label={count.cost > balance ? fill(t.balanceShort, { short: n(count.cost - Math.max(0, balance)) }) : fill(t.balanceAfter, { left: n(balance - count.cost) })}
+            />
+          )}
         </section>
       )}
 
       {issues.length > 0 && (
-        <ul data-issues tabIndex={-1} className="grid gap-2 outline-none">
+        <ul data-issues tabIndex={-1} className="grid gap-1 outline-none">
           {issues.map((issue, i) => {
             const [text, fixes] = render(issue)
-            const Icon = issue.kind === "team" ? Users : issue.kind === "sandwich" || issue.kind.endsWith("Off") ? CalendarDays : TriangleAlert
+            const Icon = issue.kind === "team" ? Users : issue.kind === "sandwich" || issue.kind.endsWith("Off") ? CalendarDays : undefined
+            const quiet = issue.kind === "team" && !issue.overLimit
             return (
-              <li key={`${issue.kind}-${i}`} className={cn("flex gap-1.5 text-xs", issue.kind === "team" && !issue.overLimit ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400")}>
-                <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                <span className="min-w-0 space-y-1">
-                  <span className="block break-words">{text}</span>
-                  {fixes.length > 0 && <span className="flex flex-wrap gap-2">{fixes}</span>}
+              <li key={`${issue.kind}-${i}`}>
+                <FieldNotice
+                  state={issue.kind === "invalid" || issue.kind === "reversed" ? "failed" : "warning"}
+                  icon={Icon ? <Icon /> : undefined}
+                  action={fixes.length > 0 ? fixes : undefined}
+                  className={cn(quiet && "text-muted-foreground")}
+                >
+                  {text}
                   {issue.kind === "sandwich" && lawNote && (
-                    <span className="flex gap-1.5 text-muted-foreground">
+                    <span className="mt-1 flex gap-1.5 text-muted-foreground">
                       <Scale aria-hidden className="mt-0.5 size-3.5 shrink-0" />
                       <span className="min-w-0">{t.sandwichLaw}</span>
                     </span>
                   )}
-                </span>
+                </FieldNotice>
               </li>
             )
           })}
@@ -308,7 +353,7 @@ export function LeaveRequestCheck({
       {onSubmit && (
         <div className="flex flex-wrap items-center justify-end gap-3">
           {sentFor === key && !pending && (
-            <span className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400"><CircleCheck aria-hidden className="size-3.5" />{t.submitted}</span>
+            <FieldNotice state="passed">{t.submitted}</FieldNotice>
           )}
           <button
             ref={submitRef}

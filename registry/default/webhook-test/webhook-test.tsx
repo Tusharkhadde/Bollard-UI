@@ -6,6 +6,13 @@ import * as React from "react"
 import { CircleCheck, CircleX, LoaderCircle, Send, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkWebhookUrl, interpretResponse, statusText, type WebhookNote, type WebhookTestResponse } from "./webhook-rules"
 
 export { checkWebhookUrl, interpretResponse, isPrivateHost, statusText } from "./webhook-rules"
@@ -38,10 +45,8 @@ export interface WebhookTestProps extends Omit<React.ComponentProps<"input">, "v
   staleMessage?: string
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400 data-danger:border-red-500 dark:data-danger:border-red-400"
-const fixClass =
-  "inline-flex h-6 max-w-full items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = fieldControlClass
+const fixClass = fieldFixClass
 const tones = {
   ok: { text: "text-emerald-700 dark:text-emerald-400", bar: "bg-emerald-500", icon: CircleCheck },
   warning: { text: "text-amber-700 dark:text-amber-400", bar: "bg-amber-500", icon: TriangleAlert },
@@ -49,19 +54,19 @@ const tones = {
 }
 
 function Note({ note, onFix, fixLabel }: { note: WebhookNote; onFix: (url: string) => void; fixLabel: string }) {
-  const tone = tones[note.tone]
   return (
-    <p role={note.tone === "danger" ? "alert" : undefined} className={cn("flex gap-1.5", tone.text)}>
-      <span className="flex h-6 shrink-0 items-center"><tone.icon aria-hidden className="size-3.5" /></span>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="min-w-0 py-1 [overflow-wrap:anywhere]">{note.message}</span>
-        {note.fix ? (
+    <FieldNotice
+      state={note.tone === "danger" ? "failed" : note.tone === "ok" ? "passed" : "warning"}
+      action={
+        note.fix ? (
           <button type="button" onClick={() => onFix(note.fix!)} className={fixClass}>
             <span className="truncate">{fixLabel}</span>
           </button>
-        ) : null}
-      </span>
-    </p>
+        ) : undefined
+      }
+    >
+      {note.message}
+    </FieldNotice>
   )
 }
 
@@ -139,9 +144,15 @@ export function WebhookTest({
 
   const stale = result && url?.href !== result.url
   const done = result && !("failed" in result) ? result : null
+  const uiState = mapFieldState({
+    pending,
+    failed: worst === "danger" || (!!result && !pending && result.note.tone === "danger"),
+    warning: worst === "warning" || (!!result && !pending && result.note.tone === "warning"),
+    passed: !!done && done.note.tone === "ok" && !stale && notes.length === 0,
+  })
 
   return (
-    <div data-slot="webhook-test" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="webhook-test" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
       <div className="flex gap-2">
         <input
@@ -156,6 +167,7 @@ export function WebhookTest({
           aria-describedby={`${inputId}-status`}
           data-warning={worst === "warning" ? "" : undefined}
           data-danger={worst === "danger" ? "" : undefined}
+          data-state={uiState === "idle" ? undefined : uiState}
           className={fieldClass}
           {...props}
         />
@@ -170,6 +182,12 @@ export function WebhookTest({
         </button>
       </div>
       <div id={`${inputId}-status`} aria-live="polite" className="grid gap-1 text-xs">
+        {worst && (
+          <BlastRadiusChip
+            label={worst === "danger" ? "This URL never receives the event" : "The sender may drop or misread this"}
+            tone={worst === "danger" ? "failed" : "warning"}
+          />
+        )}
         {notes.map((note) => <Note key={note.message} note={note} onFix={update} fixLabel={note.fix?.startsWith("https:") ? "Use https" : useUrlLabel} />)}
         {pending || result ? (
           <div className={cn("mt-1.5 grid gap-1.5 rounded-md border bg-muted/30 p-2.5 transition-opacity", stale && "opacity-60")}>

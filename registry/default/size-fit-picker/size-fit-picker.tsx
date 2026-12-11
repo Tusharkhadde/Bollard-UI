@@ -3,9 +3,10 @@
 // Bollard UI — size-fit-picker · MIT licence · https://bollard-ui.vercel.app/components/size-fit-picker
 
 import * as React from "react"
-import { Ruler, TriangleAlert } from "lucide-react"
+import { Ruler } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, RadiusDiff, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { describeSize, findSize, findSizeTrap, MENS_SHOES, type SizeChart, type SizeRow, type SizeSystem } from "@/registry/default/size-fit-picker/sizes"
 
 export * from "@/registry/default/size-fit-picker/sizes"
@@ -64,8 +65,7 @@ export interface SizeFitPickerProps extends Omit<React.ComponentProps<"fieldset"
 
 const sizeClass =
   "relative flex min-h-11 flex-col items-center justify-center rounded-md border px-2 py-1 text-sm font-medium shadow-xs outline-none transition-[color,background-color,box-shadow] hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:line-through aria-disabled:hover:bg-transparent dark:bg-input/30 dark:aria-checked:bg-primary"
-const fixClass =
-  "inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 
 /**
  * A size picker that converts UK, US, EU and IN sizes live and keeps the pick when the
@@ -179,7 +179,7 @@ export function SizeFitPicker({
 
   return (
     // The legend sits in a flex row, which drops it as the fieldset's name in some browsers, so it is wired up explicitly.
-    <fieldset data-slot="size-fit-picker" className={cn("grid w-full min-w-0 max-w-sm gap-3", className)} aria-labelledby={`${id}-legend`} aria-describedby={`${id}-hint`} {...props}>
+    <fieldset data-slot="size-fit-picker" data-ui-state={mapFieldState({ warning: !!trap, passed: picked >= 0 && !trap })} className={cn("grid w-full min-w-0 max-w-sm gap-3", className)} aria-labelledby={`${id}-legend`} aria-describedby={`${id}-hint`} {...props}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <legend id={`${id}-legend`} className="float-left text-sm font-medium">{m.legend}</legend>
         <div ref={systemRef} role="radiogroup" aria-label={m.systemLabel} className="flex gap-0.5 rounded-md bg-muted p-0.5 text-xs">
@@ -226,17 +226,20 @@ export function SizeFitPicker({
           </p>
         )}
         {trap ? (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">
-                {m.trap(name(pickedRow, system), name(pickedRow, usual!.system), Math.abs(trap.meant - trap.picked), trap.picked < trap.meant, usualName)}
-              </span>
-              {inStock(chart.rows[fixRow]) && (
-                <button type="button" className={fixClass} onClick={() => choose(fixRow)}>{m.pick(name(chart.rows[fixRow], system))}</button>
-              )}
-            </span>
-          </p>
+          <>
+            <FieldNotice
+              state="warning"
+              action={inStock(chart.rows[fixRow]) ? <button type="button" className={fixClass} onClick={() => choose(fixRow)}>{m.pick(name(chart.rows[fixRow], system))}</button> : undefined}
+            >
+              {m.trap(name(pickedRow, system), name(pickedRow, usual!.system), Math.abs(trap.meant - trap.picked), trap.picked < trap.meant, usualName)}
+            </FieldNotice>
+            <RadiusDiff
+              leftLabel="Picked"
+              rightLabel="Usual chart"
+              left={<span className="font-mono">{name(pickedRow, system)}</span>}
+              right={<span className="font-mono">{name(pickedRow, usual!.system)}</span>}
+            />
+          </>
         ) : hint ? (
           <p className="py-1 text-muted-foreground">{hint}</p>
         ) : null}

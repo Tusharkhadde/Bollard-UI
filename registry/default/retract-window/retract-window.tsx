@@ -6,6 +6,7 @@ import * as React from "react"
 import { Eye, Info, LoaderCircle, MessageSquareX, Pencil, Smartphone, Trash2, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { formatLeft, RETRACT_POLICIES, retractState, type RetractPlatform, type RetractPolicy, type RetractRecipient } from "./policies"
 
 export * from "./policies"
@@ -205,11 +206,21 @@ export function RetractWindow({
   if (w && onUnsend && !unsendOpen && state !== "unsent") closedNotes.push(t.closed(policy.unsendLabel, fmt(w.unsend.closesAt)))
   const done = state === "unsent"
 
+  const uiState = mapFieldState({ passed: done, warning: !done })
   return (
     <div
       onFocus={() => (focusInside.current = true)}
       onBlur={(e) => e.relatedTarget && (focusInside.current = e.currentTarget.contains(e.relatedTarget as Node))}
-      data-slot="retract-window" data-state={done ? "unsent" : unsendOpen || editOpen ? "open" : "closed"} className={cn("grid w-full min-w-0 max-w-sm grid-cols-1 gap-2 text-sm", className)} {...props}>
+      data-slot="retract-window" data-ui-state={uiState} data-state={done ? "unsent" : unsendOpen || editOpen ? "open" : "closed"} className={cn("grid w-full min-w-0 max-w-sm grid-cols-1 gap-2 text-sm", className)} {...props}>
+      <div data-slot="retract-window-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · people who already saw it" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · this message" />
+          <BlastRadiusChip tone="warning" label="Time · the retract window" />
+        </div>
+        <ConsequenceSentence state="warning">After the window, you cannot take it back.</ConsequenceSentence>
+      </div>
       {children !== undefined && (
         <div className={cn("ml-auto max-w-[85%] rounded-2xl rounded-br-md px-3 py-2 break-words", done ? "border border-dashed text-muted-foreground line-through" : "bg-primary text-primary-foreground")}>
           {children}

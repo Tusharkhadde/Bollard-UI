@@ -3,9 +3,9 @@
 // Bollard UI — percent-input · MIT licence · https://bollard-ui.vercel.app/components/percent-input
 
 import * as React from "react"
-import { CircleAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type PercentUnit = "percent" | "bps"
 
@@ -87,15 +87,8 @@ export interface PercentInputProps
   decimalText?: (percent: string, decimal: string) => string
 }
 
-const fieldClass =
-  "flex h-9 w-full min-w-0 items-center rounded-md border bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400 data-error:border-destructive"
-const fixClass = (error: boolean) =>
-  cn(
-    "inline-flex h-6 items-center gap-1 rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    error
-      ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200"
-      : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200"
-  )
+const fieldClass = cn(fieldControlClass, "flex items-center focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50")
+const fixClass = (error: boolean) => cn(fieldFixClass, error && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")
 
 /**
  * A percent field that catches the two classic slips: 0.15 typed where 15% was
@@ -193,14 +186,15 @@ export function PercentInput({
     const lead = unit === "bps" ? `${shown} = ${withUnit(percent, "percent")}` : shown
     readback = base !== undefined ? `${lead} of ${money(base)} = ${money((base * percent) / 100)}` : decimalText(lead, number(percent / 100, 6))
   }
-  const Icon = error ? CircleAlert : TriangleAlert
+  const uiState = mapFieldState({ failed: !!error, warning: !!problem && !error, passed: percent !== null && !problem })
+  const ofAmount = percent !== null && !error && base !== undefined ? money((base * percent) / 100) : null
 
   return (
-    <div data-slot="percent-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="percent-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
-      <div data-warning={problem && !error ? "" : undefined} data-error={error ? "" : undefined} className={fieldClass}>
+      <div data-warning={problem && !error ? "" : undefined} data-error={error ? "" : undefined} data-state={uiState === "idle" ? undefined : uiState} className={fieldClass}>
         <input
           ref={inputRef}
           id={inputId}
@@ -233,28 +227,35 @@ export function PercentInput({
       </div>
       <div id={`${inputId}-status`} aria-live="polite" className="min-h-6 text-xs">
         {problem && (
-          <p role={error ? "alert" : undefined} className={cn("flex gap-1.5", error ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400")}>
-            <span className="flex h-6 shrink-0 items-center">
-              <Icon aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{message}</span>
-              {problem.fix !== undefined && (
+          <FieldNotice
+            state={error ? "failed" : "warning"}
+            action={
+              problem.fix !== undefined ? (
                 <button
                   type="button"
                   onClick={() => {
                     commit(String(problem.fix))
                     inputRef.current?.focus()
                   }}
-                  className={fixClass(error)}
+                  className={fixClass(!!error)}
                 >
                   {fixLabel(withUnit(problem.fix, unit))}
                 </button>
-              )}
-            </span>
-          </p>
+              ) : undefined
+            }
+          >
+            <span role={error ? "alert" : undefined}>{message}</span>
+          </FieldNotice>
         )}
-        {readback && <p className="py-1 text-muted-foreground tabular-nums">{readback}</p>}
+        {readback && (
+          <ConsequenceSentence state={problem && !error ? "warning" : "passed"}>
+            {readback}
+            {percent !== null && <BlastRadiusChip className="ml-1.5" tone={problem ? "warning" : "passed"} label={shown} />}
+          </ConsequenceSentence>
+        )}
+        {ofAmount && (
+          <RadiusDiff leftLabel="Rate" rightLabel="Comes to" left={<span className="font-mono tabular-nums">{shown}</span>} right={<span className="font-mono tabular-nums">{ofAmount}</span>} />
+        )}
       </div>
     </div>
   )

@@ -6,6 +6,14 @@ import * as React from "react"
 import { Globe, Layers, Network, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { analyzeCidr, formatAddress, formatSize, type ExistingRange } from "./cidr"
 
 export { analyzeCidr, formatAddress, formatSize, type CidrAnalysis, type CidrOverlap, type ExistingRange } from "./cidr"
@@ -15,10 +23,8 @@ const fill = (template: string, values: Record<string, string | number>) =>
 
 const NONE: ExistingRange[] = []
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400 data-danger:border-red-500 dark:data-danger:border-red-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-mono font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "font-mono aria-invalid:border-destructive")
+const fixClass = cn(fieldFixClass, "font-mono")
 
 export interface CidrInputProps extends Omit<React.ComponentProps<"input">, "value" | "defaultValue" | "onChange" | "type"> {
   /** Visible label. */
@@ -170,9 +176,14 @@ export function CidrInput({
     }
   }
   const setHostBits = ok && ok.hostBitsSet ? ok.address & ~ok.network : BigInt(0)
+  const uiState = mapFieldState({
+    failed: !!invalid || warnings.some((warning) => warning.danger),
+    warning: warnings.length > 0,
+    passed: !!ok && ready && warnings.length === 0,
+  })
 
   return (
-    <div data-slot="cidr-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="cidr-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
@@ -195,6 +206,7 @@ export function CidrInput({
         aria-describedby={`${inputId}-hint`}
         data-warning={warnings.length && !invalid ? "" : undefined}
         data-danger={warnings.some((w) => w.danger) ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         className={fieldClass}
         {...props}
       />
@@ -216,34 +228,33 @@ export function CidrInput({
       </div>
       <div id={`${inputId}-hint`} aria-live="polite" className="grid min-h-6 gap-1 text-xs">
         {ok && (
-          <p className="flex items-center gap-1.5 py-1 text-muted-foreground">
+          <p className="flex flex-wrap items-center gap-1.5 py-1 text-muted-foreground">
             <Network aria-hidden className="size-3.5 shrink-0" />
-            <span className="min-w-0 font-mono wrap-anywhere">{fill(rangeText, values)}</span>
+            <BlastRadiusChip label={fill(rangeText, values)} tone={ok.anywhere ? "failed" : warnings.length ? "warning" : "passed"} />
           </p>
         )}
-        {invalid && (
-          <p role="alert" className="flex items-center gap-1.5 py-1 text-destructive">
-            <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-            {invalid.error}
-          </p>
+        {ok?.hostBitsSet && (
+          <RadiusDiff leftLabel="Typed" rightLabel="Network" left={text} right={ok.canonical} />
         )}
-        {warnings.map(({ key, icon: Icon, text, danger, fixes }) => (
-          <p
+        {invalid && <FieldNotice state="failed">{invalid.error}</FieldNotice>}
+        {warnings.map(({ key, text, danger, fixes }) => (
+          <FieldNotice
             key={key}
-            className={cn("flex gap-1.5", danger ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400")}
+            state={danger ? "failed" : "warning"}
+            action={
+              fixes?.length ? (
+                <span className="flex flex-wrap gap-1">
+                  {fixes.map((fix) => (
+                    <button key={fix} type="button" onClick={() => apply(fix)} aria-label={`Use ${fix}`} className={fixClass}>
+                      {fix}
+                    </button>
+                  ))}
+                </span>
+              ) : undefined
+            }
           >
-            <span className="flex h-6 shrink-0 items-center">
-              <Icon aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{text}</span>
-              {fixes?.map((fix) => (
-                <button key={fix} type="button" onClick={() => apply(fix)} aria-label={`Use ${fix}`} className={fixClass}>
-                  {fix}
-                </button>
-              ))}
-            </span>
-          </p>
+            {text}
+          </FieldNotice>
         ))}
       </div>
     </div>

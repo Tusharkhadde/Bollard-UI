@@ -4,10 +4,10 @@
 
 import * as React from "react"
 import { addDays, differenceInCalendarDays, startOfWeek } from "date-fns"
-import { CalendarClock, CircleCheck, CreditCard, Info, Landmark, LoaderCircle, TriangleAlert } from "lucide-react"
-import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "motion/react"
+import { CalendarClock, CreditCard, Info, Landmark, LoaderCircle, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { cardLastDay, checkSchedule, dayKey, lateFeeCap, parseDay, type BnplCard, type BnplInstalment, type BnplLateFee, type BnplPlan, type BnplProblem, type BnplSource, type BnplValue } from "./bnpl"
 
@@ -44,6 +44,14 @@ export const BNPL_SCHEDULE_CHECK_MESSAGES = {
   movedAll: "Payments moved to payday.",
   switched: "Paying from {bank} now.",
   failed: "That didn't go through. Nothing was confirmed.",
+  radiusTotal: "{total} over {count} payment|{total} over {count} payments",
+  radiusDead: "{amount} after card expiry",
+  radiusFees: "up to {fees} late fees",
+  radiusPayday: "{amount} due before payday",
+  radiusStacked: "{plans} plans in one week",
+  atRisk: "{amount} of this plan would bounce off an expired card{fees}.",
+  atRiskFees: " and could add {fees} in late fees",
+  tight: "{amount} lands in the days before payday, when the account is lowest.",
 }
 
 export type BnplScheduleCheckMessages = typeof BNPL_SCHEDULE_CHECK_MESSAGES
@@ -59,8 +67,7 @@ function radioKeys<T>(e: React.KeyboardEvent<HTMLElement>, options: readonly T[]
   const group = e.currentTarget
   requestAnimationFrame(() => group.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus())
 }
-const fixClass =
-  "inline-flex min-h-6 max-w-full items-center py-0.5 text-left gap-1 rounded-md border border-amber-500/40 px-2 text-xs font-medium text-amber-900 outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
+const fixClass = cn(fieldFixClass, "h-auto min-h-7 max-w-full py-0.5 text-left")
 
 export interface BnplScheduleCheckProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
   /** The plan being offered, payment by payment. `payInN()` builds a pay-in-4. */
@@ -139,9 +146,6 @@ export function BnplScheduleCheck({
   const [pending, setPending] = React.useState(false)
   const [status, setStatus] = React.useState("")
   const rootRef = React.useRef<HTMLDivElement>(null)
-  const id = React.useId()
-  const reduce = useReducedMotion()
-  const shake = useAnimationControls()
 
   const problems = checkSchedule(plan, value, { others, paydays, card, payGapDays, maxShiftDays, firstPaidNow })
   const cardIssue = problems.find((p): p is Extract<BnplProblem, { kind: "cardExpires" }> => p.kind === "cardExpires")
@@ -189,7 +193,6 @@ export function BnplScheduleCheck({
     if (pending) return
     if (cardIssue && !armed) {
       setArmed(true)
-      if (!reduce) shake.start({ x: [0, -6, 6, -4, 4, 0], transition: { duration: 0.35 } })
       return
     }
     setPending(true)
@@ -228,12 +231,31 @@ export function BnplScheduleCheck({
   const issue = (i: number) => !!cardIssue?.indexes.includes(i)
   const amounts = new Set(plan.map((p) => p.amount))
   const ok = !cardIssue && payday.length === 0 && plan.length > 0
+  const sumAt = (idx: number[]) => idx.reduce((s, i) => s + (Number(plan[i]?.amount) || 0), 0)
+  const deadAmount = cardIssue ? sumAt(cardIssue.indexes) : 0
+  const deadFees = cardIssue && fee.per > 0 ? Math.min(fee.max, fee.per * cardIssue.indexes.length) : 0
+  const paydayAmount = sumAt(payday.map((p) => p.index))
 
   return (
     <div ref={rootRef} data-slot="bnpl-schedule-check" className={cn("w-full min-w-0 max-w-md space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="font-medium">{fill(t.heading, { count: plan.length })}</h3>
         <span className="text-xs text-muted-foreground tabular-nums">{money(total)}</span>
+      </div>
+
+      <div data-slot="bnpl-schedule-check-radius" className="space-y-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label={fill(t.radiusTotal, { total: money(total), count: plan.length })} />
+          {cardIssue && <BlastRadiusChip tone="failed" label={fill(t.radiusDead, { amount: money(deadAmount) })} />}
+          {deadFees > 0 && <BlastRadiusChip tone="failed" label={fill(t.radiusFees, { fees: money(deadFees) })} />}
+          {payday.length > 0 && <BlastRadiusChip label={fill(t.radiusPayday, { amount: money(paydayAmount) })} />}
+          {stacked && <BlastRadiusChip label={fill(t.radiusStacked, { plans: stacked.plans })} />}
+        </div>
+        {cardIssue ? (
+          <ConsequenceSentence state="failed">{fill(t.atRisk, { amount: money(deadAmount), fees: deadFees > 0 ? fill(t.atRiskFees, { fees: money(deadFees) }) : "" })}</ConsequenceSentence>
+        ) : payday.length > 0 ? (
+          <ConsequenceSentence>{fill(t.tight, { amount: money(paydayAmount) })}</ConsequenceSentence>
+        ) : null}
       </div>
 
       {weeks.length > 0 && (
@@ -255,14 +277,12 @@ export function BnplScheduleCheck({
                       <span className={cn("tabular-nums leading-none", showMonth && "font-medium text-foreground")}>{showMonth ? dayText(k, { day: "numeric", month: "short" }) : d.getDate()}</span>
                       <div className="mt-0.5 flex h-5 items-center gap-0.5">
                         {(mine.get(k) ?? []).map((i) => (
-                          <motion.span
+                          <span
                             key={i}
-                            layoutId={`${id}-p${i}`}
-                            transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 30 }}
                             className={cn("grid size-5 place-items-center rounded-full text-[10px] font-semibold", issue(i) ? "bg-red-600 text-white" : lineFor(i) ? "bg-amber-500 text-white" : "bg-primary text-primary-foreground")}
                           >
                             {i + 1}
-                          </motion.span>
+                          </span>
                         ))}
                         {Array.from({ length: Math.min(3, otherByDay.get(k) ?? 0) }, (_, j) => <span key={j} className="size-1.5 rounded-full bg-muted-foreground/60" />)}
                       </div>
@@ -282,25 +302,25 @@ export function BnplScheduleCheck({
         </div>
       )}
 
-      <AnimatePresence initial={false}>
-        {cardIssue && card && (
-          <motion.div key="card" role="alert" initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} transition={{ duration: 0.22 }} className="overflow-hidden">
-            <div className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-800 dark:text-red-300">
-              <CreditCard aria-hidden className="size-4 shrink-0" />
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="min-w-0 flex-1 basis-40">
-                {fill(fee.per > 0 ? t.cardExpires : t.cardExpiresNoFee, { count: cardIssue.indexes.length, card: card.label, month: dayText(cardIssue.expiresOn, { month: "long", year: "numeric" }), list: cardIssue.indexes.map((i) => i + 1).join(", "), fees: money(Math.min(fee.max, fee.per * cardIssue.indexes.length)) })}
-              </span>
-              <button type="button" data-fix="card" onClick={() => setSource("bank")} className={fixClass}>
-                <Landmark aria-hidden className="size-3" />
-                {fill(t.payFromBank, { bank: bankLabel })}
-              </button>
-              {onUpdateCard && <button type="button" onClick={onUpdateCard} className={fixClass}>{t.updateCard}</button>}
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {cardIssue && card && (
+        <div role="alert" className="rounded-lg bg-red-500/5 px-3 py-2">
+          <FieldNotice
+            state="failed"
+            icon={<CreditCard />}
+            action={
+              <>
+                <button type="button" data-fix="card" onClick={() => setSource("bank")} className={fixClass}>
+                  <Landmark aria-hidden className="size-3" />
+                  {fill(t.payFromBank, { bank: bankLabel })}
+                </button>
+                {onUpdateCard && <button type="button" onClick={onUpdateCard} className={fixClass}>{t.updateCard}</button>}
+              </>
+            }
+          >
+            {fill(fee.per > 0 ? t.cardExpires : t.cardExpiresNoFee, { count: cardIssue.indexes.length, card: card.label, month: dayText(cardIssue.expiresOn, { month: "long", year: "numeric" }), list: cardIssue.indexes.map((i) => i + 1).join(", "), fees: money(Math.min(fee.max, fee.per * cardIssue.indexes.length)) })}
+          </FieldNotice>
+        </div>
+      )}
 
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -336,10 +356,9 @@ export function BnplScheduleCheck({
       </div>
 
       {stacked && (
-        <p className="flex gap-1.5 text-xs text-muted-foreground">
-          <Info aria-hidden className="mt-px size-3.5 shrink-0" />
-          <span>{fill(t.stacked, { plans: stacked.plans, date: dayText(dates[stacked.worst.index], { day: "numeric", month: "short" }), total: money(stacked.worst.total), names: [...new Set(stacked.worst.others.map((o) => o.name))].join(", ") })}</span>
-        </p>
+        <FieldNotice state="warning" icon={<Info />}>
+          {fill(t.stacked, { plans: stacked.plans, date: dayText(dates[stacked.worst.index], { day: "numeric", month: "short" }), total: money(stacked.worst.total), names: [...new Set(stacked.worst.others.map((o) => o.name))].join(", ") })}
+        </FieldNotice>
       )}
       {lateFee && fee.per > 0 && (
         <p className="text-xs text-muted-foreground">{Number.isFinite(fee.max) ? fill(t.lateFee, { per: money(fee.per), max: money(fee.max) }) : fill(t.lateFeeNoCap, { per: money(fee.per) })}</p>
@@ -349,7 +368,7 @@ export function BnplScheduleCheck({
         <div role="radiogroup" aria-label={t.source} onKeyDown={(e) => radioKeys(e, ["card", "bank"] as const, value.source, (s) => value.source !== s && setSource(s))} className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-xs">
           {(["card", "bank"] as const).map((s) => (
             <button key={s} type="button" role="radio" aria-checked={value.source === s} tabIndex={value.source === s ? 0 : -1} onClick={() => value.source !== s && setSource(s)} className="relative inline-flex min-w-0 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-muted-foreground outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-checked:text-foreground">
-              {value.source === s && <motion.span layoutId={`${id}-src`} transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 38 }} className="absolute inset-0 rounded-md bg-background shadow-xs" />}
+              {value.source === s && <span className="absolute inset-0 rounded-md bg-background shadow-xs" />}
               {s === "card" ? <CreditCard aria-hidden className="relative size-3.5 shrink-0" /> : <Landmark aria-hidden className="relative size-3.5 shrink-0" />}
               <span className={cn("relative min-w-0 text-left leading-tight", s === "card" ? "whitespace-nowrap" : "break-words")}>{s === "card" ? card.label : bankLabel.charAt(0).toUpperCase() + bankLabel.slice(1)}</span>
             </button>
@@ -357,18 +376,12 @@ export function BnplScheduleCheck({
         </div>
       )}
 
-      {ok && (
-        <p className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
-          <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-          {t.allClear}
-        </p>
-      )}
+      {ok && <FieldNotice state="passed">{t.allClear}</FieldNotice>}
 
       {onConfirm && (
-        <motion.button
+        <button
           type="button"
           data-confirm
-          animate={shake}
           onClick={confirm}
           disabled={pending || plan.length === 0}
           aria-busy={pending || undefined}
@@ -376,7 +389,7 @@ export function BnplScheduleCheck({
         >
           {pending ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : armed ? <TriangleAlert aria-hidden className="size-4" /> : null}
           {pending ? t.confirming : armed ? t.confirmAnyway : amounts.size === 1 ? fill(t.confirm, { count: plan.length, amount: money(plan[0]?.amount ?? 0) }) : fill(t.confirmMixed, { amount: money(total) })}
-        </motion.button>
+        </button>
       )}
       <span role="status" className="sr-only">{status}</span>
     </div>

@@ -45,6 +45,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Stranded at a layover without a visa",
   "mistakes": [
     "layover needs transit visa",

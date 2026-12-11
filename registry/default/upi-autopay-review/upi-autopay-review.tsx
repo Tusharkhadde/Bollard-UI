@@ -6,6 +6,7 @@ import * as React from "react"
 import { CalendarClock, ChevronDown, Loader2, Repeat, ShieldAlert, Store, Wallet } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, RadiusDiff, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { endAfter, pinFreeLimit, reviewMandate, suggestedCap, toTime, worstCaseYear, type AutopayIssue, type Mandate, type MandateFrequency, type MandatePlan } from "./autopay"
 
 export { CYCLES_PER_YEAR, endAfter, pinFreeLimit, reviewMandate, suggestedCap, toTime, worstCaseYear, type AutopayIssue, type Mandate, type MandateCategory, type MandateFrequency, type MandatePlan } from "./autopay"
@@ -52,6 +53,15 @@ export const UPI_AUTOPAY_MESSAGES = {
   approve: "Approve",
   approveAnyway: "Approve anyway",
   decline: "Decline",
+  youBought: "What you signed up for",
+  mandateAllows: "What this mandate allows",
+  perYear: "Up to {amount} a year",
+  lifetime: "Up to {amount} in total",
+  uncapped: "No yearly ceiling",
+  openEnded: "Open-ended",
+  wrongMerchant: "Different merchant",
+  consequence: "{merchant} can take up to {amount} a year from your account without asking you again.",
+  consequenceOpen: "{merchant} can debit up to {cap} on any day, as often as it asks, without asking you again.",
 }
 
 export type UpiAutopayMessages = typeof UPI_AUTOPAY_MESSAGES
@@ -59,8 +69,7 @@ export type UpiAutopayMessages = typeof UPI_AUTOPAY_MESSAGES
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
 
-const fixClass =
-  "inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-500/10 disabled:opacity-60 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = cn(fieldFixClass, "disabled:opacity-60")
 const buttonClass = "inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60"
 
 export interface UpiAutopayReviewProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
@@ -135,6 +144,10 @@ export function UpiAutopayReview({
   const end = toTime(mandate.end)
   const yearly = worstCaseYear(mandate)
   const limit = pinFreeLimit(mandate.category)
+  const openEnded = issues.some((i) => i.kind === "noEnd")
+  const lifetime = yearly !== null && !openEnded && end != null && start != null && end > start ? Math.round(yearly * ((end - start) / (365.25 * 864e5))) : null
+  const capIssue = issues.find((i): i is Extract<AutopayIssue, { kind: "capHigh" }> => i.kind === "capHigh")
+  const merchantIssue = issues.some((i) => i.kind === "merchant")
 
   const describe = (issue: AutopayIssue) => {
     switch (issue.kind) {
@@ -232,16 +245,57 @@ export function UpiAutopayReview({
         </div>
       </dl>
 
+      <div data-slot="upi-autopay-review-radius" className="space-y-2">
+        <div className="flex flex-wrap gap-1.5">
+          {yearly === null ? <BlastRadiusChip tone="failed" label={t.uncapped} /> : <BlastRadiusChip tone={capIssue ? "failed" : "neutral"} label={fill(t.perYear, { amount: money(yearly) })} />}
+          {lifetime !== null && <BlastRadiusChip tone="neutral" label={fill(t.lifetime, { amount: money(lifetime) })} />}
+          {openEnded && <BlastRadiusChip label={t.openEnded} />}
+          {merchantIssue && <BlastRadiusChip tone="failed" label={t.wrongMerchant} />}
+        </div>
+        {plan && Number.isFinite(plan.price) && (warnings.length > 0 || merchantIssue) && (
+          <RadiusDiff
+            leftLabel={t.youBought}
+            rightLabel={t.mandateAllows}
+            left={
+              <>
+                {plan.name && <span className="block font-medium">{plan.name}</span>}
+                {money(plan.price)}
+                {plan.frequency && ` · ${freq(plan.frequency).toLowerCase()}`}
+                {plan.merchant && <span className="block text-muted-foreground">{plan.merchant}</span>}
+              </>
+            }
+            right={
+              <>
+                {fill(mandate.amountRule === "fixed" ? t.exactly : t.upTo, { cap: money(Math.max(0, Number(mandate.maxAmount) || 0)) })} · {freq(mandate.frequency).toLowerCase()}
+                <span className="block">{openEnded ? t.untilCancel : end != null ? day(end) : t.untilCancel}</span>
+                <span className="block text-muted-foreground">{mandate.merchant}</span>
+              </>
+            }
+          />
+        )}
+        {warnings.length > 0 && (
+          <ConsequenceSentence state={danger || capIssue ? "failed" : "warning"}>
+            {yearly === null
+              ? fill(t.consequenceOpen, { merchant: mandate.merchant, cap: money(Math.max(0, Number(mandate.maxAmount) || 0)) })
+              : fill(t.consequence, { merchant: mandate.merchant, amount: money(yearly) })}
+          </ConsequenceSentence>
+        )}
+      </div>
+
       {issues.length > 0 && (
-        <div className={cn("space-y-2 rounded-md border p-3", warnings.length ? tone : "border-border text-muted-foreground")}>
+        <div className={cn("space-y-1 rounded-md border p-3", warnings.length ? tone : "border-border text-muted-foreground")}>
           {warnings.length > 0 && <p id={`${id}-summary`} className="flex items-center gap-1.5 font-medium"><ShieldAlert aria-hidden className="size-4 shrink-0" />{t.summaryIssues}</p>}
-          <ul className="space-y-2 text-xs">
+          <ul className="space-y-0.5">
             {issues.map((issue) => {
               const fix = fixFor(issue)
               return (
-                <li key={issue.kind} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span id={`${id}-${issue.kind}`} className="min-w-0 flex-1 basis-56 break-words">{describe(issue)}</span>
-                  {fix && <button type="button" data-fix onClick={fix.run} disabled={pending} aria-describedby={`${id}-${issue.kind}`} className={fixClass}>{fix.label}</button>}
+                <li key={issue.kind}>
+                  <FieldNotice
+                    state={issue.kind === "merchant" || issue.kind === "badDates" ? "failed" : "warning"}
+                    action={fix ? <button type="button" data-fix onClick={fix.run} disabled={pending} aria-describedby={`${id}-${issue.kind}`} className={fixClass}>{fix.label}</button> : undefined}
+                  >
+                    <span id={`${id}-${issue.kind}`}>{describe(issue)}</span>
+                  </FieldNotice>
                 </li>
               )
             })}

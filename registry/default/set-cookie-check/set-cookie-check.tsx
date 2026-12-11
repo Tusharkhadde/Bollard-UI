@@ -3,10 +3,11 @@
 // Bollard UI — set-cookie-check · MIT licence · https://bollard-ui.vercel.app/components/set-cookie-check
 
 import * as React from "react"
-import { CircleAlert, CircleCheck, Cookie, Info, TriangleAlert, WandSparkles } from "lucide-react"
+import { Cookie, Info, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { applyCookieEdits, checkCookies, formatLifetime, parseCookies, readCookie, type CookieIssue, type CookieReadback } from "@/registry/default/set-cookie-check/set-cookie"
+import { BlastRadiusChip, FieldNotice, IrreversibilityMeter, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export { applyCookieEdits, checkCookies, COOKIE_AGE_LIMIT, formatLifetime, parseCookieDate, parseCookieLine, parseCookies, readCookie, splitFoldedSetCookie, type CookieAttr, type CookieContext, type CookieEdit, type CookieIssue, type CookieIssueKind, type CookieReadback, type ParsedCookie } from "@/registry/default/set-cookie-check/set-cookie"
 
@@ -102,13 +103,12 @@ export const SET_COOKIE_CHECK_MESSAGES = {
 export type SetCookieCheckMessages = typeof SET_COOKIE_CHECK_MESSAGES
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-const tones = { error: "text-red-700 dark:text-red-400", warning: "text-amber-700 dark:text-amber-400", info: "text-muted-foreground" }
-const icons = { error: CircleAlert, warning: TriangleAlert, info: Info }
 const fixClass = (error: boolean) =>
-  cn(
-    "inline-flex min-h-6 max-w-full items-center gap-1 rounded-md border px-2 text-left font-medium [overflow-wrap:anywhere] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    error ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
-  )
+  cn(fieldFixClass, "h-auto min-h-7 max-w-full text-left [overflow-wrap:anywhere]", error && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")
+const COOKIE_RADIUS: Partial<Record<CookieIssue["kind"], number>> = {
+  "samesite-none-insecure": 0.95, "host-prefix": 0.9, "secure-prefix": 0.85, "domain-parent": 0.8,
+  "domain-public-suffix": 0.85, "session-no-httponly": 0.75, "session-no-secure": 0.7, "too-big": 0.4, capped: 0.3,
+}
 
 /** Announces `text` only after typing settles, so screen readers don't chatter on every keystroke. */
 function useSettled(text: string, delay = 900) {
@@ -189,6 +189,8 @@ export function SetCookieCheck({
   const fixable = counted.filter((issue) => issue.fix)
   const summary = !text.trim() ? "" : counted.length ? fill(t.problems, { errors, warnings: counted.length - errors }) : t.clean
   const announced = useSettled(summary)
+  const uiState = mapFieldState({ failed: errors > 0, warning: counted.length > errors, passed: !!text.trim() && cookies.length > 0 && counted.length === 0 })
+  const radius = counted.reduce((max, issue) => Math.max(max, COOKIE_RADIUS[issue.kind] ?? (issue.severity === "error" ? 0.65 : 0.35)), 0)
   const kinds = (line: number) => new Set(issues.filter((issue) => issue.line === line && issue.severity !== "info").map((issue) => issue.kind))
 
   const update = (next: string) => {
@@ -242,12 +244,12 @@ export function SetCookieCheck({
   }
 
   return (
-    <div data-slot="set-cookie-check" className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    <div data-slot="set-cookie-check" data-ui-state={uiState} className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <label htmlFor={inputId} className="font-mono font-medium">
           {t.label}
         </label>
-        {host && <span className="rounded-md border px-1.5 py-0.5 font-mono text-xs text-muted-foreground">{fill(t.from, { host })}</span>}
+        {host && <BlastRadiusChip tone="neutral" label={fill(t.from, { host })} />}
       </div>
       <textarea
         ref={textarea}
@@ -261,19 +263,15 @@ export function SetCookieCheck({
         placeholder={t.placeholder}
         aria-invalid={errors > 0 || undefined}
         aria-describedby={[describedBy, `${inputId}-status`].filter(Boolean).join(" ")}
-        className="w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-base leading-5 break-all shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-xs dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto resize-y py-2 font-mono leading-5 break-all md:text-xs")}
         {...props}
       />
       <span role="status" className="sr-only">
         {announced}
       </span>
       <div id={`${inputId}-status`} className="mt-1.5 flex min-h-6 flex-wrap items-center justify-between gap-2 text-xs empty:hidden">
-        {summary && (
-          <span className={cn("flex items-center gap-1.5", counted.length ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
-            {counted.length ? <TriangleAlert aria-hidden className="size-3.5 text-amber-600 dark:text-amber-400" /> : <CircleCheck aria-hidden className="size-3.5" />}
-            {summary}
-          </span>
-        )}
+        {summary && <BlastRadiusChip tone={errors ? "failed" : counted.length ? "warning" : "passed"} label={summary} />}
         {fixable.length > 1 && (
           <button type="button" onClick={fixAll} className={fixClass(false)}>
             <WandSparkles aria-hidden className="size-3.5" />
@@ -281,6 +279,7 @@ export function SetCookieCheck({
           </button>
         )}
       </div>
+      {counted.length > 0 && <IrreversibilityMeter value={radius} label="How widely a leaked cookie reaches" />}
       <div ref={list} className="grid gap-2">
         {cookies.map(({ cookie, read }) => {
           const own = issues.filter((issue) => issue.line === cookie.line)
@@ -293,31 +292,36 @@ export function SetCookieCheck({
               </h3>
               <ul className="flex flex-wrap gap-1.5">
                 {facts(read, cookie.line).map((fact) => (
-                  <li key={fact.text} className={cn("rounded-md border px-1.5 py-0.5", fact.bad ? "border-red-500/40 bg-red-500/5 text-red-700 dark:text-red-300" : "bg-muted/40 text-muted-foreground")}>
-                    {fact.text}
+                  <li key={fact.text}>
+                    <BlastRadiusChip tone={fact.bad ? "failed" : "neutral"} label={fact.text} />
                   </li>
                 ))}
               </ul>
               {own.length > 0 && (
                 <ul className="grid gap-1.5">
                   {own.map((issue) => {
-                    const Icon = icons[issue.severity]
                     const [from, to] = (issue.detail ?? "").split("→")
                     const fixKey = `fix-${issue.kind}${issue.kind === "expires-invalid" && issue.fix?.[0]?.op === "remove" ? "-remove" : ""}` as keyof SetCookieCheckMessages
-                    const action = fill(t[fixKey] ?? "", { to: to ?? "" })
+                    const actionLabel = fill(t[fixKey] ?? "", { to: to ?? "" })
+                    const action = issue.fix ? (
+                      <button type="button" data-fix="" aria-label={`${actionLabel}: ${name}`} onClick={(event) => fix(issue, event.currentTarget)} className={fixClass(issue.severity === "error")}>
+                        {actionLabel}
+                      </button>
+                    ) : undefined
+                    const body = fill(t[issue.kind], { detail: issue.detail ?? "", from, to: to ?? "" })
                     return (
-                      <li key={`${issue.kind}-${issue.detail ?? ""}`} className={cn("flex gap-1.5", tones[issue.severity])}>
-                        <span className="flex h-6 shrink-0 items-center">
-                          <Icon aria-hidden className="size-3.5" />
-                        </span>
-                        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="py-1 [overflow-wrap:anywhere]">{fill(t[issue.kind], { detail: issue.detail ?? "", from, to: to ?? "" })}</span>
-                          {issue.fix && (
-                            <button type="button" data-fix="" aria-label={`${action}: ${name}`} onClick={(event) => fix(issue, event.currentTarget)} className={fixClass(issue.severity === "error")}>
-                              {action}
-                            </button>
-                          )}
-                        </span>
+                      <li key={`${issue.kind}-${issue.detail ?? ""}`}>
+                        {issue.severity === "info" ? (
+                          <div className="flex items-start gap-2.5 py-1 text-muted-foreground">
+                            <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{body}</span>
+                            {action}
+                          </div>
+                        ) : (
+                          <FieldNotice state={issue.severity === "error" ? "failed" : "warning"} action={action}>
+                            {body}
+                          </FieldNotice>
+                        )}
                       </li>
                     )
                   })}

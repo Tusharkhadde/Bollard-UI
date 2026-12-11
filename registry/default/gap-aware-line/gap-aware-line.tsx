@@ -6,6 +6,7 @@ import * as React from "react"
 import { ChartLine, Table2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type GapAwareDatum = {
   /** X label, e.g. "4 Oct". */
@@ -74,6 +75,8 @@ export interface GapAwareLineProps extends Omit<React.ComponentProps<"figure">, 
   valueHeader?: string
   /** Table header for the note column. */
   noteHeader?: string
+  /** Chip naming how many readings are real measurements, with {pct}. */
+  coverageText?: string
 }
 
 /**
@@ -88,7 +91,7 @@ export function GapAwareLine({
   gapText = "No data · {from}", gapRangeText = "No data · {from} – {to} ({count} readings)",
   summaryText = "{gaps} · {estimated}. Breaks are missing data, not zero.",
   noDataLabel = "No data", estimatedLabel = "Estimated", showTableLabel = "Table", showChartLabel = "Chart",
-  valueHeader = "Value", noteHeader = "Note",
+  valueHeader = "Value", noteHeader = "Note", coverageText = "{pct} measured",
   className, ...props
 }: GapAwareLineProps) {
   const [width, setWidth] = React.useState(320)
@@ -159,10 +162,13 @@ export function GapAwareLine({
     estimated: `${estimates} estimated`,
   })
   const every = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(width / 56))))
+  const missing = data.length - measured.length
+  const coverage = data.length ? Math.round(((data.length - missing - estimates) / data.length) * 100) : 100
+  const uiState = mapFieldState({ warning: gaps.length > 0 || estimates > 0, passed: data.length > 0 && gaps.length === 0 && estimates === 0 })
   const toggle = "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
   return (
-    <figure data-slot="gap-aware-line" data-variant={variant} className={cn("grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-2", !spark && "max-w-md rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
+    <figure data-slot="gap-aware-line" data-variant={variant} data-ui-state={uiState} className={cn("grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-2", !spark && "max-w-md rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
       <style>{"@keyframes cui-gap-aware-line-reveal{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}"}</style>
       <figcaption className={cn("flex items-center justify-between gap-2", spark && "sr-only")}>
         <span className="text-sm font-medium">{label}</span>
@@ -244,7 +250,35 @@ export function GapAwareLine({
         </div>
       )}
 
-      {!spark && !table && <p className="text-xs text-muted-foreground">{summary}</p>}
+      {!spark && data.length > 0 && (
+        <div aria-hidden data-coverage-strip="" className="flex h-2 gap-px overflow-hidden rounded-sm">
+          {data.map((d, i) => (
+            <span
+              key={i}
+              title={describe(i)}
+              className={cn(
+                "flex-1",
+                d.value === null
+                  ? "bg-[repeating-linear-gradient(45deg,var(--color-amber-500)_0_2px,transparent_2px_4px)] opacity-70"
+                  : d.estimated
+                    ? "border border-dashed border-primary/70 bg-transparent"
+                    : "bg-primary/80",
+                active === i && "ring-1 ring-foreground",
+              )}
+            />
+          ))}
+        </div>
+      )}
+
+      {!spark && !table && (
+        <FieldNotice
+          state={uiState === "passed" ? "passed" : "warning"}
+          action={<BlastRadiusChip tone={uiState === "passed" ? "passed" : "warning"} label={fill(coverageText, { pct: `${coverage}%` })} />}
+          className="text-muted-foreground"
+        >
+          {summary}
+        </FieldNotice>
+      )}
 
       <table className={cn("w-full text-left text-xs tabular-nums", !table && "sr-only")}>
         <caption className="sr-only">{label}</caption>

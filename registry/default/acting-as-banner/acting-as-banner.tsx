@@ -6,6 +6,7 @@ import * as React from "react"
 import { Clock, LoaderCircle, Undo2, UserCog } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -131,6 +132,7 @@ export function ActingAsBanner({
   const minutes = useMinutesLeft(expiresAt, onExpire)
   const tone = tones.warning
   const backLabel = switchBackLabel ?? (actor ? `Switch back to ${actor.split(/[\s@]/)[0]}` : "Switch back")
+  const uiState = mapFieldState({ pending: leaving, failed: failed || minutes === 0, warning: true })
 
   const switchBack = async () => {
     setLeaving(true)
@@ -149,6 +151,7 @@ export function ActingAsBanner({
       data-slot="acting-as-banner"
       role="region"
       aria-label={`${actingLabel} ${subject.name}${org ? `, ${org}` : ""}`}
+      data-ui-state={uiState}
       className={cn(bar, "z-40 w-full border-b px-4", tone.surface, sticky && "sticky top-0", className)}
       {...props}
     >
@@ -181,6 +184,17 @@ export function ActingAsBanner({
               {switchBackErrorText}
             </p>
           )}
+          <div data-slot="acting-as-banner-radius" className="mt-1.5 grid gap-1">
+            <div className="flex flex-wrap gap-1.5">
+              <BlastRadiusChip tone="warning" label={`People · ${subject.name}${actor ? `, signed in as ${actor}` : ""}`} />
+              <BlastRadiusChip tone="neutral" label="Money · their account, not yours" />
+              <BlastRadiusChip tone="neutral" label={`Env · ${org ?? "this workspace"}`} />
+              <BlastRadiusChip tone={minutes === 0 ? "failed" : "neutral"} label={minutes === undefined ? "Time · session open" : minutes > 0 ? `Time · ${minutes} min left` : "Time · expired"} />
+            </div>
+            <ConsequenceSentence state={minutes === 0 || failed ? "failed" : "warning"}>
+              Actions here apply to {subject.name}{org ? ` in ${org}` : ""}.
+            </ConsequenceSentence>
+          </div>
         </div>
       </div>
       <button type="button" onClick={() => void switchBack()} disabled={leaving} className={cn(action, tone.solid)}>

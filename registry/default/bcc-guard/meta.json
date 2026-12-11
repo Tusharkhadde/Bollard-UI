@@ -21,7 +21,6 @@
   ],
   "dependencies": [
     "lucide-react",
-    "motion",
     "@number-flow/react"
   ],
   "stops": "Recipients see each other's addresses",
@@ -49,5 +48,8 @@
   ],
   "fields": [
     "email"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

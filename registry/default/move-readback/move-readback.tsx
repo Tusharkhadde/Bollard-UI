@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArrowRight, ChevronRight, Eye, EyeOff, FolderInput, Link2, Link2Off, LoaderCircle, Settings2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface MoveLocation {
   /** Path segments from the root, e.g. ["Acme", "Marketing", "Public"]. */
@@ -205,10 +206,11 @@ export function MoveReadback({
   const warnIcon = "mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
 
   return (
-    <form data-slot="move-readback" aria-labelledby={`${titleId}`} onSubmit={submit} className={cn("w-full max-w-lg space-y-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5", className)} {...props}>
+    <form data-slot="move-readback" data-ui-state={mapFieldState({ pending, failed: impact.gained > 0, warning: impact.lost > 0 })} aria-labelledby={`${titleId}`} onSubmit={submit} className={cn("w-full max-w-lg space-y-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5", className)} {...props}>
       <h3 id={titleId} className="font-medium break-words">
         {t.title(what)}
       </h3>
+      <BlastRadiusChip tone={impact.gained > 0 ? "failed" : impact.lost > 0 ? "warning" : "neutral"} label={what} />
       <div className="grid gap-2 text-sm">
         <div className="flex items-start gap-2">
           <span className="w-10 shrink-0 pt-px text-xs text-muted-foreground">{t.from}</span>

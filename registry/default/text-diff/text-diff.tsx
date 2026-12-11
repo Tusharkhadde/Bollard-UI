@@ -3,9 +3,10 @@
 // Bollard UI — text-diff · MIT licence · https://bollard-ui.vercel.app/components/text-diff
 
 import * as React from "react"
-import { EyeOff, Hash } from "lucide-react"
+import { EyeOff } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type DiffPart = { type: "equal" | "insert" | "delete"; value: string }
 
@@ -258,7 +259,7 @@ export function TextDiff({
   const paragraph = "px-4 py-3 leading-relaxed break-words whitespace-pre-wrap"
 
   return (
-    <div data-slot="text-diff" className={cn("rounded-lg border bg-card text-sm text-card-foreground", className)} {...props}>
+    <div data-slot="text-diff" data-ui-state={mapFieldState({ warning: summary.numbers.length > 0 || summary.invisible > 0, passed: !identical && summary.numbers.length === 0 && summary.invisible === 0 })} className={cn("rounded-lg border bg-card text-sm text-card-foreground", className)} {...props}>
       {showStats && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-4 py-2 text-xs font-medium">
           {identical ? (
@@ -270,11 +271,7 @@ export function TextDiff({
             </>
           )}
           {summary.numbers.length > 0 && (
-            <span className="inline-flex flex-wrap items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
-              <Hash aria-hidden className="size-3" />
-              {numbersText(summary.numbers.length)}{" "}
-              <span className="font-mono">{summary.numbers.map((change) => `${change.from} → ${change.to}`).join(", ")}</span>
-            </span>
+            <BlastRadiusChip tone="warning" label={`${numbersText(summary.numbers.length)} ${summary.numbers.map((change) => `${change.from} → ${change.to}`).join(", ")}`} />
           )}
           {summary.invisible > 0 && (
             <span className="inline-flex flex-wrap items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">

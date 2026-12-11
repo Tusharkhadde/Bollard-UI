@@ -3,9 +3,15 @@
 // Bollard UI — markdown-check · MIT licence · https://bollard-ui.vercel.app/components/markdown-check
 
 import * as React from "react"
-import { CircleCheck, TriangleAlert } from "lucide-react"
-
 import { cn } from "@/lib/utils"
+import {
+  ConsequenceSentence,
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkMarkdown, DEFAULT_ALLOWED_TAGS, fixMarkdown, type MarkdownIssue, type MarkdownMistake } from "./markdown-rules"
 
 export { checkMarkdown, fixMarkdown, DEFAULT_ALLOWED_TAGS } from "./markdown-rules"
@@ -54,8 +60,7 @@ export interface MarkdownCheckProps
   moreLabel?: string
 }
 
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 const keyframes = `@keyframes cui-markdown-check-mark{0%{background-color:rgb(245 158 11/.7)}100%{}}`
 
 /** Renders the simple inline Markdown around a problem spot: **bold**, `code` and [links](url). */
@@ -141,6 +146,10 @@ export function MarkdownCheck({
   const issues = React.useMemo(() => checkMarkdown(settled, allowedTags), [settled, allowedTags])
   const shown = settled === text ? issues : []
   const labels = { ...DEFAULT_FIX_LABELS, ...fixLabels }
+  const uiState = mapFieldState({
+    warning: shown.length > 0,
+    passed: !!text.trim() && settled === text && issues.length === 0,
+  })
 
   const update = (next: string, settle = false) => {
     if (value === undefined) setInner(next)
@@ -158,7 +167,7 @@ export function MarkdownCheck({
   }
 
   return (
-    <div data-slot="markdown-check" className={cn("grid w-full max-w-md gap-1.5", className)}>
+    <div data-slot="markdown-check" data-ui-state={uiState} className={cn("grid w-full max-w-md gap-1.5", className)}>
       <style>{keyframes}</style>
       <label htmlFor={fieldId} className="w-fit text-sm font-medium">
         {label}
@@ -175,18 +184,22 @@ export function MarkdownCheck({
         }}
         aria-describedby={`${fieldId}-status`}
         data-warning={shown.length ? "" : undefined}
-        className="w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 text-base leading-6 shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto resize-y py-2 leading-6")}
         {...props}
       />
       <div id={`${fieldId}-status`} aria-live="polite" className="text-xs">
         {shown.length ? (
           <div className="grid gap-1.5">
-            <p className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
-              <TriangleAlert aria-hidden className="size-3.5" />
-              <span className="font-medium">
-                {summary.replace("{count}", shown.length === 1 ? "1 spot" : `${shown.length} spots`)}
-              </span>
-            </p>
+            <ConsequenceSentence state="warning">
+              {summary.replace("{count}", shown.length === 1 ? "1 spot" : `${shown.length} spots`)} — the renderer will not match what you typed.
+            </ConsequenceSentence>
+            <RadiusDiff
+              leftLabel="Typed"
+              rightLabel="Renders"
+              left={<span className="font-mono">{text.slice(shown[0].index, shown[0].index + Math.max(shown[0].length, 1)) || " "}</span>}
+              right={<Preview text={settled} issue={shown[0]} />}
+            />
             <ul className="divide-y overflow-hidden rounded-md border bg-muted/30">
               {shown.slice(0, maxShown).map((issue) => (
                 <li key={`${issue.mistake}-${issue.index}`} className="grid gap-1 px-2.5 py-2">
@@ -194,17 +207,23 @@ export function MarkdownCheck({
                     <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">L{issue.line}</span>
                     <Preview text={settled} issue={issue} />
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-amber-800 dark:text-amber-300">
-                    <span className="py-1">{issue.message}</span>
-                    {issue.fix && labels[issue.mistake] ? (
-                      <button type="button" onClick={() => update(fixMarkdown(text, issue), true)} className={fixClass}>
-                        {labels[issue.mistake]}
-                      </button>
-                    ) : null}
-                    <button type="button" onClick={() => select(issue)} className="h-6 rounded-md px-1.5 font-medium underline-offset-2 hover:underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-                      {showLabel}
-                    </button>
-                  </div>
+                  <FieldNotice
+                    state="warning"
+                    action={
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        {issue.fix && labels[issue.mistake] ? (
+                          <button type="button" onClick={() => update(fixMarkdown(text, issue), true)} className={fixClass}>
+                            {labels[issue.mistake]}
+                          </button>
+                        ) : null}
+                        <button type="button" onClick={() => select(issue)} className="h-6 rounded-md px-1.5 font-medium underline-offset-2 hover:underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                          {showLabel}
+                        </button>
+                      </span>
+                    }
+                  >
+                    {issue.message}
+                  </FieldNotice>
                 </li>
               ))}
             </ul>
@@ -213,10 +232,7 @@ export function MarkdownCheck({
             ) : null}
           </div>
         ) : text.trim() && settled === text ? (
-          <p className="mt-1.5 flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-            <CircleCheck aria-hidden className="size-3.5" />
-            {validMessage}
-          </p>
+          <FieldNotice state="passed" className="mt-1.5">{validMessage}</FieldNotice>
         ) : hint ? (
           <p className="mt-1.5 text-muted-foreground">{hint}</p>
         ) : null}

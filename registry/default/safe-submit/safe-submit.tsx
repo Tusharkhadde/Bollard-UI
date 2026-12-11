@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, CircleAlert, LoaderCircle, RotateCw } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** A v4 UUID, with fallbacks for older browsers and non-secure (http) origins. */
 export function createIdempotencyKey(): string {
@@ -166,7 +167,16 @@ export function SafeSubmit({
   const message = (error instanceof Error && error.message ? error.message : errorMessage).replace(/[.!]+$/, "")
 
   return (
-    <span data-slot="safe-submit" className="inline-flex flex-col items-start gap-1.5">
+    <span
+      data-slot="safe-submit"
+      data-ui-state={mapFieldState({
+        pending,
+        failed: status === "error" && !retrySafe,
+        warning: status === "error" && retrySafe,
+        passed: status === "success",
+      })}
+      className="inline-flex flex-col items-start gap-1.5"
+    >
       <button
         type="submit"
         data-state={status}
@@ -209,12 +219,15 @@ export function SafeSubmit({
           ))}
         </span>
       </button>
+      <BlastRadiusChip
+        tone={status === "error" && !retrySafe ? "failed" : status === "success" ? "passed" : variant === "destructive" ? "failed" : "neutral"}
+        label={status === "error" ? (retrySafe ? "Retry reuses this request" : "This attempt was rejected") : pending ? "One request in flight" : "Repeats reuse one request"}
+      />
       {status === "error" && (
-        <span id={errorId} role="alert" className="inline-flex items-start gap-1.5 text-xs text-destructive">
-          <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-          <span>
-            {message}. <span className="text-muted-foreground">{retrySafe ? retrySafeHint : retryUnsafeHint}</span>
-          </span>
+        <span id={errorId} role="alert">
+          <FieldNotice state={retrySafe ? "warning" : "failed"} icon={<CircleAlert />}>
+            {message}. {retrySafe ? retrySafeHint : retryUnsafeHint}
+          </FieldNotice>
         </span>
       )}
     </span>

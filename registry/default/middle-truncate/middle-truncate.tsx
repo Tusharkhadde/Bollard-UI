@@ -5,6 +5,7 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Splits into user-perceived characters so emoji and accents are never cut in half. */
 function graphemes(text: string): string[] {
@@ -93,6 +94,7 @@ export function MiddleTruncate({ value, minTail, ellipsis = "…", className, on
     <span
       ref={ref}
       data-slot="middle-truncate"
+      data-ui-state={mapFieldState({ warning: display !== value, passed: display === value && value.length > 0 })}
       title={display === value ? undefined : value}
       onCopy={(event) => {
         onCopy?.(event)
@@ -110,6 +112,7 @@ export function MiddleTruncate({ value, minTail, ellipsis = "…", className, on
         <>
           <span aria-hidden>{display}</span>
           <span className="sr-only">{value}</span>
+          <RadiusDiff className="sr-only" leftLabel="Shown" rightLabel="Full" left={display} right={value} />
         </>
       )}
     </span>

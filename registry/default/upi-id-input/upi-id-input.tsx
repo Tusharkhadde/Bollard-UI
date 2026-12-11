@@ -6,6 +6,7 @@ import * as React from "react"
 import { BadgeCheck, CircleAlert, Link2, LoaderCircle, RotateCw, Smartphone, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldHazardStatus, FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { findUpiIssue, normalizeUpiId, UPI_HANDLES, upiNamesMatch, type UpiHandleInfo } from "./upi"
 
 export { findUpiIssue, normalizeUpiId, UPI_APP_ALIASES, UPI_HANDLES, upiNamesMatch, type UpiHandleInfo, type UpiIssue } from "./upi"
@@ -74,10 +75,8 @@ function fill(template: string, values: Record<string, React.ReactNode>) {
   })
 }
 
-const field =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fix =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const field = fieldControlClass
+const fix = cn(fieldFixClass, "whitespace-nowrap")
 const reveal = "motion-safe:animate-[cui-upi-id-input-reveal_250ms_ease-out]"
 const BLOCKING = ["email", "no-handle", "bad-chars", "phone-length", "typo", "app-name"]
 
@@ -169,21 +168,31 @@ export function UpiIdInput({
   const expected = expectedName?.trim() || linkName
   const nameDiffers = result?.valid && result.name && expected && !upiNamesMatch(expected, result.name)
   const isPhone = /^[6-9]\d{9}$/.test(local)
-  const line = (icon: React.ReactNode, text: React.ReactNode, actions?: React.ReactNode, tone = "text-amber-700 dark:text-amber-400") => (
-    <p className={cn("flex gap-1.5", tone)}>
-      <span className="flex h-6 shrink-0 items-center">{icon}</span>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><span className="py-1">{text}</span>{actions}</span>
-    </p>
-  )
+  const line = (icon: React.ReactNode, text: React.ReactNode, actions?: React.ReactNode, tone?: string) =>
+    tone ? (
+      <p className={cn("flex gap-1.5", tone)}>
+        <span className="flex h-6 shrink-0 items-center">{icon}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><span className="py-1">{text}</span>{actions}</span>
+      </p>
+    ) : (
+      <FieldNotice state="warning" icon={icon} action={actions}>{text}</FieldNotice>
+    )
   const warn = <TriangleAlert aria-hidden className="size-3.5" />
   const strong = (text: string) => <span className="font-medium text-foreground">{text}</span>
   const issueText = (i: NonNullable<typeof issue>) =>
     i.kind === "phone-length"
       ? i.fix ? t["phone-code"] : fill(t["phone-length"], { count: local.replace(/\D/g, "").length })
       : i.kind === "unknown" ? fill(t.unknown, { handle: vpa.slice(at + 1) }) : t[i.kind]
+  const warning = (!!issue && issue.kind !== "unknown") || !!nameDiffers || current?.state === "failed" || (!issue && ready && !!handle?.note)
+  const uiState = mapFieldState({
+    pending: current?.state === "checking",
+    failed: result?.valid === false,
+    warning,
+    passed: !!result?.valid,
+  })
 
   return (
-    <div data-slot="upi-id-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="upi-id-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <style>{`@keyframes cui-upi-id-input-reveal{from{opacity:0;transform:translateY(-4px)}}`}</style>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
       <input
@@ -212,6 +221,7 @@ export function UpiIdInput({
         aria-describedby={`${inputId}-status`}
         aria-invalid={result?.valid === false || undefined}
         data-warning={(issue && issue.kind !== "unknown") || nameDiffers ? "" : undefined}
+        data-state={uiState === "idle" || uiState === "checking" ? undefined : uiState}
         className={field}
         {...props}
       />
@@ -237,18 +247,16 @@ export function UpiIdInput({
         {current?.state === "failed" && line(warn, t.checkFailed, <button type="button" onClick={() => setAttempt((n) => n + 1)} className={fix}><RotateCw aria-hidden className="size-3" /> {t.retry}</button>)}
         {current?.state === "done" && current.result === null && line(<CircleAlert aria-hidden className="size-3.5" />, t.notChecked, null, "text-muted-foreground")}
         {result?.valid === false && (
-          <div role="alert" className={cn("flex gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-sm text-red-900 dark:text-red-100", reveal)}>
-            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
-            <p>{t.notFound}</p>
+          <div role="alert" className={reveal}>
+            <FieldHazardStatus state="failed" title={t.notFound} />
           </div>
         )}
         {result?.valid && (
-          <div className={cn("flex gap-2 rounded-md border px-2.5 py-2 text-sm", nameDiffers ? "border-amber-500/40 bg-amber-500/10" : "border-emerald-600/30 bg-emerald-500/10", reveal)}>
-            {nameDiffers ? <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" /> : <BadgeCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />}
-            <p>
+          <div className={cn("rounded-lg bg-muted/40 px-3 py-1.5", reveal)}>
+            <FieldNotice state={nameDiffers ? "warning" : "passed"} icon={nameDiffers ? undefined : <BadgeCheck />} className="text-sm">
               {result.name ? fill(t.registeredTo, { name: <span className="font-medium">{result.name}</span> }) : t.exists}
               {nameDiffers && <> {fill(linkName && !expectedName ? t.notOnLink : t.notExpected, { name: <span className="font-medium">{expected}</span> })}</>}
-            </p>
+            </FieldNotice>
           </div>
         )}
       </div>

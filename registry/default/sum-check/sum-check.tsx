@@ -4,10 +4,10 @@
 
 import * as React from "react"
 import NumberFlow from "@number-flow/react"
-import { CircleAlert, CircleCheck, Info } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { Info } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type SumCheckKind = "total" | "percent" | "balance"
 
@@ -164,7 +164,6 @@ export function SumCheck({
   ...props
 }: SumCheckProps) {
   const result = React.useMemo(() => checkSum(rows, { kind, total, roundedTo }), [rows, kind, total, roundedTo])
-  const reduceMotion = useReducedMotion()
   const statusRef = React.useRef<HTMLDivElement>(null)
   const refocus = React.useRef(false)
   // "Use the sum" removes its own button; hand focus to the status that now says it adds up.
@@ -186,7 +185,6 @@ export function SumCheck({
           prefix={n < 0 ? "−" : undefined}
           suffix={kind === "percent" ? "%" : undefined}
           format={{ minimumFractionDigits: result.decimals, maximumFractionDigits: result.decimals }}
-          animated={!reduceMotion}
         />
       </>
     )
@@ -210,14 +208,24 @@ export function SumCheck({
     ? [[debitsLabel, result.debits], [creditsLabel, result.credits]] as const
     : [[sumLabel, result.sum], [totalLabel, result.target]] as const
   const action = "inline-flex h-6 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  const uiState = mapFieldState({ failed: result.status === "off", warning: result.status === "rounding", passed: result.status === "ok" })
+  const scale = Math.max(...lines.map(([, v]) => Math.abs(v)), 0)
 
   return (
-    <div data-slot="sum-check" data-status={result.status} className={cn("w-full rounded-lg border text-sm", className)} {...props}>
+    <div data-slot="sum-check" data-status={result.status} data-ui-state={uiState} className={cn("w-full rounded-lg border text-sm", className)} {...props}>
       <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 px-3 py-2 tabular-nums">
-        {lines.map(([label, value]) => (
+        {lines.map(([label, value], i) => (
           <React.Fragment key={label}>
             <dt className="text-muted-foreground">{label}</dt>
             <dd className="text-right font-medium">{flowNumber(value)}</dd>
+            {scale > 0 && (
+              <div aria-hidden className="col-span-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn("h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none", result.status === "off" ? (i === 0 ? "bg-red-500" : "bg-foreground/60") : result.status === "rounding" ? "bg-amber-500" : "bg-emerald-500")}
+                  style={{ width: `${(Math.abs(value) / scale) * 100}%` }}
+                />
+              </div>
+            )}
           </React.Fragment>
         ))}
       </dl>
@@ -227,52 +235,40 @@ export function SumCheck({
         aria-live="polite"
         className={cn("border-t px-3 py-2 text-xs outline-none transition-colors duration-300", result.status === "off" && "bg-red-500/5")}
       >
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div
-            key={result.status}
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-            transition={{ duration: reduceMotion ? 0.1 : 0.22, ease: [0.2, 0, 0, 1] }}
-          >
+        <div key={result.status}>
             {result.status === "ok" ? (
-              <p className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-                <CircleCheck aria-hidden className="size-3.5 shrink-0" /> {okText}
-              </p>
+              <FieldNotice state="passed">{okText}</FieldNotice>
             ) : result.status === "rounding" ? (
-              <p className="flex gap-1.5 text-muted-foreground">
-                <Info aria-hidden className="mt-px size-3.5 shrink-0" /> {fill(roundingText, values)}
-              </p>
+              <FieldNotice state="warning" icon={<Info />}>{fill(roundingText, values)}</FieldNotice>
             ) : (
               <div className="grid gap-1.5 text-red-800 dark:text-red-300">
-                <p className="flex gap-1.5">
-                  <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-                  <span>
+                <FieldNotice state="failed" action={<BlastRadiusChip tone="failed" label={`Δ ${fmt(result.gap)}`} />}>
                     {fill(offBefore, values)}
                     <span className="inline-block font-semibold tabular-nums">{flowNumber(Math.abs(result.gap))}</span>
                     {fill(offAfter, values)}
                     {result.suspects.length === 0 && result.nines && ` ${ninesText}`}
-                  </span>
-                </p>
+                </FieldNotice>
                 {result.suspects.length > 0 && (
                   <ul aria-label={suspectsLabel} className="grid gap-1 pl-5">
-                    {result.suspects.map((s, index) => {
+                    {result.suspects.map((s) => {
                       const row = rows.find((r) => r.id === s.id)
                       const text = fill(reasons?.[s.reason] ?? defaultReasons[s.reason], {
                         corrected: s.corrected === undefined ? "" : fmt(s.corrected),
                         otherSide: row?.side === "credit" ? "debit" : "credit",
                       })
                       return (
-                        <motion.li
-                          key={s.id}
-                          initial={reduceMotion ? false : { opacity: 0, x: -6 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: reduceMotion ? 0 : 0.08 + index * 0.06, duration: 0.2 }}
-                        >
+                        <li key={s.id}>
                           <button type="button" onClick={() => onSuspectSelect?.(s.id)} className={cn(action, "h-auto min-h-6 px-1.5 py-0.5 text-left font-normal hover:bg-red-500/10")}>
-                            <span><span className="font-medium">{row?.label}</span>: {text}</span>
+                            <span>
+                              <span className="font-medium">{row?.label}</span>: {text}
+                              {row && s.corrected !== undefined && (
+                                <span className="ml-1.5 font-mono tabular-nums">
+                                  <s className="opacity-70">{fmt(row.value)}</s> → {fmt(s.corrected)}
+                                </span>
+                              )}
+                            </span>
                           </button>
-                        </motion.li>
+                        </li>
                       )
                     })}
                   </ul>
@@ -284,14 +280,13 @@ export function SumCheck({
                       refocus.current = true
                       onUseSum(result.sum)
                     }}
-                    className={cn(action, "ml-5 w-fit border border-red-700/25 hover:bg-red-500/10 dark:border-red-300/25")}>
+                    className={cn(fieldFixClass, "ml-5 w-fit border-red-700/25 text-red-800 hover:bg-red-500/10 dark:border-red-300/25 dark:text-red-200")}>
                     {fill(useSumLabel, values)}
                   </button>
                 )}
               </div>
             )}
-          </motion.div>
-        </AnimatePresence>
+        </div>
       </div>
     </div>
   )

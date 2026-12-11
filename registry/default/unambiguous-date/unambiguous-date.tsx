@@ -6,6 +6,7 @@ import * as React from "react"
 import { TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type DateOrder = "DMY" | "MDY" | "YMD"
 
@@ -168,7 +169,7 @@ export function UnambiguousDate({
 
   if (Number.isNaN(date.getTime())) {
     return (
-      <span data-slot="unambiguous-date" aria-live="polite" className={cn("text-sm text-destructive", className)} {...props}>
+      <span data-slot="unambiguous-date" data-ui-state="failed" aria-live="polite" className={cn("text-sm text-destructive", className)} {...props}>
         “{String(value)}” {invalidMessage}
       </span>
     )
@@ -181,12 +182,13 @@ export function UnambiguousDate({
   const full = new Intl.DateTimeFormat(locale, { dateStyle: "full" }).format(date)
 
   return (
-    <span data-slot="unambiguous-date" className={cn("inline-flex flex-col items-start gap-1.5", className)} {...props}>
+    <span data-slot="unambiguous-date" data-ui-state={mapFieldState({ warning: warn, passed: !!date && !warn })} className={cn("inline-flex flex-col items-start gap-1.5", className)} {...props}>
       <span className="inline-flex flex-wrap items-baseline gap-x-2">
         <time dateTime={reading?.iso ?? toIso(date)} title={full} className="font-medium tabular-nums">
           {formatUnambiguous(date, locale, showWeekday)}
         </time>
         {clock && <span className="text-sm text-muted-foreground">{relativeDays(date, clock, locale)}</span>}
+        {warn && <FieldNotice state="warning"><BlastRadiusChip tone="warning" label={reading ? readingName[reading.order] : "ambiguous"} /></FieldNotice>}
         {readAs && (
           <span className="text-xs text-muted-foreground">
             {readAsText.replace("{order}", readingName[reading.order])}

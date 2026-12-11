@@ -4,9 +4,16 @@
 
 import * as React from "react"
 import { BookOpen, Bot, Check, CircleHelp, ExternalLink, Link2, Loader2, Quote, Scale, Trash2, Wrench, XCircle } from "lucide-react"
-import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { applyFix, findReferences, type IssueCode, type RefKind, type Reference } from "./citations"
 
@@ -108,7 +115,7 @@ export function AiCitationCheck({
   const listRef = React.useRef<HTMLUListElement>(null)
   const submitRef = React.useRef<HTMLButtonElement>(null)
   const asked = React.useRef(new Set<string>())
-  const reduce = useReducedMotion()
+  const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   const auto = React.useId()
   const id = idProp ?? auto
 
@@ -209,7 +216,7 @@ export function AiCitationCheck({
     setChecked(value)
     if (bad + unverified > 0 && !armed) {
       setArmed(true)
-      if (!reduce && submitRef.current) animate(submitRef.current, { x: [0, -5, 5, -3, 0] }, { duration: 0.3 })
+      if (!reduce && submitRef.current) submitRef.current?.animate?.([{ transform: "translateX(0px)" }, { transform: "translateX(-5px)" }, { transform: "translateX(5px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(0px)" }], { duration: 300 })
       return
     }
     setSubmitting(true)
@@ -225,8 +232,24 @@ export function AiCitationCheck({
 
   const visible = all ? rows : rows.slice(0, Math.max(1, maxVisible))
 
-  return (
-    <div data-slot="ai-citation-check" data-state={bad ? "flagged" : unverified ? "unverified" : "clear"} className={cn("grid w-full min-w-0 gap-2", className)}>
+    const uiState = mapFieldState({ pending: submitting, failed: bad > 0, warning: unverified > 0, passed: rows.length > 0 && bad === 0 && unverified === 0 })
+return (
+    <div data-ui-state={uiState} data-slot="ai-citation-check" data-state={bad ? "flagged" : unverified ? "unverified" : "clear"} className={cn("grid w-full min-w-0 gap-2", className)}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <textarea
         ref={fieldRef}
         id={id}
@@ -252,18 +275,14 @@ export function AiCitationCheck({
 
       {rows.length > 0 && (
         <ul ref={listRef} className="grid gap-1.5">
-          <AnimatePresence initial={false}>
+          <>
             {visible.map(({ r, s }, i) => {
               const Icon = ICON[r.kind]
               const l = r.key ? lookups[r.key] : undefined
               return (
-                <motion.li
+                <li
                   key={r.id}
                   data-ref={r.id}
-                  layout={!reduce}
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0, transition: { delay: reduce ? 0 : Math.min(i, 5) * 0.04 } }}
-                  exit={{ opacity: 0, transition: { duration: 0.12 } }}
                   className={cn("grid min-w-0 gap-1.5 rounded-md border p-2.5", TONE[s])}
                 >
                   <div className="flex min-w-0 items-start gap-2">
@@ -308,10 +327,10 @@ export function AiCitationCheck({
                       {m.show}
                     </button>
                   </div>
-                </motion.li>
+                </li>
               )
             })}
-          </AnimatePresence>
+          </>
           {!all && rows.length > visible.length && (
             <li>
               <button type="button" onClick={() => setAll(true)} className={chip}>

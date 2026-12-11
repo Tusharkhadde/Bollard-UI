@@ -23,8 +23,7 @@
   ],
   "server": "If files are shared through your servers, scan and strip metadata there too; the client check can be skipped.",
   "dependencies": [
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "stops": "Hidden tab leaked staff names",
   "mistakes": [
@@ -52,5 +51,8 @@
   ],
   "fields": [
     "file"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

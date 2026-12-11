@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** "si" counts in 1,000s (KB, MB, GB: macOS, phones, drive boxes); "iec" in 1,024s (KiB, MiB, GiB). */
 export type UnitSystem = "si" | "iec"
@@ -163,8 +164,9 @@ export function SizeContext({
   const scale = parsed ? Math.max(bytes, parsed.maxBytes) * 1.05 : 1
 
   return (
-    <div data-slot="size-context" data-state={state ?? undefined} className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
+    <div data-slot="size-context" data-state={state ?? undefined} data-ui-state={mapFieldState({ failed: state === "over", warning: state === "ambiguous", passed: state === "fits" })} className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
       <p className="flex flex-wrap items-baseline gap-x-2">
+        <BlastRadiusChip tone={state === "over" ? "failed" : state === "ambiguous" ? "warning" : state === "fits" ? "passed" : "neutral"} label={size} />
         <span className="text-2xl font-semibold tabular-nums" title={`${exact} bytes`}>
           {size}
         </span>

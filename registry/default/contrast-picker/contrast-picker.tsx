@@ -3,9 +3,10 @@
 // Bollard UI — contrast-picker · MIT licence · https://bollard-ui.vercel.app/components/contrast-picker
 
 import * as React from "react"
-import { Check, TriangleAlert, X } from "lucide-react"
+import { Check, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldControlClass, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { contrastRatio, formatRatio, nearestPassing, parseHex, toHex, WCAG_THRESHOLDS } from "./contrast"
 
 export { contrastRatio, formatRatio, luminance, nearestPassing, parseHex, toHex, WCAG_THRESHOLDS } from "./contrast"
@@ -44,10 +45,8 @@ export interface ContrastPickerProps extends Omit<React.ComponentProps<"div">, "
   fixPrefix?: string
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent pr-2 pl-9 font-mono text-base uppercase shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 aria-invalid:border-destructive"
-const fixClass =
-  "inline-flex h-6 items-center gap-1.5 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "pr-2 pl-9 font-mono uppercase aria-invalid:border-destructive")
+const fixClass = cn(fieldFixClass, "gap-1.5")
 const keyframes = `@keyframes cui-contrast-picker-pop{0%{transform:scale(1.12)}100%{transform:scale(1)}}`
 
 function ColorRow({ label, color, onChange }: { label: string; color: string; onChange: (hex: string) => void }) {
@@ -136,7 +135,7 @@ export function ContrastPicker({
   )
 
   return (
-    <div data-slot="contrast-picker" className={cn("grid w-full max-w-sm gap-3", className)} {...props}>
+    <div data-slot="contrast-picker" data-ui-state={fails ? "warning" : "passed"} className={cn("grid w-full max-w-sm gap-3", className)} {...props}>
       <style>{keyframes}</style>
       <div className="flex gap-3">
         <ColorRow label={foregroundLabel} color={pair.foreground} onChange={(foreground) => update({ ...pair, foreground })} />
@@ -173,18 +172,24 @@ export function ContrastPicker({
       </div>
       <div aria-live="polite" className="-mt-1.5 min-h-6 text-xs">
         {fails ? (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{failMessage(level, textSize, needed)}</span>
-              {fixes.map(([key, name, hex]) => (
-                <button key={key} type="button" onClick={() => update({ ...pair, [key]: hex })} aria-label={`${fixPrefix} ${hex} for ${name.toLowerCase()}`} className={fixClass}>
-                  <span aria-hidden className="size-3 rounded-sm border border-black/10 dark:border-white/20" style={{ backgroundColor: hex! }} />
-                  {name} <span className="font-mono uppercase">{hex}</span>
-                </button>
-              ))}
+          <FieldNotice
+            state="warning"
+            action={
+              <span className="flex flex-wrap gap-1.5">
+                {fixes.map(([key, name, hex]) => (
+                  <button key={key} type="button" onClick={() => update({ ...pair, [key]: hex })} aria-label={`${fixPrefix} ${hex} for ${name.toLowerCase()}`} className={fixClass}>
+                    <span aria-hidden className="size-3 rounded-sm border border-black/10 dark:border-white/20" style={{ backgroundColor: hex! }} />
+                    {name} <span className="font-mono uppercase">{hex}</span>
+                  </button>
+                ))}
+              </span>
+            }
+          >
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {failMessage(level, textSize, needed)}
+              <BlastRadiusChip label={`${formatRatio(ratio)} / ${needed}:1`} className="font-mono tabular-nums" />
             </span>
-          </p>
+          </FieldNotice>
         ) : null}
       </div>
     </div>

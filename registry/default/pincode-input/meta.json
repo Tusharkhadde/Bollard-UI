@@ -26,6 +26,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Parcel sent to the wrong state",
   "mistakes": [
     "pincode state mismatch",

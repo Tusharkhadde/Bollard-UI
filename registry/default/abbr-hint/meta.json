@@ -19,8 +19,7 @@
     "Animation respects prefers-reduced-motion (motion's useReducedMotion)"
   ],
   "dependencies": [
-    "@floating-ui/react",
-    "motion"
+    "@floating-ui/react"
   ],
   "stops": "Readers guess at jargon like TAT",
   "mistakes": [
@@ -45,5 +44,8 @@
   ],
   "fields": [
     "text"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

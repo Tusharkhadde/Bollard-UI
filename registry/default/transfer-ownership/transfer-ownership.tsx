@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArrowRightLeft, CircleCheck, Clock, Crown, LoaderCircle, TriangleAlert, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface OrgMember {
   name: string
@@ -214,6 +215,7 @@ export function TransferOwnership({
   return (
     <section
       data-slot="transfer-ownership"
+      data-ui-state={mapFieldState({ pending, failed: expired || current?.status === "accepted", warning: current?.status === "pending" && !expired })}
       data-state={current ? (expired ? "expired" : current.status) : "draft"}
       aria-labelledby={`${baseId}-title`}
       className={cn("w-full max-w-md space-y-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5", className)}
@@ -221,6 +223,7 @@ export function TransferOwnership({
     >
       <h3 id={`${baseId}-title`} className="flex items-center gap-2 font-medium">
         <Crown aria-hidden className="size-4 shrink-0 text-muted-foreground" /> {title(resource)}
+        <BlastRadiusChip tone={expired || current?.status === "accepted" ? "failed" : "warning"} label={resource} />
       </h3>
 
       {current ? (

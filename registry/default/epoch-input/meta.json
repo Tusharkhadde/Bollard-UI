@@ -20,8 +20,7 @@
   ],
   "dependencies": [
     "@date-fns/tz",
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "stops": "Timestamp saved as year 57754",
   "mistakes": [
@@ -49,5 +48,8 @@
   "fields": [
     "datetime",
     "number"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

@@ -3,9 +3,18 @@
 // Bollard UI — public-env-guard · MIT licence · https://bollard-ui.vercel.app/components/public-env-guard
 
 import * as React from "react"
-import { CircleAlert, CircleCheck, Globe, Info, RotateCcwKey, TriangleAlert, WandSparkles, X } from "lucide-react"
+import { CircleAlert, Globe, Info, RotateCcwKey, Server, TriangleAlert, WandSparkles, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceBoard,
+  FieldHazardStatus,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { renameEnvKey, scanPublicEnv, type EnvFramework, type PublicEnvEntry } from "@/registry/default/public-env-guard/scan-public-env"
 
 export { jwtClaims, parseEnvText, publicPrefix, renameEnvKey, scanPublicEnv, PUBLIC_PREFIXES, type EnvFramework, type PublicEnvEntry, type PublicEnvIssue, type PublicEnvIssueKind } from "@/registry/default/public-env-guard/scan-public-env"
@@ -16,6 +25,10 @@ const DEFAULT_MESSAGES = {
   bundleHeading: "Ships to the browser",
   bundleEmpty: "No variable here reaches the browser.",
   serverOnly: "{count} stay on the server",
+  serverHeading: "Stays on the server",
+  serverEmpty: "Nothing is server-only yet.",
+  everyVisitor: "Every visitor",
+  refusedEntry: "Refused: rename before it ships",
   clean: "No secrets in the browser bundle.",
   problems: "{errors} to move off the client · {warnings} to check",
   "secret-value": "This {shape} would be inlined into every visitor's JavaScript. Read it in server code instead.",
@@ -47,15 +60,11 @@ export type PublicEnvGuardMessages = typeof DEFAULT_MESSAGES
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
 const mask = (value: string) => (value.length <= 8 ? "•".repeat(value.length) : `${value.slice(0, 4)}••••${value.slice(-2)}`)
-const tones = {
-  error: "text-red-700 dark:text-red-400",
-  warning: "text-amber-700 dark:text-amber-400",
-  info: "text-muted-foreground",
-}
 const fixClass = (error: boolean) =>
   cn(
-    "inline-flex min-h-6 max-w-full items-center gap-1 rounded-md border px-2 text-left font-medium [overflow-wrap:anywhere] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    error ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
+    fieldFixClass,
+    "h-auto min-h-7 max-w-full text-left [overflow-wrap:anywhere]",
+    error && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200",
   )
 
 /** Announces `text` only after typing settles, so screen readers don't chatter on every keystroke. */
@@ -134,6 +143,8 @@ export function PublicEnvGuard({
   const summary = !entries.length ? "" : issues.length ? fill(t.problems, { errors, warnings: issues.length - errors }) : t.clean
   const announced = useSettled(summary)
   const frameworkName = t[framework]
+  const serverEntries = entries.filter((entry) => !entry.prefix && !entry.issue)
+  const uiState = mapFieldState({ failed: errors > 0, warning: issues.length > errors, passed: entries.length > 0 && issues.length === 0 })
 
   const update = (next: string) => {
     if (value === undefined) setInner(next)
@@ -156,7 +167,7 @@ export function PublicEnvGuard({
   }
 
   return (
-    <div data-slot="public-env-guard" className={cn("grid w-full grid-cols-[minmax(0,1fr)] max-w-xl min-w-0 gap-1.5 text-sm", className)}>
+    <div data-slot="public-env-guard" data-ui-state={uiState} className={cn("grid w-full grid-cols-[minmax(0,1fr)] max-w-xl min-w-0 gap-1.5 text-sm", className)}>
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <label htmlFor={inputId} className="font-medium">
           {t.label}
@@ -176,62 +187,68 @@ export function PublicEnvGuard({
         placeholder={t.placeholder}
         aria-invalid={errors > 0 || undefined}
         aria-describedby={[describedBy, `${inputId}-status`].filter(Boolean).join(" ")}
-        className="w-full min-w-0 resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-base leading-5 shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-xs dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "h-auto resize-y py-2 font-mono leading-5 md:text-xs")}
         {...props}
       />
       <span role="status" className="sr-only">
         {announced}
       </span>
-      <div id={`${inputId}-status`} className="mt-1.5 flex min-h-6 flex-wrap items-center justify-between gap-2 text-xs empty:hidden">
+      <div id={`${inputId}-status`} className="mt-1.5 empty:hidden">
         {summary && (
-          <span className={cn("flex items-center gap-1.5", issues.length ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
-            {issues.length ? <TriangleAlert aria-hidden className="size-3.5 text-amber-600 dark:text-amber-400" /> : <CircleCheck aria-hidden className="size-3.5" />}
-            {summary}
-          </span>
-        )}
-        {movable.length > 1 && (
-          <button type="button" onClick={() => {
-              refocus.current = 0
-              move(movable)
-            }} className={fixClass(true)}>
-            <WandSparkles aria-hidden className="size-3.5" />
-            {fill(t.fixAll, { count: movable.length })}
-          </button>
+          <FieldHazardStatus state={uiState} title={summary}>
+            {movable.length > 1 && (
+              <button type="button" onClick={() => {
+                  refocus.current = 0
+                  move(movable)
+                }} className={cn(fixClass(true), "mt-2")}>
+                <WandSparkles aria-hidden className="size-3.5" />
+                {fill(t.fixAll, { count: movable.length })}
+              </button>
+            )}
+          </FieldHazardStatus>
         )}
       </div>
       {/* The live region stays mounted so the rotate reminder is announced when it appears. */}
       <div aria-live="polite" className="empty:hidden">
         {moved.length > 0 && (
-          <p className="flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/5 px-2 py-1.5 text-xs text-amber-900 dark:text-amber-200">
-            <RotateCcwKey aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{fill(t.rotate, { key: moved.join(", ") })}</span>
-            <button type="button" aria-label={t.dismiss} onClick={() => {
-                setMoved([])
-                textarea.current?.focus()
-              }} className="grid size-5 shrink-0 place-items-center rounded-sm outline-none hover:bg-foreground/10 focus-visible:ring-[3px] focus-visible:ring-ring/50">
-              <X aria-hidden className="size-3" />
-            </button>
-          </p>
+          <FieldNotice
+            state="warning"
+            icon={<RotateCcwKey />}
+            action={
+              <button type="button" aria-label={t.dismiss} onClick={() => {
+                  setMoved([])
+                  textarea.current?.focus()
+                }} className="grid size-6 shrink-0 place-items-center rounded-sm outline-none hover:bg-foreground/10 focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                <X aria-hidden className="size-3" />
+              </button>
+            }
+          >
+            {fill(t.rotate, { key: moved.join(", ") })}
+          </FieldNotice>
         )}
       </div>
       {entries.length > 0 && (
-        <section aria-labelledby={`${inputId}-bundle`} className="mt-1 overflow-hidden rounded-md border">
-          <h3 id={`${inputId}-bundle`} className="flex items-center gap-1.5 border-b bg-muted/50 px-2 py-1.5 text-xs font-medium">
-            <Globe aria-hidden className="size-3.5 text-muted-foreground" />
-            {t.bundleHeading}
-            <span className="ml-auto font-normal text-muted-foreground">{fill(t.serverOnly, { count: entries.length - exposed.length })}</span>
+        <section aria-labelledby={`${inputId}-bundle`} className="mt-1 rounded-lg bg-muted/30 p-2.5">
+          <h3 id={`${inputId}-bundle`} className="sr-only">
+            {t.bundleHeading} · {fill(t.serverOnly, { count: serverEntries.length })}
           </h3>
-          {exposed.length === 0 ? (
-            <p className="px-2 py-2 text-xs text-muted-foreground">{t.bundleEmpty}</p>
-          ) : (
-            <ul ref={list} className="divide-y text-xs">
+          <ConsequenceBoard
+            leftTitle={`${t.bundleHeading} · ${exposed.length}`}
+            rightTitle={`${t.serverHeading} · ${serverEntries.length}`}
+            left={
+              exposed.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{t.bundleEmpty}</p>
+              ) : (
+            <ul ref={list} className="grid gap-1.5 text-xs">
               {exposed.map((entry) => {
                 const issue = entry.issue
                 const hidden = issue && issue.kind !== "dead-prefix" && issue.kind !== "google-key"
                 const Icon = issue?.severity === "error" ? CircleAlert : issue?.severity === "warning" ? TriangleAlert : Info
                 return (
-                  <li key={entry.line} data-severity={issue?.severity} className="grid gap-1 px-2 py-1.5 data-[severity=error]:bg-red-500/5 data-[severity=warning]:bg-amber-500/5">
+                  <li key={entry.line} data-severity={issue?.severity} className="grid gap-1 rounded-md border bg-background px-2 py-1.5 data-[severity=error]:border-dashed data-[severity=error]:border-red-500/50 data-[severity=warning]:border-amber-500/40">
                     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-mono">
+                      {entry.deadPrefix ? null : <Globe aria-hidden className="size-3 shrink-0 self-center text-muted-foreground" />}
                       <span className="min-w-0 font-medium break-all">
                         <span className="text-muted-foreground">{entry.prefix}</span>
                         {entry.key.slice(entry.prefix.length)}
@@ -240,16 +257,21 @@ export function PublicEnvGuard({
                         {entry.deadPrefix ? <span className="italic">undefined</span> : hidden ? <span aria-label={t.masked}>{mask(entry.value)}</span> : entry.value}
                       </span>
                     </div>
-                    {issue && (
-                      <div className={cn("flex gap-1.5", tones[issue.severity])}>
-                        <span className="flex h-6 shrink-0 items-center">
-                          <Icon aria-hidden className="size-3.5" />
-                        </span>
-                        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="py-1">
-                            {fill(t[issue.kind], { shape: issue.shape ?? "", prefix: entry.prefix || entry.deadPrefix, framework: frameworkName })}
-                            {issue.fix === null && ` ${fill(t.duplicate, { fix: entry.bare })}`}
-                          </span>
+                    {issue?.severity === "error" && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <BlastRadiusChip label={t.everyVisitor} tone="failed" />
+                        <span className="text-[11px] font-medium text-red-800 dark:text-red-200">{t.refusedEntry}</span>
+                      </div>
+                    )}
+                    {issue && (() => {
+                      const message = (
+                        <>
+                          {fill(t[issue.kind], { shape: issue.shape ?? "", prefix: entry.prefix || entry.deadPrefix, framework: frameworkName })}
+                          {issue.fix === null && ` ${fill(t.duplicate, { fix: entry.bare })}`}
+                        </>
+                      )
+                      const actions = (
+                        <span className="flex flex-wrap items-center gap-1.5">
                           {issue.fix !== undefined && (
                             <button
                               type="button"
@@ -279,13 +301,40 @@ export function PublicEnvGuard({
                             </button>
                           )}
                         </span>
-                      </div>
-                    )}
+                      )
+                      return issue.severity === "info" ? (
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+                          <Icon aria-hidden className="size-3.5 shrink-0" />
+                          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{message}</span>
+                          {actions}
+                        </div>
+                      ) : (
+                        <FieldNotice state={issue.severity === "error" ? "failed" : "warning"} icon={<Icon />} action={actions}>
+                          {message}
+                        </FieldNotice>
+                      )
+                    })()}
                   </li>
                 )
               })}
             </ul>
-          )}
+              )
+            }
+            right={
+              serverEntries.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{t.serverEmpty}</p>
+              ) : (
+                <ul className="grid gap-1 text-xs">
+                  {serverEntries.map((entry) => (
+                    <li key={entry.line} className="flex min-w-0 items-center gap-1.5 rounded-md border border-emerald-500/30 bg-background px-2 py-1 font-mono">
+                      <Server aria-hidden className="size-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span className="min-w-0 truncate">{entry.key}</span>
+                    </li>
+                  ))}
+                </ul>
+              )
+            }
+          />
         </section>
       )}
     </div>

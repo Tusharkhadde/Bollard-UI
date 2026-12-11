@@ -3,9 +3,18 @@
 // Bollard UI — pincode-input · MIT licence · https://bollard-ui.vercel.app/components/pincode-input
 
 import * as React from "react"
-import { CircleAlert, LoaderCircle, MapPin, RotateCw, TriangleAlert } from "lucide-react"
+import { LoaderCircle, MapPin, RotateCw } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldHazardStatus,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
+
 import { findPostcodeProblem, normalizePostcode, pinRegion, POSTCODE_SHAPES, sameCity, sameState, type PinPlace, type PostcodeProblem } from "./pincode"
 
 export * from "./pincode"
@@ -39,8 +48,7 @@ export const PINCODE_MESSAGES = {
 
 type Lookup = { pin: string; state: "checking" } | { pin: string; state: "done"; place: PinPlace | null | undefined } | { pin: string; state: "failed" }
 const fill = (s: string, d: Record<string, string>) => s.replace(/\{(\w+)\}/g, (m, k: string) => d[k] ?? m)
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = cn(fieldFixClass, "whitespace-nowrap")
 
 export interface PincodeInputProps extends Omit<React.ComponentProps<"input">, "value" | "defaultValue" | "onChange"> {
   /** Visible label. */
@@ -169,14 +177,19 @@ export function PincodeInput({
   if (problem?.kind === "other-country") Object.assign(d, POSTCODE_SHAPES[problem.country] ?? { name: "Indian", label: "PIN code" })
 
   const warn = (key: string, text: React.ReactNode, action?: React.ReactNode) => (
-    <p key={key} className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-      <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><span className="py-1">{text}</span>{action}</span>
-    </p>
+    <FieldNotice key={key} state="warning" action={action || undefined}>
+      {text}
+    </FieldNotice>
   )
+  const uiState = mapFieldState({
+    pending: current?.state === "checking",
+    failed: place === null,
+    warning: !!problem || stateOff || cityOff || current?.state === "failed",
+    passed: !!place && !stateOff && !cityOff,
+  })
 
   return (
-    <div data-slot="pincode-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="pincode-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <style>{`@keyframes cui-pincode-input-reveal{from{opacity:0;transform:translateY(-4px)}}`}</style>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
       <input
@@ -196,7 +209,8 @@ export function PincodeInput({
         aria-describedby={[`${inputId}-status`, describedBy].filter(Boolean).join(" ")}
         aria-invalid={place === null || undefined}
         data-warning={problem || stateOff ? "" : undefined}
-        className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base tracking-wider shadow-xs transition-[color,box-shadow] outline-none placeholder:font-sans placeholder:tracking-normal placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
+        data-state={place === null ? "failed" : problem || stateOff ? "warning" : undefined}
+        className={cn(fieldControlClass, "font-mono tracking-wider placeholder:font-sans placeholder:tracking-normal")}
         {...props}
       />
       <div id={`${inputId}-status`} aria-live="polite" className="grid min-h-6 gap-1.5 text-xs">
@@ -226,9 +240,12 @@ export function PincodeInput({
           warn(
             "state",
             fill(t.stateMismatch, { ...d, typed: state! }),
-            onUseState && pinStates.length === 1 && (
-              <button type="button" onClick={() => onUseState(pinStates[0])} className={fixClass}>{fill(t.useState, d)}</button>
-            )
+            <span className="flex flex-wrap items-center gap-1.5">
+              <BlastRadiusChip label={pinStates.join(` ${t.or} `)} />
+              {onUseState && pinStates.length === 1 && (
+                <button type="button" onClick={() => onUseState(pinStates[0])} className={fixClass}>{fill(t.useState, d)}</button>
+              )}
+            </span>
           )}
         {current?.state === "checking" && (
           <p className="flex items-center gap-1.5 py-1 text-muted-foreground motion-safe:animate-pulse">
@@ -241,13 +258,12 @@ export function PincodeInput({
           ))}
         {current?.state === "done" && current.place === undefined && <p className="py-1 text-muted-foreground">{t.notChecked}</p>}
         {place === null && (
-          <div role="alert" className="flex gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-sm text-red-900 motion-safe:animate-[cui-pincode-input-reveal_250ms_ease-out] dark:text-red-100">
-            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
-            <p>{fill(t.notFound, d)}</p>
+          <div role="alert" className="motion-safe:animate-[cui-pincode-input-reveal_250ms_ease-out]">
+            <FieldHazardStatus state="failed" title={fill(t.notFound, d)} />
           </div>
         )}
         {place && (
-          <div className="flex gap-2.5 rounded-md border bg-muted/40 px-3 py-2.5 text-sm motion-safe:animate-[cui-pincode-input-reveal_250ms_ease-out]">
+          <div className="flex gap-2.5 rounded-lg bg-muted/40 px-3 py-2.5 text-sm motion-safe:animate-[cui-pincode-input-reveal_250ms_ease-out]">
             <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <div className="grid min-w-0 gap-0.5">
               <p className="font-medium">

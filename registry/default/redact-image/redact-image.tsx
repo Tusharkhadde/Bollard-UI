@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleAlert, Download, LoaderCircle, ScanText, ShieldCheck, SquarePlus, TriangleAlert, Undo2, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { covers, inspectPng, padRegion, type Region } from "./redact"
 
 export { covers, findSensitiveText, inspectPng, padRegion, SENSITIVE_LABELS, type DetectedWord, type PngReport, type Region, type SensitiveKind } from "./redact"
@@ -266,8 +267,18 @@ export function RedactImage({
     }
   }
 
+  const uiState = mapFieldState({ warning: true })
   return (
-    <div data-slot="redact-image" className={cn("grid w-full max-w-xl gap-2", className)} {...props}>
+    <div data-slot="redact-image" data-ui-state={uiState} className={cn("grid w-full max-w-xl gap-2", className)} {...props}>
+      <div data-slot="redact-image-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · viewers of the image" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · the pixels you hide" />
+          <BlastRadiusChip tone="warning" label="Time · after you share it" />
+        </div>
+        <ConsequenceSentence state="warning">Anything not covered is still in the image.</ConsequenceSentence>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => update(boxes.slice(0, -1))} disabled={!boxes.length} className={cn(button, "border hover:bg-accent")}>
           <Undo2 aria-hidden className="size-4" />

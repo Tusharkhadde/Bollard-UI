@@ -3,12 +3,26 @@
 // Bollard UI — password-input · MIT licence · https://bollard-ui.vercel.app/components/password-input
 
 import * as React from "react"
-import { ArrowBigUpDash, Eye, EyeOff, Languages, Space } from "lucide-react"
+import { Eye, EyeOff } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+
+function Keycap({ children, hot }: { children: React.ReactNode; hot?: boolean }) {
+  return (
+    <kbd
+      className={cn(
+        "inline-grid h-8 min-w-8 place-items-center rounded-md border bg-background px-1.5 font-mono text-sm text-foreground shadow-[0_2px_0_0] shadow-foreground/15",
+        hot && "border-amber-500/70 bg-amber-500/15 shadow-amber-700/30",
+      )}
+    >
+      {children}
+    </kbd>
+  )
+}
 
 const SCRIPTS = ["Cyrillic", "Greek", "Arabic", "Hebrew", "Devanagari", "Bengali", "Tamil", "Thai", "Han", "Hangul", "Hiragana", "Katakana"].map(
-  (name) => [name, new RegExp(`\\p{Script=${name}}`, "u")] as const
+  (name) => [name, new RegExp(`\\p{Script=${name}}`, "u")] as const,
 )
 
 /** Names the writing system of the first non-Latin letter in `text` (e.g. "Cyrillic"), or null. */
@@ -54,11 +68,6 @@ export interface PasswordInputProps
 }
 
 type KeyPress = { script: string; pressed: string; typed: string }
-
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent pr-10 pl-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
 /**
  * A password field for the "wrong password" that was actually typed right:
@@ -138,34 +147,15 @@ export function PasswordInput({
   const script = foreignScript(password)
   const layout = script ? (keyPress?.script === script ? keyPress : { script }) : null
   const spaces = pasted ? edgeSpaces(password) : null
-  const warnings: { key: string; icon: React.ReactNode; text: React.ReactNode; fix?: () => void }[] = []
-  if (capsLock) warnings.push({ key: "caps", icon: <ArrowBigUpDash />, text: capsLockMessage })
-  if (layout) {
-    warnings.push({
-      key: "layout",
-      icon: <Languages />,
-      text: "pressed" in layout ? layoutMessage(layout.script, layout.pressed, layout.typed) : scriptMessage(layout.script),
-    })
-  }
-  if (spaces) {
-    warnings.push({
-      key: "space",
-      icon: <Space />,
-      text: spaceMessage(spaces),
-      fix: () => {
-        update(password.trim())
-        inputRef.current?.focus()
-      },
-    })
-  }
-
+  const warned = Boolean(capsLock || layout || spaces)
+  const uiState = mapFieldState({ warning: warned })
   const hold = peek === "hold"
   const stopPeek = () => hold && setPeeking(false)
   const peekName = peekLabel ?? (hold ? "Hold to show password" : peeking ? "Hide password" : "Show password")
 
   return (
-    <div data-slot="password-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
-      <label htmlFor={inputId} className="w-fit text-sm font-medium">
+    <div data-slot="password-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-2", className)}>
+      <label htmlFor={inputId} className="w-fit text-sm font-medium tracking-tight">
         {label}
       </label>
       <div className="relative">
@@ -197,8 +187,9 @@ export function PasswordInput({
             onBlur?.(event)
           }}
           aria-describedby={hintId}
-          data-warning={warnings.length ? "" : undefined}
-          className={fieldClass}
+          data-warning={warned ? "" : undefined}
+          data-state={uiState === "idle" ? undefined : uiState}
+          className={cn(fieldControlClass, "pr-10")}
           {...props}
         />
         <button
@@ -226,33 +217,57 @@ export function PasswordInput({
           onContextMenu={(event) => event.preventDefault()}
           className={cn(
             "absolute top-1/2 right-1 grid size-7 -translate-y-1/2 touch-none place-items-center rounded-md text-muted-foreground transition-colors select-none hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            peeking && "bg-accent text-foreground"
+            peeking && "bg-accent text-foreground",
           )}
         >
           {!hold && peeking ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}
         </button>
       </div>
-      <div id={hintId} aria-live="polite" className="min-h-6 text-xs">
-        {warnings.length ? (
-          <ul className="text-amber-700 dark:text-amber-400">
-            {warnings.map((warning) => (
-              <li key={warning.key} className="flex gap-1.5">
-                <span aria-hidden className="flex h-6 shrink-0 items-center [&_svg]:size-3.5">
-                  {warning.icon}
+      <div id={hintId} aria-live="polite" className="min-h-7 text-xs">
+        {warned ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {capsLock && (
+              <span className="inline-flex items-center gap-2">
+                <Keycap hot>Caps</Keycap>
+                <span className="sr-only">{capsLockMessage}</span>
+              </span>
+            )}
+            {layout && "pressed" in layout && (
+              <span className="inline-flex items-center gap-1.5">
+                <Keycap>{layout.pressed}</Keycap>
+                <span aria-hidden className="text-muted-foreground">
+                  lands as
                 </span>
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                  <span className="py-1">{warning.text}</span>
-                  {warning.fix && (
-                    <button type="button" onClick={warning.fix} className={fixClass}>
-                      {trimLabel}
-                    </button>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
+                <Keycap hot>{layout.typed}</Keycap>
+                <span className="sr-only">{layoutMessage(layout.script, layout.pressed, layout.typed)}</span>
+              </span>
+            )}
+            {layout && !("pressed" in layout) && (
+              <span className="inline-flex items-center gap-2">
+                <Keycap hot>{layout.script}</Keycap>
+                <span className="text-muted-foreground">{scriptMessage(layout.script)}</span>
+              </span>
+            )}
+            {spaces && (
+              <span className="inline-flex items-center gap-2">
+                {(spaces === "start" || spaces === "both") && <Keycap hot>␣</Keycap>}
+                <span className="text-muted-foreground">{spaceMessage(spaces)}</span>
+                {(spaces === "end" || spaces === "both") && <Keycap hot>␣</Keycap>}
+                <button
+                  type="button"
+                  onClick={() => {
+                    update(password.trim())
+                    inputRef.current?.focus()
+                  }}
+                  className={fieldFixClass}
+                >
+                  {trimLabel}
+                </button>
+              </span>
+            )}
+          </div>
         ) : hint ? (
-          <p className="py-1 text-muted-foreground">{hint}</p>
+          <p className="px-0.5 py-1 text-muted-foreground">{hint}</p>
         ) : null}
       </div>
     </div>

@@ -6,6 +6,7 @@ import * as React from "react"
 import { LoaderCircle, RotateCw, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type BulkScope = "page" | "all"
 
@@ -132,6 +133,7 @@ export function BulkScopeConfirm({
   return (
     <section
       data-slot="bulk-scope-confirm"
+      data-ui-state={mapFieldState({ pending, failed: drifted, warning: (details.breakdown ?? []).some((item) => item.risky && item.count > 0) })}
       aria-label={`${action} ${noun[1]}`}
       className={cn(
         "w-full max-w-md space-y-4 rounded-xl border bg-card p-4 sm:p-5 text-sm text-card-foreground",
@@ -168,9 +170,12 @@ export function BulkScopeConfirm({
         </div>
       </fieldset>
 
-      <p aria-live="polite" className="text-base font-medium text-balance">
-        {describeScope(action, details, noun, locale)}.
-      </p>
+      <div aria-live="polite" className="space-y-1.5">
+        <ConsequenceSentence state={drifted ? "failed" : "warning"} className="text-base font-medium text-balance">
+          {describeScope(action, details, noun, locale)}.
+        </ConsequenceSentence>
+        <BlastRadiusChip tone={drifted ? "failed" : "warning"} label={`${number.format(details.count)} ${details.count === 1 ? noun[0] : noun[1]}`} />
+      </div>
 
       {!!details.breakdown?.length && (
         <ul className="space-y-1.5" aria-label="Breakdown">
@@ -179,8 +184,8 @@ export function BulkScopeConfirm({
             const flagged = item.risky && item.count > 0
             return (
               <li key={item.label} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1">
-                <span className={cn(flagged && "font-medium text-amber-800 dark:text-amber-300")}>
-                  {number.format(item.count)} {item.label}
+                <span className={cn(flagged && "font-medium")}>
+                  {flagged ? <BlastRadiusChip tone="warning" label={`${number.format(item.count)} ${item.label}`} /> : `${number.format(item.count)} ${item.label}`}
                 </span>
                 <span className="text-xs tabular-nums text-muted-foreground">
                   {share > 0 && share < 1 ? "<1" : Math.round(share)}%
@@ -215,17 +220,13 @@ export function BulkScopeConfirm({
       <div aria-live="polite" id={`${id}-drift`}>
         {drifted && (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-50">
-            <p className="flex min-w-0 flex-1 basis-56 items-start gap-2">
-              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-              <span>{driftMessage(number.format(acknowledged), number.format(all.count))}</span>
-            </p>
-            <button
-              type="button"
-              onClick={() => setAcknowledged(all.count)}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-amber-400 bg-background/60 px-3 text-xs font-medium outline-none hover:bg-background focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-amber-500/50 dark:bg-transparent dark:hover:bg-amber-950"
-            >
-              <RotateCw aria-hidden className="size-3.5" /> {acknowledgeLabel}
-            </button>
+            <FieldNotice state="failed" icon={<TriangleAlert />} className="min-w-0 flex-1 basis-56" action={
+              <button type="button" onClick={() => setAcknowledged(all.count)} className={fieldFixClass}>
+                <RotateCw aria-hidden className="size-3.5" /> {acknowledgeLabel}
+              </button>
+            }>
+              {driftMessage(number.format(acknowledged), number.format(all.count))}
+            </FieldNotice>
           </div>
         )}
       </div>

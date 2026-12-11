@@ -6,6 +6,7 @@ import * as React from "react"
 import { ChevronsDownUp, Link2Off, Moon, Printer, Scissors, Table, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceBoard, ConsequenceSentence, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { A4_CONTENT_WIDTH, applyPrintFixes, printFixCss, scanForPrint, type PrintIssue, type PrintIssueKind } from "./print-scan"
 
 export * from "./print-scan"
@@ -13,8 +14,7 @@ export * from "./print-scan"
 const button =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md px-4 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
 const small = "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 
 const icons: Record<PrintIssueKind, typeof Moon> = { dark: Moon, collapsed: ChevronsDownUp, wide: Table, clipped: Scissors, links: Link2Off }
 
@@ -58,6 +58,11 @@ export interface PrintGuardProps extends Omit<React.ComponentProps<"div">, "chil
   autoFixedText?: string
   /** Button text to review an auto-fixed printout. */
   reviewLabel?: string
+  /** Board column headings: what paper loses with the current choices, and what gets fixed. */
+  lostTitle?: string
+  fixedTitle?: string
+  /** Consequence line while something is still left unfixed. `{count}` is filled in. */
+  consequenceText?: string
 }
 
 /**
@@ -82,6 +87,9 @@ export function PrintGuard({
   cancelLabel = "Cancel",
   autoFixedText = "Fixed {count} for that printout.",
   reviewLabel = "Review",
+  lostTitle = "Paper loses",
+  fixedTitle = "Fixed on paper",
+  consequenceText = "Whoever reads the printout misses {count} that's on screen now.",
   className,
   ...props
 }: PrintGuardProps) {
@@ -169,6 +177,10 @@ export function PrintGuard({
   }, [checkOnMount, scan])
 
   const chosen = issues.filter((issue) => !skipped.has(issue.kind))
+  const lost = issues.filter((issue) => skipped.has(issue.kind))
+  const affected = issues.reduce((sum, issue) => sum + issue.count, 0)
+  const lostCount = lost.reduce((sum, issue) => sum + issue.count, 0)
+  const widest = issues.find((issue) => issue.kind === "wide")?.cut ?? 0
 
   return (
     <div data-slot="print-guard" className={cn("w-full", className)} {...props}>
@@ -213,6 +225,11 @@ export function PrintGuard({
               <TriangleAlert aria-hidden className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
               {title}
             </p>
+            <div data-slot="print-guard-radius" className="flex flex-wrap gap-1.5 px-3 pt-2">
+              <BlastRadiusChip tone={lostCount ? "failed" : "warning"} label={`${plural(affected, "thing", "things")} differ on paper`} />
+              {widest > 0 && <BlastRadiusChip label={`~${Math.round(widest * 100)}% of a table off the page`} />}
+              <BlastRadiusChip tone="neutral" label={`${Math.round(pageWidth)} px printable width`} />
+            </div>
             <ul className="grid gap-2 px-3 py-2.5">
               {issues.map((issue) => {
                 const Icon = icons[issue.kind]
@@ -241,6 +258,18 @@ export function PrintGuard({
                 )
               })}
             </ul>
+            {issues.length > 0 && (
+              <div className="space-y-2 px-3 pb-2.5">
+                <ConsequenceBoard
+                  aria-label={title}
+                  leftTitle={lostTitle}
+                  rightTitle={fixedTitle}
+                  left={lost.length ? lost.map((issue) => <p key={issue.kind} className="text-xs">{describeIssue(issue).problem}</p>) : <p className="text-xs text-muted-foreground">—</p>}
+                  right={chosen.length ? chosen.map((issue) => <p key={issue.kind} className="text-xs">{describeIssue(issue).fix}</p>) : <p className="text-xs text-muted-foreground">—</p>}
+                />
+                {lostCount > 0 && <ConsequenceSentence state="failed">{consequenceText.replace("{count}", plural(lostCount, "thing", "things"))}</ConsequenceSentence>}
+              </div>
+            )}
             <div className="flex flex-wrap justify-end gap-2 border-t border-amber-500/20 px-3 py-2">
               <button type="button" onClick={close} className={cn(small, "hover:bg-amber-500/15")}>
                 {cancelLabel}

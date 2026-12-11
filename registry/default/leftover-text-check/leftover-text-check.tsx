@@ -4,9 +4,16 @@
 
 import * as React from "react"
 import { Bot, Check, CopyX, Loader2, PenLine, Trash2, Undo2 } from "lucide-react"
-import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { fillPlaceholder, findLeftovers, removeRanges, type Leftover, type LeftoverKind } from "./detect"
 
@@ -114,7 +121,7 @@ export function LeftoverTextCheck({
   const fieldRef = React.useRef<HTMLTextAreaElement>(null)
   const listRef = React.useRef<HTMLUListElement>(null)
   const publishRef = React.useRef<HTMLButtonElement>(null)
-  const reduce = useReducedMotion()
+  const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   const auto = React.useId()
   const id = idProp ?? auto
 
@@ -184,7 +191,7 @@ export function LeftoverTextCheck({
     setChecked(value)
     if (live.length && !armed) {
       setArmed(true)
-      if (!reduce && publishRef.current) animate(publishRef.current, { x: [0, -5, 5, -3, 0] }, { duration: 0.3 })
+      if (!reduce && publishRef.current) publishRef.current?.animate?.([{ transform: "translateX(0px)" }, { transform: "translateX(-5px)" }, { transform: "translateX(5px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(0px)" }], { duration: 300 })
       return
     }
     setPublishing(true)
@@ -198,8 +205,24 @@ export function LeftoverTextCheck({
     }
   }
 
-  return (
-    <div data-slot="leftover-text-check" data-state={found.length ? "found" : "clear"} className={cn("grid w-full min-w-0 gap-2", className)}>
+    const uiState = mapFieldState({ pending: false, failed: false, warning: (Array.isArray(found) ? found.length > 0 : typeof found === "number" ? found > 0 : !!found), passed: false })
+return (
+    <div data-ui-state={uiState} data-slot="leftover-text-check" data-state={found.length ? "found" : "clear"} className={cn("grid w-full min-w-0 gap-2", className)}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <textarea
         ref={fieldRef}
         id={id}
@@ -240,18 +263,14 @@ export function LeftoverTextCheck({
 
       {found.length > 0 && (
         <ul ref={listRef} className="grid gap-1.5">
-          <AnimatePresence initial={false}>
+          <>
             {(all ? found : found.slice(0, Math.max(1, maxVisible))).map((f, i) => {
               const Icon = ICON[f.kind]
               const fillable = f.kind === "placeholder"
               return (
-                <motion.li
+                <li
                   key={f.id}
                   data-leftover={f.id}
-                  layout={!reduce}
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0, transition: { delay: reduce ? 0 : Math.min(i, 5) * 0.04 } }}
-                  exit={{ opacity: 0, transition: { duration: 0.12 } }}
                   className={cn(
                     "grid min-w-0 gap-1.5 rounded-md border p-2.5",
                     f.kind === "refusal" ? "border-red-500/40 bg-red-500/5 dark:bg-red-500/10" : "border-amber-500/40 bg-amber-500/5 dark:bg-amber-500/10",
@@ -330,10 +349,10 @@ export function LeftoverTextCheck({
                       </button>
                     </div>
                   )}
-                </motion.li>
+                </li>
               )
             })}
-          </AnimatePresence>
+          </>
           {!all && found.length > Math.max(1, maxVisible) && (
             <li>
               <button type="button" onClick={() => setAll(true)} className={chip}>
@@ -344,9 +363,9 @@ export function LeftoverTextCheck({
         </ul>
       )}
 
-      <AnimatePresence initial={false}>
+      <>
         {undo && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <Check aria-hidden className="size-3.5 text-emerald-600 dark:text-emerald-400" />
             {undo.note}
             <button
@@ -361,9 +380,9 @@ export function LeftoverTextCheck({
               <Undo2 aria-hidden className="size-3.5" />
               {m.undo}
             </button>
-          </motion.p>
+          </p>
         )}
-      </AnimatePresence>
+      </>
 
       {onPublish && (
         <div className="grid gap-1.5">

@@ -6,6 +6,7 @@ import * as React from "react"
 import { EyeOff, Globe, Loader2, ShieldAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { detectPii, maskMatches, maskPii, PII_KINDS, type PiiKind, type PiiMatch } from "./pii"
 
 export { detectPii, luhn, maskMatches, maskPii, PII_KINDS, verhoeff, type PiiKind, type PiiMatch } from "./pii"
@@ -203,8 +204,18 @@ export function PiiPostGuard({
     : { box: "border-amber-500/30 bg-amber-500/5", text: "text-amber-800 dark:text-amber-300", solid: "bg-amber-700 text-white hover:bg-amber-800 dark:bg-amber-400 dark:text-amber-950" }
   const small = "inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
+  const uiState = mapFieldState({ failed: findings.length > 0 && !!severe, warning: findings.length > 0 && !severe, passed: findings.length === 0 })
   return (
-    <div data-slot="pii-post-guard" data-state={findings.length ? (severe ? "danger" : "warning") : "ok"} className={cn("grid w-full max-w-md gap-1.5 text-sm", className)}>
+    <div data-slot="pii-post-guard" data-ui-state={uiState} data-state={findings.length ? (severe ? "danger" : "warning") : "ok"} className={cn("grid w-full max-w-md gap-1.5 text-sm", className)}>
+      <div data-slot="pii-post-guard-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · anyone who can see the post" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · the public post" />
+          <BlastRadiusChip tone="warning" label="Time · until you delete it" />
+        </div>
+        <ConsequenceSentence state="warning">Personal data in a post is visible beyond the people in the draft.</ConsequenceSentence>
+      </div>
       <label htmlFor={fieldId} className="font-medium">{label ?? t.label}</label>
       <textarea
         ref={fieldRef}

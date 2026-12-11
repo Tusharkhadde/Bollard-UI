@@ -6,6 +6,7 @@ import * as React from "react"
 import { Fingerprint, KeyRound, LoaderCircle, LockKeyhole, ShieldCheck, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type ReauthMethod = "passkey" | "password" | "pin"
 export type ReauthCredential = { method: ReauthMethod; secret?: string }
@@ -160,7 +161,13 @@ export function ReauthGate({
   const Icon = ICONS[method]
 
   return (
-    <div data-slot="reauth-gate" data-state={queued ? "prompting" : unlocked ? "unlocked" : "locked"} className={cn("grid w-full max-w-md gap-3", className)} {...props}>
+    <div
+      data-slot="reauth-gate"
+      data-state={queued ? "prompting" : unlocked ? "unlocked" : "locked"}
+      data-ui-state={mapFieldState({ pending, failed: message === wrongText, warning: Boolean(queued) || ending, passed: unlocked && !queued })}
+      className={cn("grid w-full max-w-md gap-3", className)}
+      {...props}
+    >
       <style>{`@keyframes cui-reauth-gate-in{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}`}</style>
       {/* The chip's row is always reserved, so the buttons below never shift under the pointer. */}
       <div className="flex min-h-7 items-center justify-end">
@@ -189,7 +196,8 @@ export function ReauthGate({
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted"><ShieldCheck aria-hidden className="size-4" /></span>
             <div className="min-w-0 text-sm">
               <p id={`${id}-title`} className="font-medium">{fill(promptText, { action: queued.label })}</p>
-              <p className="text-xs text-muted-foreground">{reason} {fill(rememberText, { time: `${minutes} min` })}</p>
+              <BlastRadiusChip tone="failed" label={queued.label} className="mt-1" />
+              <ConsequenceSentence>{reason} {fill(rememberText, { time: `${minutes} min` })}</ConsequenceSentence>
             </div>
           </div>
           {methods.length > 1 ? (
@@ -223,7 +231,7 @@ export function ReauthGate({
                   className="h-9 min-w-0 flex-1 basis-40 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
                 />
                 <button type="submit" disabled={pending || !secret} className={cn(button, "bg-primary text-primary-foreground hover:bg-primary/90")}>
-                  {pending ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : null} Confirm
+                  {pending ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : null} {pending ? "Checking…" : `Unlock to ${queued.label}`}
                 </button>
               </>
             )}
@@ -231,9 +239,9 @@ export function ReauthGate({
           </form>
         </div>
       ) : null}
-      <p id={`${id}-msg`} aria-live="polite" className={cn("text-xs empty:hidden", queued ? "-mt-1.5 text-red-700 dark:text-red-400" : "text-center text-muted-foreground")}>
-        {message}
-      </p>
+      <div id={`${id}-msg`} aria-live="polite" className={cn("empty:hidden", queued ? "-mt-1.5" : "text-center")}>
+        {message ? <FieldNotice state={message === wrongText ? "failed" : message === cancelledText ? "warning" : "passed"}>{message}</FieldNotice> : null}
+      </div>
     </div>
   )
 }

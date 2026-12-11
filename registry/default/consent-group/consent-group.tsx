@@ -6,6 +6,14 @@ import * as React from "react"
 import { ClipboardCheck, ListChecks } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface ConsentItem {
   id: string
@@ -147,8 +155,24 @@ export function ConsentGroup({
     { heading: optionalHeading, list: items.filter((item) => !item.required) },
   ].filter((group) => group.list.length)
 
-  return (
-    <fieldset data-slot="consent-group" className={cn("m-0 grid w-full min-w-0 gap-3 border-0 p-0", className)} {...props}>
+    const uiState = mapFieldState({ warning: unticked.some((item) => item.required), passed: items.length > 0 && unticked.every((item) => !item.required) })
+return (
+    <fieldset data-ui-state={uiState} data-slot="consent-group" className={cn("m-0 grid w-full min-w-0 gap-3 border-0 p-0", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <style>{`@keyframes cui-consent-group-in{from{opacity:0;transform:translateY(-4px)}}@keyframes cui-consent-group-flash{from{background-color:color-mix(in oklab,var(--primary) 12%,transparent)}}`}</style>
       <legend className="mb-3 text-sm font-medium">{legend}</legend>
       {groups.map((group) => (

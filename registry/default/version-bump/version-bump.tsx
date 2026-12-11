@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArrowRight, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   BUMP_RANK,
   bumpVersion,
@@ -135,7 +136,7 @@ export function VersionBump({
 
   if (!cur || !next) {
     return (
-      <div role="alert" data-slot="version-bump" className={cn("text-sm text-destructive", className)} {...props}>
+      <div role="alert" data-slot="version-bump" data-ui-state="failed" className={cn("text-sm text-destructive", className)} {...props}>
         {m.invalid(current)}
       </div>
     )
@@ -168,12 +169,13 @@ export function VersionBump({
   }
 
   return (
-    <div data-slot="version-bump" className={cn("grid w-full max-w-sm gap-3", className)} {...props}>
+    <div data-slot="version-bump" data-ui-state={mapFieldState({ warning: bump === "major", passed: bump !== "major" })} className={cn("grid w-full max-w-sm gap-3", className)} {...props}>
       <style>{keyframes}</style>
       <div className="grid gap-1">
         <span id={`${groupId}-label`} className="text-sm font-medium">
           {m.label}
         </span>
+        <RadiusDiff leftLabel="Now" rightLabel="Next" left={<span className="font-mono">{curText}</span>} right={<span className="font-mono">{nextText}</span>} />
         <p aria-live="polite" className="flex items-center gap-2 font-mono text-2xl font-semibold tabular-nums">
           <span className="text-muted-foreground">{curText}</span>
           <ArrowRight aria-label="to" className="size-5 shrink-0 text-muted-foreground" />

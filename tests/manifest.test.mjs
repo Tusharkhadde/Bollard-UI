@@ -5,7 +5,7 @@ import { buildManifest } from "../scripts/build-manifest.mjs"
 test("manifest inventories all registry components and the headless hook", () => {
   const manifest = buildManifest(process.cwd())
 
-  assert.equal(manifest.components.length, 352)
+  assert.equal(manifest.components.length, 353)
   assert.ok(manifest.components.some((component) => component.name === "use-bollard-field"))
   assert.ok(manifest.components.every((component) => component.fields && component.name))
 })

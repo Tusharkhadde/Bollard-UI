@@ -6,9 +6,9 @@ import * as React from "react"
 import { tzOffset, tzScan } from "@date-fns/tz"
 import NumberFlow from "@number-flow/react"
 import { Check, Plane } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -100,6 +100,9 @@ export interface TimezoneMismatchProps extends Omit<React.ComponentProps<"div">,
   doneText?: string
   /** Accessible name of the banner. */
   regionLabel?: string
+  /** Blast-radius chips. `{gap}` and `{account}` are filled in. */
+  offByLabel?: string
+  savesInLabel?: string
 }
 
 const fill = (template: string, values: Record<string, string>) =>
@@ -144,6 +147,8 @@ export function TimezoneMismatch({
   keepAccountLabel = "Keep account zone",
   doneText = "Times now show in {zone} time.",
   regionLabel = "Time zone mismatch",
+  offByLabel = "Every time shown is {gap} off your clock",
+  savesInLabel = "New events save in {account} time",
   className,
   ...props
 }: TimezoneMismatchProps) {
@@ -152,7 +157,6 @@ export function TimezoneMismatch({
   const [answered, setAnswered] = React.useState(true)
   const [done, setDone] = React.useState<string | null>(null)
   const doneRef = React.useRef<HTMLParagraphElement>(null)
-  const reduceMotion = useReducedMotion()
   const pair = `${accountTimeZone}→${device}`
 
   React.useEffect(() => {
@@ -197,7 +201,7 @@ export function TimezoneMismatch({
     isKnownZone(accountTimeZone) &&
     !sameClock(device, accountTimeZone, now)
   const tone = tones.info
-  const spring = reduceMotion ? { duration: 0.12 } : { type: "spring" as const, stiffness: 380, damping: 36 }
+  const gapMinutes = mismatch ? zoneOffset(device!, now!) - zoneOffset(accountTimeZone, now!) : 0
 
   const clock = (label: string, timeZone: string) => {
     const day = new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(now)
@@ -213,9 +217,9 @@ export function TimezoneMismatch({
         >
           <span className="sr-only">{new Intl.DateTimeFormat(undefined, { timeZone, hour: "numeric", minute: "2-digit" }).format(now)}</span>
           <span aria-hidden className="inline-flex items-baseline">
-            <NumberFlow value={hour} animated={!reduceMotion} trend={0} />
+            <NumberFlow value={hour} trend={0} />
             <span>:</span>
-            <NumberFlow value={minute} format={{ minimumIntegerDigits: 2 }} animated={!reduceMotion} trend={0} digits={{ 1: { max: 5 } }} />
+            <NumberFlow value={minute} format={{ minimumIntegerDigits: 2 }} trend={0} digits={{ 1: { max: 5 } }} />
             {period && <span className="ml-1 text-sm font-medium">{period}</span>}
           </span>
           {day !== deviceDay && (
@@ -228,73 +232,61 @@ export function TimezoneMismatch({
     )
   }
 
+  if (!mismatch && !done) return null
+
   return (
-    <AnimatePresence initial={false}>
-      {(mismatch || done) && (
-        <motion.div
-          key="timezone-mismatch"
-          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: "auto" }}
-          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-          transition={spring}
-          className="overflow-hidden"
+    <div
+      data-slot="timezone-mismatch"
+      data-state={done ? "done" : "asking"}
+      role="region"
+      aria-label={regionLabel}
+      className={cn("overflow-hidden rounded-lg border", tone.surface, className)}
+      {...props}
+    >
+      {done ? (
+        <p
+          key="done"
+          ref={focusOnMount}
+          tabIndex={-1}
+          role="status"
+          onBlur={() => setDone(null)}
+          className={cn(bar, "font-medium outline-none")}
         >
-          <div
-            data-slot="timezone-mismatch"
-            data-state={done ? "done" : "asking"}
-            role="region"
-            aria-label={regionLabel}
-            className={cn("overflow-hidden rounded-lg border", tone.surface, className)}
-            {...props}
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              {done ? (
-                <motion.p
-                  key="done"
-                  ref={focusOnMount}
-                  tabIndex={-1}
-                  role="status"
-                  onBlur={() => setDone(null)}
-                  initial={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={spring}
-                  className={cn(bar, "font-medium outline-none")}
-                >
-                  <Check aria-hidden className={cn("size-4 shrink-0", tone.icon)} />
-                  {fill(doneText, { zone: done })}
-                </motion.p>
-              ) : (
-                mismatch && (
-                  <motion.div key="asking" exit={{ opacity: 0, transition: { duration: 0.12 } }}>
-                    <div className={cn(bar, "items-start py-2")}>
-                      <Plane aria-hidden className={cn("mt-0.5 size-4 shrink-0", tone.icon)} />
-                      <p className="min-w-0 flex-1 font-medium" aria-live="polite">
-                        {fill(message, {
-                          device: zoneCity(device!),
-                          account: zoneCity(accountTimeZone),
-                          gap: formatOffsetGap(zoneOffset(device!, now!) - zoneOffset(accountTimeZone, now!)),
-                        })}
-                      </p>
-                    </div>
-                    <div className="flex gap-2 px-3">
-                      {clock(deviceLabel, device!)}
-                      {clock(accountLabel, accountTimeZone)}
-                    </div>
-                    <div className="flex flex-wrap justify-end gap-2 px-3 py-2">
-                      <button type="button" onClick={() => choose("account")} className={cn(action, tone.outline)}>
-                        {keepAccountLabel}
-                      </button>
-                      <button type="button" onClick={() => choose("device")} className={cn(action, tone.solid)}>
-                        {useDeviceLabel}
-                      </button>
-                    </div>
-                  </motion.div>
-                )
-              )}
-            </AnimatePresence>
+          <Check aria-hidden className={cn("size-4 shrink-0", tone.icon)} />
+          {fill(doneText, { zone: done })}
+        </p>
+      ) : (
+        mismatch && (
+          <div key="asking">
+            <div className={cn(bar, "items-start py-2")}>
+              <Plane aria-hidden className={cn("mt-0.5 size-4 shrink-0", tone.icon)} />
+              <p className="min-w-0 flex-1 font-medium" aria-live="polite">
+                {fill(message, {
+                  device: zoneCity(device!),
+                  account: zoneCity(accountTimeZone),
+                  gap: formatOffsetGap(gapMinutes),
+                })}
+              </p>
+            </div>
+            <div data-slot="timezone-mismatch-radius" className="flex flex-wrap gap-1.5 px-3 pb-2">
+              <BlastRadiusChip label={fill(offByLabel, { gap: formatOffsetGap(gapMinutes).replace(/ (ahead|behind)$/, "") })} />
+              <BlastRadiusChip tone="neutral" label={fill(savesInLabel, { account: zoneCity(accountTimeZone) })} />
+            </div>
+            <div className="flex gap-2 px-3">
+              {clock(deviceLabel, device!)}
+              {clock(accountLabel, accountTimeZone)}
+            </div>
+            <div className="flex flex-wrap justify-end gap-2 px-3 py-2">
+              <button type="button" onClick={() => choose("account")} className={cn(action, tone.outline)}>
+                {keepAccountLabel}
+              </button>
+              <button type="button" onClick={() => choose("device")} className={cn(action, tone.solid)}>
+                {useDeviceLabel}
+              </button>
+            </div>
           </div>
-        </motion.div>
+        )
       )}
-    </AnimatePresence>
+    </div>
   )
 }

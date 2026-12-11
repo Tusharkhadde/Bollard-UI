@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleCheck, CircleDashed, CircleDotDashed, CircleHelp, Info, OctagonX, TriangleAlert, type LucideIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Each tone has its own icon shape, so no two statuses differ by colour alone. */
 export type StatusTone = "success" | "warning" | "danger" | "info" | "progress" | "neutral"
@@ -133,6 +134,7 @@ export function StatusChip<K extends string = DefaultStatus>({
         ref={chipRef}
         type="button"
         data-slot="status-chip"
+        data-ui-state={mapFieldState({ failed: def.tone === "danger", warning: def.tone === "warning", passed: def.tone === "success" })}
         data-tone={def.tone}
         aria-describedby={tipId}
         onFocus={() => setOpen(true)}

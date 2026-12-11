@@ -6,6 +6,14 @@ import * as React from "react"
 import { Check, ScanSearch, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkFilled, fieldKind, type FilledField, type FilledIssue } from "./autofill-rules"
 
 export * from "./autofill-rules"
@@ -198,8 +206,24 @@ export function AutofillCheck({
   }
 
   const suspect = issues.size > 0
-  return (
-    <div ref={rootRef} data-slot="autofill-check" className={cn("grid w-full gap-3", className)} {...props}>
+    const uiState = mapFieldState({ pending: false, failed: false, warning: (Array.isArray(issues) ? issues.length > 0 : typeof issues === "number" ? issues > 0 : !!issues), passed: false })
+return (
+    <div ref={rootRef} data-ui-state={uiState} data-slot="autofill-check" className={cn("grid w-full gap-3", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <style>{STYLE}</style>
       <div ref={bannerRef} aria-live="polite" className="empty:hidden">
         {filled.length > 0 && (

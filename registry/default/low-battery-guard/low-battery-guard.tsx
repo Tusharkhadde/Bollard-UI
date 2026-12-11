@@ -6,6 +6,7 @@ import * as React from "react"
 import { BatteryCharging, BatteryLow, BatteryWarning, PlugZap } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -168,6 +169,12 @@ export interface LowBatteryGuardProps extends Omit<React.ComponentProps<"div">, 
   startAnywayLabel?: string
   /** Button text to stop waiting. */
   cancelLabel?: string
+  /** Chip naming where the task gets cut. `{percent}` is filled in. */
+  cutLabel?: string
+  /** Chip naming the unfinished time. `{lost}` is filled in. */
+  lostLabel?: string
+  /** Consequence line when the battery won't last. `{task}`, `{percent}`, `{lost}` are filled in. */
+  consequenceText?: string
 }
 
 /**
@@ -201,6 +208,9 @@ export function LowBatteryGuard({
   startWhenPluggedLabel = "Start when plugged in",
   startAnywayLabel = "Start anyway",
   cancelLabel = "Cancel",
+  cutLabel = "Cut at {percent}",
+  lostLabel = "~{lost} left undone",
+  consequenceText = "The device would shut down {percent} of the way through {task}, with about {lost} still to go.",
   className,
   ...props
 }: LowBatteryGuardProps) {
@@ -249,7 +259,10 @@ export function LowBatteryGuard({
     level: `${Math.round(reading.level * 100)}%`,
     runway: result?.runway === undefined ? "" : formatMinutes(result.runway),
     duration: formatMinutes(duration),
+    percent: `${Math.round((result?.covers ?? 1) * 100)}%`,
+    lost: result?.runway === undefined ? "" : formatMinutes(Math.max(0, duration - result.runway)),
   }
+  const cut = !charging && verdict === "short" && result?.runway !== undefined
   const tone = tones[charging ? "success" : verdict === "short" ? "danger" : "warning"]
   const Icon = charging ? BatteryCharging : armed ? PlugZap : verdict === "short" ? BatteryWarning : BatteryLow
   const title = charging ? (autoStarted ? startedTitle : chargingTitle) : armed ? armedTitle : { ok: "", low: lowTitle, tight: tightTitle, short: shortTitle }[verdict]
@@ -288,6 +301,17 @@ export function LowBatteryGuard({
           </div>
         )}
       </div>
+      {!charging && (
+        <div data-slot="low-battery-guard-radius" className="space-y-1 px-3 pb-2">
+          <div className="flex flex-wrap gap-1.5">
+            <BlastRadiusChip tone="neutral" label={fill(durationLabel, values)} />
+            {cut && <BlastRadiusChip tone="failed" label={fill(cutLabel, values)} />}
+            {cut && <BlastRadiusChip tone="failed" label={fill(lostLabel, values)} />}
+            {verdict === "tight" && <BlastRadiusChip label={fill(runwayLabel, values)} />}
+          </div>
+          {cut && <ConsequenceSentence state="failed">{fill(consequenceText, values)}</ConsequenceSentence>}
+        </div>
+      )}
       {result?.runway !== undefined && (
         <div className="px-3 pb-2.5">
           <div

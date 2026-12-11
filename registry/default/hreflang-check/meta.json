@@ -33,6 +33,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Helps catch hreflang tags Google would ignore",
   "mistakes": [
     "hreflang not working",

@@ -6,6 +6,7 @@ import * as React from "react"
 import { CalendarClock, CircleCheck, LoaderCircle, MoonStar } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { analyzeSeries, isValidZone, zoneCity, type DstAttendee, type DstSeries, type ShiftRun } from "./dst"
 
 export { analyzeSeries, isValidZone, offsetAt, parseWall, wallParts, zoneCity, zonedToInstant, type AttendeeShift, type ClockChange, type DstAttendee, type DstRepeat, type DstSeries, type SeriesAnalysis, type ShiftRun } from "./dst"
@@ -135,6 +136,8 @@ export function DstShiftNotice({ series, attendees, value, defaultValue, onValue
   const total = analysis.attendees.reduce((sum, s) => sum + headcount(s.attendee), 0)
   const moved = analysis.attendees.filter((s) => s.runs.length)
   const still = analysis.attendees.filter((s) => !s.runs.length)
+  const afterHours = moved.some(({ runs }) => runs.some((run) => run.afterHours))
+  const uiState = mapFieldState({ pending: saving, failed: afterHours, warning: moved.length > 0, passed: moved.length === 0 })
 
   const describeRun = (run: ShiftRun, zone: string) => {
     const first = run.instants[0]
@@ -145,7 +148,7 @@ export function DstShiftNotice({ series, attendees, value, defaultValue, onValue
   }
 
   return (
-    <section data-slot="dst-shift-notice" data-state={moved.length ? "shifts" : "ok"} aria-labelledby={titleId} className={cn("grid w-full max-w-md min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground shadow-xs", moved.length && "border-amber-500/50", className)} {...props}>
+    <section data-slot="dst-shift-notice" data-state={moved.length ? "shifts" : "ok"} data-ui-state={uiState} aria-labelledby={titleId} className={cn("grid w-full max-w-md min-w-0 gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground shadow-xs", moved.length && "border-amber-500/50", className)} {...props}>
       <span aria-live="polite" className="sr-only">{status?.ok ? status.text : ""}</span>
       <div className="flex items-start gap-3">
         <span className={cn("grid size-9 shrink-0 place-items-center rounded-full", moved.length ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400")}>
@@ -157,6 +160,17 @@ export function DstShiftNotice({ series, attendees, value, defaultValue, onValue
             {moved.length ? fill(t.summary, { people: analysis.affectedPeople, total, count: analysis.instants.length }) : fill(t.summaryNone, { count: analysis.instants.length })}
           </p>
         </div>
+      </div>
+      <div data-slot="dst-shift-notice-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone={moved.length ? "warning" : "passed"} label={`People · ${analysis.affectedPeople} of ${total}`} />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="neutral" label={`Env · ${place(anchor)}`} />
+          <BlastRadiusChip tone={afterHours ? "failed" : moved.length ? "warning" : "neutral"} label={`Time · next ${analysis.instants.length} meetings`} />
+        </div>
+        {moved.length > 0 && (
+          <ConsequenceSentence state={afterHours ? "failed" : "warning"}>{fill(t.summary, { people: analysis.affectedPeople, total, count: analysis.instants.length })}</ConsequenceSentence>
+        )}
       </div>
 
       {moved.length > 0 && (

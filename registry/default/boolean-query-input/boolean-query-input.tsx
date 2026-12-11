@@ -3,9 +3,17 @@
 // Bollard UI — boolean-query-input · MIT licence · https://bollard-ui.vercel.app/components/boolean-query-input
 
 import * as React from "react"
-import { TextSearch, TriangleAlert, X } from "lucide-react"
+import { TextSearch, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  ConsequenceSentence,
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { lintQuery, parseQuery, queryParts, tokenizeQuery, type QueryIssue, type QueryIssueKind, type QueryPrecedence } from "./boolean-query"
 
 export * from "./boolean-query"
@@ -31,10 +39,8 @@ export const BOOLEAN_QUERY_MESSAGES: Record<QueryIssueKind, { message: string; f
 }
 
 const fill = (s: string, d: Record<string, string>) => s.replace(/\{(\w+)\}/g, (m, k: string) => d[k] ?? m)
-const field =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 max-w-full items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const field = fieldControlClass
+const fixClass = fieldFixClass
 
 export interface BooleanQueryInputProps extends Omit<React.ComponentProps<"input">, "value" | "defaultValue" | "onChange"> {
   /** Visible label. */
@@ -116,9 +122,13 @@ export function BooleanQueryInput({
   const parts = React.useMemo(() => queryParts(parseQuery(tokenizeQuery(query), precedence)), [query, precedence])
   const showReadback = parts.some((p) => p.role !== "term" || p.broken)
   const copy = issue && issue.kind !== "precedence" ? t[issue.kind] : undefined
+  const uiState = mapFieldState({
+    warning: !!issue,
+    passed: !!query.trim() && ready && issues.length === 0,
+  })
 
   return (
-    <div data-slot="boolean-query-input" className={cn("grid w-full max-w-md gap-1.5", className)}>
+    <div data-slot="boolean-query-input" data-ui-state={uiState} className={cn("grid w-full max-w-md gap-1.5", className)}>
       <style>{`@keyframes cui-boolean-query-input-pop{from{opacity:0;transform:scale(1.6)}}`}</style>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
       <input
@@ -136,6 +146,7 @@ export function BooleanQueryInput({
         }}
         aria-describedby={[showReadback && `${inputId}-readback`, `${inputId}-status`, describedBy].filter(Boolean).join(" ")}
         data-warning={issue ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         className={field}
         {...props}
       />
@@ -171,23 +182,25 @@ export function BooleanQueryInput({
           </div>
         )}
         <div id={`${inputId}-status`} aria-live="polite" className="grid gap-1.5">
+        {issue?.kind === "precedence" && (
+          <RadiusDiff
+            leftLabel="Typed"
+            rightLabel={t.readsAs}
+            left={<code className="font-mono">{query}</code>}
+            right={<code className="font-mono">{issue.detail.meant}</code>}
+          />
+        )}
         {issue && (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              {issue.kind === "precedence" ? (
-                <>
-                  <span className="py-1">
-                    {precedence === "and-first" ? t.andFirst : t.leftToRight}
-                    <span className="sr-only"> ({issue.detail.engine})</span> {t.meant}{" "}
-                    <code className="rounded-sm bg-amber-500/10 px-1 font-mono text-amber-900 dark:text-amber-200">{issue.detail.meant}</code>?
-                  </span>
+          <FieldNotice
+            state="warning"
+            action={
+              issue.kind === "precedence" ? (
+                <span className="flex flex-wrap items-center gap-1.5">
                   <button type="button" onClick={() => apply(issue.fix!)} aria-label={`${t.useMeant}: ${issue.detail.meant}`} className={fixClass}>{t.useMeant}</button>
                   <button type="button" onClick={() => apply(issue.keep!)} aria-label={`${t.keep}: ${issue.keep}`} className={fixClass}>{t.keep}</button>
-                </>
+                </span>
               ) : (
-                <>
-                  <span className="py-1">{fill(copy!.message, issue.detail)}</span>
+                <span className="flex flex-wrap items-center gap-1.5">
                   {issue.fix !== undefined && copy?.fix && (
                     <button type="button" onClick={() => apply(issue.fix!)} className={fixClass}>
                       <span className="truncate">{fill(copy.fix, issue.detail)}</span>
@@ -204,10 +217,23 @@ export function BooleanQueryInput({
                       <X aria-hidden className="size-3.5" />
                     </button>
                   )}
-                </>
-              )}
-            </span>
-          </p>
+                </span>
+              )
+            }
+          >
+            {issue.kind === "precedence" ? (
+              <>
+                {precedence === "and-first" ? t.andFirst : t.leftToRight}
+                <span className="sr-only"> ({issue.detail.engine})</span> {t.meant}{" "}
+                <code className="rounded-sm bg-amber-500/10 px-1 font-mono">{issue.detail.meant}</code>?
+              </>
+            ) : (
+              fill(copy!.message, issue.detail)
+            )}
+          </FieldNotice>
+        )}
+        {issue?.kind === "precedence" && (
+          <ConsequenceSentence state="warning">The engine groups this differently from the words you typed, so the search hits a different set.</ConsequenceSentence>
         )}
         </div>
       </div>

@@ -23,7 +23,6 @@
   ],
   "dependencies": [
     "lucide-react",
-    "motion",
     "date-fns",
     "@date-fns/tz"
   ],
@@ -53,5 +52,8 @@
   ],
   "fields": [
     "datetime"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

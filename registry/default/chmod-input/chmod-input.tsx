@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, Info, ShieldAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkMode, inferKind, toOctal, toRwx, type FileKind, type ModeIssue } from "@/registry/default/chmod-input/chmod"
 
 export { checkMode, inferKind, parseMode, toOctal, toRwx, type FileKind, type ModeIssue, type ModeIssueCode, type ModeOptions, type ParsedMode } from "@/registry/default/chmod-input/chmod"
@@ -215,8 +223,24 @@ export function ChmodInput({
     })
   const columns = isDir ? [t.dirRead, t.dirWrite, t.dirRun] : [t.read, t.write, t.run]
 
-  return (
-    <div data-slot="chmod-input" className={cn("grid w-full max-w-sm min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    const uiState = mapFieldState({ failed: blocking, warning: counted.length > 0, passed: !!text.trim() && counted.length === 0 })
+return (
+    <div data-ui-state={uiState} data-slot="chmod-input" className={cn("grid w-full max-w-sm min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <label htmlFor={inputId} className="font-medium">
           {t.label}

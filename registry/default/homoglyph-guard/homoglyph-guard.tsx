@@ -6,6 +6,7 @@ import * as React from "react"
 import { Info, ShieldAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { detectHomoglyphs, type HomoglyphFinding } from "./homoglyph"
 
 export { detectHomoglyphs, skeleton } from "./homoglyph"
@@ -37,10 +38,8 @@ export interface HomoglyphGuardProps
   looksLikeLabel?: string
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 max-w-full items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = fieldControlClass
+const fixClass = cn(fieldFixClass, "max-w-full")
 const NO_NAMES: string[] = []
 const flash = "motion-safe:animate-[cui-homoglyph-guard-flash_400ms_ease-out]"
 const keyframes = `@keyframes cui-homoglyph-guard-flash{0%{transform:scale(1.35);background-color:rgb(245 158 11 / .6)}100%{transform:scale(1)}}`
@@ -98,14 +97,21 @@ export function HomoglyphGuard({
   const serious = report.findings.some((f) => f.kind !== "ambiguous")
   const warn = serious || !!report.impersonates
   const unique = report.findings.filter((f, i, all) => all.findIndex((x) => x.char === f.char) === i)
+  const uiState = mapFieldState({ failed: !!report.impersonates, warning: warn })
 
   const update = (next: string) => {
     if (value === undefined) setInner(next)
     onValueChange?.(next)
   }
 
+  const fix = report.ascii ? (
+    <button type="button" onClick={() => update(report.ascii!)} aria-label={`${fixLabel} ${report.ascii}`} className={fixClass}>
+      {fixLabel} <span className="truncate font-mono">{report.ascii}</span>
+    </button>
+  ) : null
+
   return (
-    <div data-slot="homoglyph-guard" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="homoglyph-guard" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <style>{keyframes}</style>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
@@ -120,30 +126,34 @@ export function HomoglyphGuard({
         onChange={(event) => update(event.target.value)}
         aria-describedby={`${inputId}-report`}
         data-warning={warn ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         className={fieldClass}
         {...props}
       />
       <div id={`${inputId}-report`} aria-live="polite" className="min-h-6 text-xs">
         {report.findings.length > 0 || report.impersonates ? (
           <div className="grid gap-2">
-            <div className={cn("flex gap-1.5", warn ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
-              <span className="flex h-6 shrink-0 items-center">
-                {warn ? <ShieldAlert aria-hidden className="size-3.5" /> : <Info aria-hidden className="size-3.5" />}
-              </span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                <span className="py-1">
-                  {serious ? warningMessage : report.impersonates ? null : misreadMessage}
-                  {report.impersonates ? (
-                    <> {impersonationMessage} <strong className="font-semibold">{report.impersonates}</strong>.</>
-                  ) : null}
+            {warn ? (
+              <FieldNotice state={report.impersonates ? "failed" : "warning"} icon={<ShieldAlert />} action={fix}>
+                <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  {serious && <span>{warningMessage}</span>}
+                  {report.impersonates && (
+                    <>
+                      <span>{impersonationMessage}</span>
+                      <BlastRadiusChip label={report.impersonates} tone="failed" className="font-mono" />
+                    </>
+                  )}
                 </span>
-                {report.ascii ? (
-                  <button type="button" onClick={() => update(report.ascii!)} aria-label={`${fixLabel} ${report.ascii}`} className={fixClass}>
-                    {fixLabel} <span className="truncate font-mono">{report.ascii}</span>
-                  </button>
-                ) : null}
-              </span>
-            </div>
+              </FieldNotice>
+            ) : (
+              <div className="flex gap-1.5 text-muted-foreground">
+                <span className="flex h-6 shrink-0 items-center"><Info aria-hidden className="size-3.5" /></span>
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+                  <span className="py-1">{misreadMessage}</span>
+                  {fix}
+                </span>
+              </div>
+            )}
             {report.findings.length > 0 ? (
               <div className="grid gap-2 rounded-md border bg-muted/40 p-2">
                 <Readback chars={chars} findings={report.findings} />

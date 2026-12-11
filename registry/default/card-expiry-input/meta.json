@@ -21,6 +21,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Payment declined on card expiry",
   "mistakes": [
     "card expiry format mm yy",

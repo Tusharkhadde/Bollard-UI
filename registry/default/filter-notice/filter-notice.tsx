@@ -6,6 +6,7 @@ import * as React from "react"
 import { ListFilter, SearchX, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -116,11 +117,13 @@ export function FilterNotice({
   const tone = warn ? tones.warning : tones.info
   const Icon = shown === 0 ? SearchX : ListFilter
   const biggest = Math.max(0, ...filters.map((filter) => filter.hides ?? 0))
+  const uiState = mapFieldState({ failed: shown === 0 || hiddenSelected > 0, warning: hidden > 0 })
 
   return (
     <div
       data-slot="filter-notice"
       data-state={shown === 0 ? "empty" : warn ? "hidden-selection" : "filtered"}
+      data-ui-state={uiState}
       role="region"
       aria-label="Active filters"
       className={cn("overflow-hidden rounded-lg border transition-colors", tone.surface, className)}
@@ -136,6 +139,12 @@ export function FilterNotice({
         <button type="button" onClick={onClearAll} className={cn(action, shown === 0 ? tone.solid : tone.outline)}>
           {clearAllLabel}
         </button>
+      </div>
+      <div data-slot="filter-notice-radius" className="flex flex-wrap gap-1.5 px-3 pb-2">
+        <BlastRadiusChip tone={hiddenSelected > 0 ? "failed" : "neutral"} label={hiddenSelected > 0 ? `People · ${hiddenSelected} selected hidden` : "People · you, reading this list"} />
+        <BlastRadiusChip tone="neutral" label="Money · bulk actions skip hidden rows" />
+        <BlastRadiusChip tone="neutral" label="Env · this list" />
+        <BlastRadiusChip tone={shown === 0 ? "failed" : "warning"} label={`Time · ${filters.length} ${filters.length === 1 ? "filter" : "filters"} still on`} />
       </div>
       <ul className="flex flex-wrap gap-1.5 px-3 pb-2" aria-label="Filters">
         {filters.map((filter) => {
@@ -163,9 +172,11 @@ export function FilterNotice({
           )
         })}
       </ul>
-      <p aria-live="polite" className={cn("border-t border-inherit px-3 py-2 text-xs empty:hidden", tone.muted)}>
-        {hiddenSelected > 0 && fill(hiddenSelectedText, { count: hiddenSelected, verb: hiddenSelected === 1 ? "item is" : "items are" })}
-      </p>
+      {hiddenSelected > 0 && (
+        <div aria-live="polite" className="border-t border-inherit px-3 py-1">
+          <FieldNotice state="failed">{fill(hiddenSelectedText, { count: hiddenSelected, verb: hiddenSelected === 1 ? "item is" : "items are" })}</FieldNotice>
+        </div>
+      )}
     </div>
   )
 }

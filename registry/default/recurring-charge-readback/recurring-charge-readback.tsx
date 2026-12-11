@@ -6,6 +6,7 @@ import * as React from "react"
 import { Repeat, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { auditChargeLabel, planCharges, type ChargeInterval } from "@/registry/default/recurring-charge-readback/schedule"
 
 export * from "@/registry/default/recurring-charge-readback/schedule"
@@ -100,7 +101,7 @@ export function RecurringChargeReadback({
   const [mounted, setMounted] = React.useState<Date>()
   React.useEffect(() => setMounted(new Date()), [])
   const now = nowProp ? new Date(nowProp) : mounted
-  if (!now || Number.isNaN(now.getTime())) return <div data-slot="recurring-charge-readback" className={cn("min-h-16 text-sm", className)} {...props} />
+  if (!now || Number.isNaN(now.getTime())) return <div data-slot="recurring-charge-readback" data-ui-state={mapFieldState({ pending: true })} className={cn("min-h-16 text-sm", className)} {...props} />
 
   const trialEnd = trialEndsAt ? new Date(trialEndsAt) : undefined
   const zone = billingTimeZone ?? timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -131,9 +132,19 @@ export function RecurringChargeReadback({
     ),
   ].filter(Boolean) as string[]
   const showSteps = plan.steps.length > 1
+  const uiState = mapFieldState({ warning: labelIssues.length > 0 || showSteps, passed: labelIssues.length === 0 })
 
   return (
-    <div data-slot="recurring-charge-readback" aria-live="polite" className={cn("grid w-full max-w-sm gap-2 text-sm", className)} {...props}>
+    <div data-slot="recurring-charge-readback" data-ui-state={uiState} aria-live="polite" className={cn("grid w-full max-w-sm gap-2 text-sm", className)} {...props}>
+      <div data-slot="recurring-charge-readback-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · this customer" />
+          <BlastRadiusChip tone="warning" label={`Money · ${money(today)} today`} />
+          <BlastRadiusChip tone="neutral" label="Env · the subscription" />
+          <BlastRadiusChip tone="warning" label={`Time · ${every}`} />
+        </div>
+        <ConsequenceSentence state={labelIssues.length ? "failed" : "warning"}>{sentence}</ConsequenceSentence>
+      </div>
       <p className="flex gap-2">
         <Repeat aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <span>

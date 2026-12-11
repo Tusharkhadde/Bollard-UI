@@ -6,6 +6,7 @@ import * as React from "react"
 import { CalendarClock, CalendarRange, CircleAlert, Globe, HeartPulse, LoaderCircle, Mail, MapPin, Phone, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   checkAutoReply,
   lastAwayDay,
@@ -264,8 +265,18 @@ export function OutOfOfficeCheck({
   const dateType = platform === "gmail" ? "date" : "datetime-local"
   const audiences = t.audiences[platform]
 
+  const uiState = mapFieldState({ warning: findings.length > 0, passed: findings.length === 0 })
   return (
-    <div ref={rootRef} data-slot="out-of-office-check" data-state={findings.length ? "warning" : "ok"} className={cn("grid w-full min-w-0 max-w-md grid-cols-1 gap-3 text-sm", className)} {...props}>
+    <div ref={rootRef} data-slot="out-of-office-check" data-ui-state={uiState} data-state={findings.length ? "warning" : "ok"} className={cn("grid w-full min-w-0 max-w-md grid-cols-1 gap-3 text-sm", className)} {...props}>
+      <div data-slot="out-of-office-check-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · people who are away" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · their calendar" />
+          <BlastRadiusChip tone="warning" label="Time · until they are back" />
+        </div>
+        <ConsequenceSentence state="warning">They may not see this until they return.</ConsequenceSentence>
+      </div>
       <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
         <label className="grid min-w-0 gap-1.5 font-medium">
           {t.start}

@@ -22,8 +22,7 @@
   "server": "Make each item operation idempotent and record per-item results on the server, so a retry or a reloaded tab doesn't repeat completed work.",
   "dependencies": [
     "@number-flow/react",
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "stops": "Bulk job half done, nobody knows",
   "mistakes": [
@@ -48,5 +47,8 @@
   ],
   "fields": [
     "number"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

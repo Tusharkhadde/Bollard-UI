@@ -21,13 +21,15 @@
     "Visible <label> tied to the input",
     "aria-describedby lists only the words and notice elements that are currently rendered, plus any id you pass",
     "Warnings, the truncation hint and the paste question are in an aria-live=\"polite\" region; the fix and paste buttons return focus to the input",
-    "The animated read-back respects prefers-reduced-motion (motion's useReducedMotion)"
+    "Hazard notice rows use icon + text (not colour alone); NumberFlow read-back is aria-hidden beside the spelled amount"
   ],
   "server": "Validate amount and currency on the server, derive payable amounts from trusted data and use idempotency keys; this warning is a review prompt, not a correctness check.",
   "dependencies": [
     "@number-flow/react",
-    "lucide-react",
-    "motion"
+    "lucide-react"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Extra zero on a transfer",
   "mistakes": [

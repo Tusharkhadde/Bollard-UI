@@ -3,9 +3,10 @@
 // Bollard UI — scope-picker · MIT licence · https://bollard-ui.vercel.app/components/scope-picker
 
 import * as React from "react"
-import { ShieldAlert, ShieldCheck, TriangleAlert, Wand2 } from "lucide-react"
+import { ShieldAlert, ShieldCheck, Wand2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type ScopeAccess = "read" | "write" | "delete" | "admin"
 
@@ -92,6 +93,10 @@ export interface ScopePickerProps extends Omit<React.ComponentProps<"div">, "def
   emptyText?: string
   /** Marks a scope granted by another one. */
   includedText?: string
+  /** Chip naming how many picked powers can change or delete data. `{count}` is filled in. */
+  riskyCountText?: string
+  /** Row tag for a scope that went unused. `{window}` is filled in. */
+  notUsedText?: string
 }
 
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (m, k: string) => v[k] ?? m)
@@ -102,9 +107,6 @@ const badge: Record<ScopeAccess, string> = {
   delete: "bg-red-600 text-white dark:bg-red-500/80",
   admin: "bg-red-600 text-white dark:bg-red-500/80",
 }
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-
 /**
  * A permission picker for API keys and OAuth grants that pushes least privilege. It reads
  * back in plain words what the key will be able to do (destructive powers in red), marks
@@ -135,6 +137,8 @@ export function ScopePicker({
   neverExpiresText = "It never expires.",
   emptyText = "{subject} can't do anything yet.",
   includedText = "Included by a broader permission",
+  riskyCountText = "{count} can change or delete data",
+  notUsedText = "not used {window}",
   className,
   ...props
 }: ScopePickerProps) {
@@ -177,9 +181,11 @@ export function ScopePicker({
       : now === undefined ? fill(expiresInText, { days: String(sel.expiresInDays) })
         : fill(expiresOnText, { date: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(now + sel.expiresInDays * 86_400_000) })
   const lean = used && picked.length > 0 && unused.length === 0 && sel.expiresInDays !== null
+  const riskyPicked = picked.filter((d) => risky(d.access))
+  const uiState = mapFieldState({ warning: unused.length > 0 || sel.expiresInDays === null, passed: !!lean })
 
   return (
-    <div data-slot="scope-picker" className={cn("grid w-full max-w-sm gap-3", className)} {...props}>
+    <div data-slot="scope-picker" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-3", className)} {...props}>
       <fieldset className="grid gap-1.5">
         <legend className="mb-1.5 text-sm font-medium">{label}</legend>
         <ul className="divide-y rounded-md border">
@@ -201,9 +207,9 @@ export function ScopePicker({
                       {def.title}
                       <code className="font-mono text-xs text-muted-foreground">{def.id}</code>
                     </span>
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                       {viaParent ? includedText : def.does}
-                      {direct.has(def.id) && unused.includes(def.id) && <span className="text-amber-700 dark:text-amber-400"> · not used {usedWindow}</span>}
+                      {direct.has(def.id) && unused.includes(def.id) && <BlastRadiusChip label={fill(notUsedText, { window: usedWindow })} />}
                     </span>
                   </span>
                   <span className={cn("mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px] leading-none font-medium capitalize", badge[def.access])}>{def.access}</span>
@@ -233,31 +239,56 @@ export function ScopePicker({
       </fieldset>
 
       <div aria-live="polite" className="grid gap-2">
-        <p id={`${id}-readback`} className="rounded-md bg-muted/60 px-3 py-2 text-sm">
-          {picked.length ? <>{subject} can {readback}. {expiry}</> : fill(emptyText, { subject })}
-        </p>
-        {unused.length > 0 && (
-          <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{fill(unusedText, { count: String(unused.length), window: usedWindow })}</span>
-              <button type="button" onClick={onlyUsed} className={fixClass}><Wand2 aria-hidden className="size-3" />{onlyUsedLabel}</button>
-            </span>
+        <div className="rounded-lg bg-muted/40 px-3 py-2">
+          <p id={`${id}-readback`} className="text-sm">
+            {picked.length ? <>{subject} can {readback}. {expiry}</> : fill(emptyText, { subject })}
           </p>
+          {riskyPicked.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <BlastRadiusChip label={fill(riskyCountText, { count: String(riskyPicked.length) })} tone="failed" />
+              {riskyPicked.map((d) => (
+                <code key={d.id} className="rounded-sm bg-background/70 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                  {d.id}
+                </code>
+              ))}
+            </div>
+          )}
+        </div>
+        {unused.length > 0 && (
+          <FieldNotice
+            state="warning"
+            action={
+              <button type="button" onClick={onlyUsed} className={fieldFixClass}>
+                <Wand2 aria-hidden className="size-3" />
+                {onlyUsedLabel}
+              </button>
+            }
+          >
+            {fill(unusedText, { count: String(unused.length), window: usedWindow })}
+            <span className="mt-1 flex flex-wrap gap-1">
+              {unused.map((s) => (
+                <BlastRadiusChip key={s} label={s} className="font-mono" />
+              ))}
+            </span>
+          </FieldNotice>
         )}
         {sel.expiresInDays === null && (
-          <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><ShieldAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{noExpiryText}</span>
-              <button type="button" onClick={() => update({ ...sel, expiresInDays: suggestedExpiry })} className={fixClass}>{fill(expiryFixLabel, { days: String(suggestedExpiry) })}</button>
-            </span>
-          </p>
+          <FieldNotice
+            state="warning"
+            icon={<ShieldAlert />}
+            action={
+              <button type="button" onClick={() => update({ ...sel, expiresInDays: suggestedExpiry })} className={fieldFixClass}>
+                {fill(expiryFixLabel, { days: String(suggestedExpiry) })}
+              </button>
+            }
+          >
+            {noExpiryText}
+          </FieldNotice>
         )}
         {lean && (
-          <p className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
-            <ShieldCheck aria-hidden className="size-3.5" />{leastPrivilegeText}
-          </p>
+          <FieldNotice state="passed" icon={<ShieldCheck />}>
+            {leastPrivilegeText}
+          </FieldNotice>
         )}
       </div>
     </div>

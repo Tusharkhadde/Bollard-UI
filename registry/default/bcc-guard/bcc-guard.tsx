@@ -4,10 +4,10 @@
 
 import * as React from "react"
 import NumberFlow from "@number-flow/react"
-import { EyeOff, Loader2, Send, ShieldCheck, Undo2, Users } from "lucide-react"
-import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react"
+import { EyeOff, Loader2, Send, Undo2, Users } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { analyseExposure, moveOutsideToBcc, parseRecipient, type Recipients } from "./exposure"
 
@@ -44,6 +44,11 @@ export const BCC_GUARD_MESSAGES = {
   confirm: "Everyone on this email will see the others. Press again to send it anyway.",
   sending: "Sending…",
   status: "{count} outside recipients would see each other's addresses.",
+  radiusExposed: "{count} address exposed|{count} addresses exposed",
+  radiusOrgs: "{count} organisation|{count} organisations",
+  radiusNames: "{count} full name|{count} full names",
+  radiusSensitive: "Sensitive list",
+  sensitiveConsequence: "Every recipient learns who else is on a list about {terms}, and that can't be unsent.",
 }
 
 type Messages = typeof BCC_GUARD_MESSAGES
@@ -102,7 +107,6 @@ export function BccGuard({
   const rootRef = React.useRef<HTMLElement>(null)
   const sendRef = React.useRef<HTMLButtonElement>(null)
   const moveRef = React.useRef<HTMLButtonElement>(null)
-  const reduce = useReducedMotion()
   const id = React.useId()
 
   const x = React.useMemo(
@@ -145,7 +149,8 @@ export function BccGuard({
     if (sending) return
     if (mode === "together" && risky && !armed) {
       setArmed(true)
-      if (!reduce && sendRef.current) animate(sendRef.current, { x: [0, -5, 5, -3, 0] }, { duration: 0.3 })
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        sendRef.current?.animate([{ transform: "translateX(0)" }, { transform: "translateX(-5px)" }, { transform: "translateX(5px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(0)" }], { duration: 300 })
       return
     }
     setSending(true)
@@ -178,24 +183,26 @@ export function BccGuard({
         </p>
         <div className="flex min-w-0 flex-wrap items-center gap-1 font-mono text-xs">
           <span className="text-muted-foreground">To:</span>
-          <AnimatePresence initial={false} mode="popLayout">
-            {shown.map((r) => (
-              <motion.span
-                key={r.address}
-                layout={!reduce}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0, scale: reduce ? 1 : 0.9 }}
-                className={cn("max-w-full truncate rounded-sm px-1.5 py-0.5", x.outside.some((o) => o.address === r.address) ? "bg-red-500/10 text-red-800 dark:text-red-300" : "bg-background")}
-              >
-                {r.address}
-              </motion.span>
-            ))}
-          </AnimatePresence>
+          {shown.map((r) => (
+            <span
+              key={r.address}
+              className={cn("max-w-full truncate rounded-sm px-1.5 py-0.5", x.outside.some((o) => o.address === r.address) ? "bg-red-500/10 text-red-800 dark:text-red-300" : "bg-background")}
+            >
+              {r.address}
+            </span>
+          ))}
           {rest > 0 && <span className="text-muted-foreground">{fill(m.more, { count: rest.toLocaleString("en-US") })}</span>}
         </div>
         {value.bcc.length > 0 && !risky && <p className="font-mono text-xs text-muted-foreground">{m.bccOnly}</p>}
 
+        {risky && (
+          <div data-slot="bcc-guard-radius" className="flex flex-wrap gap-1.5">
+            <BlastRadiusChip tone="failed" label={fill(m.radiusExposed, { count: x.outside.length })} />
+            {x.companies > 0 && <BlastRadiusChip label={fill(m.radiusOrgs, { count: x.companies })} />}
+            {x.names > 0 && <BlastRadiusChip label={fill(m.radiusNames, { count: x.names })} />}
+            {x.sensitive.length > 0 && <BlastRadiusChip tone="failed" label={m.radiusSensitive} />}
+          </div>
+        )}
         {risky ? (
           <p className="text-sm">
             <Users aria-hidden className="mr-1.5 inline size-4 align-[-3px] text-red-600 dark:text-red-400" />
@@ -214,38 +221,27 @@ export function BccGuard({
               ))}
           </p>
         ) : (
-          x.outside.length + value.bcc.length > 0 && (
-            <p className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-              <ShieldCheck aria-hidden className="size-4 shrink-0" />
-              {m.safe}
-            </p>
-          )
+          x.outside.length + value.bcc.length > 0 && <FieldNotice state="passed">{m.safe}</FieldNotice>
         )}
 
         {x.sensitive.length > 0 && x.outside.length + value.bcc.length > 1 && (
           <div className="grid gap-0.5 text-xs">
             <p className="font-medium text-foreground">{fill(m.sensitive, { terms: x.sensitive.map((t) => `“${t}”`).join(", ") })}</p>
+            {risky && <ConsequenceSentence state="failed">{fill(m.sensitiveConsequence, { terms: x.sensitive.map((t) => `“${t}”`).join(", ") })}</ConsequenceSentence>}
             <p className="text-muted-foreground">{m.icoAdvice}</p>
           </div>
         )}
       </div>
 
-      <AnimatePresence initial={false}>
-        {undo && !risky && (
-          <motion.p
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
-          >
-            {fill(m.moved, { count: undo.count })}
-            <button type="button" onClick={restore} className="inline-flex h-7 items-center gap-1 rounded-md px-2 font-medium text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
-              <Undo2 aria-hidden className="size-3.5" />
-              {m.undo}
-            </button>
-          </motion.p>
-        )}
-      </AnimatePresence>
+      {undo && !risky && (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {fill(m.moved, { count: undo.count })}
+          <button type="button" onClick={restore} className="inline-flex h-7 items-center gap-1 rounded-md px-2 font-medium text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <Undo2 aria-hidden className="size-3.5" />
+            {m.undo}
+          </button>
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         {risky && (
@@ -276,9 +272,9 @@ export function BccGuard({
         )}
       </div>
       {warn && (
-        <p id={`${id}-confirm`} role="alert" className="-mt-1 text-xs text-amber-700 dark:text-amber-400">
-          {m.confirm}
-        </p>
+        <div id={`${id}-confirm`} role="alert" className="-mt-1">
+          <FieldNotice state="warning">{m.confirm}</FieldNotice>
+        </div>
       )}
       <span role="status" className="sr-only">{status}</span>
     </section>

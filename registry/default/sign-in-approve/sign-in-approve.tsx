@@ -6,6 +6,7 @@ import * as React from "react"
 import { Clock, LoaderCircle, MapPin, Monitor, ShieldCheck, ShieldQuestion, ShieldX, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const button =
   "inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
@@ -184,7 +185,7 @@ export function SignInApprove({
   if (finished) {
     const Icon = phase === "approved" ? ShieldCheck : ShieldX
     return (
-      <section data-slot="sign-in-approve" data-state={phase} aria-labelledby={`${id}-done`} className={cn("grid w-full max-w-sm gap-3 rounded-lg border bg-card p-4 text-card-foreground shadow-xs", className)} {...props}>
+      <section data-slot="sign-in-approve" data-state={phase} data-ui-state={mapFieldState({ passed: phase === "approved", failed: phase === "denied" || phase === "expired" })} aria-labelledby={`${id}-done`} className={cn("grid w-full max-w-sm gap-3 rounded-lg border bg-card p-4 text-card-foreground shadow-xs", className)} {...props}>
         <p ref={doneRef} id={`${id}-done`} role="status" tabIndex={-1} className="flex gap-3 rounded-sm text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <Icon aria-hidden className={cn("size-5 shrink-0", phase === "approved" ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400")} />
           {fill(phase === "approved" ? approvedText : phase === "denied" ? deniedText : expiredText, values)}
@@ -199,7 +200,7 @@ export function SignInApprove({
   }
 
   return (
-    <section data-slot="sign-in-approve" data-state={phase} aria-labelledby={`${id}-title`} className={cn("relative grid w-full max-w-sm gap-3 overflow-hidden rounded-lg border bg-card p-4 text-card-foreground shadow-xs", className)} {...props}>
+    <section data-slot="sign-in-approve" data-state={phase} data-ui-state={mapFieldState({ pending: phase === "approving", failed: misses > 0, warning: Boolean(request.unusualLocation) || burst })} aria-labelledby={`${id}-title`} className={cn("relative grid w-full max-w-sm gap-3 overflow-hidden rounded-lg border bg-card p-4 text-card-foreground shadow-xs", className)} {...props}>
       <div className="flex gap-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted"><ShieldQuestion aria-hidden className="size-4" /></span>
         <div className="min-w-0 text-sm">
@@ -216,7 +217,7 @@ export function SignInApprove({
           <MapPin aria-hidden className={cn("size-4 shrink-0", request.unusualLocation ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")} />
           <dd className="min-w-0">
             {request.location}
-            {request.unusualLocation && <span className="block text-xs text-amber-800 dark:text-amber-300">{unusualText}</span>}
+            {request.unusualLocation && <BlastRadiusChip tone="warning" label={unusualText} className="mt-1" />}
           </dd>
         </div>
         <div className="flex items-center gap-2">
@@ -226,11 +227,7 @@ export function SignInApprove({
         </div>
       </dl>
 
-      {burst && (
-        <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300">
-          <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" /> {fill(burstWarning, values)}
-        </p>
-      )}
+      {burst && <FieldNotice state="failed" icon={<TriangleAlert />}>{fill(burstWarning, values)}</FieldNotice>}
 
       <form onSubmit={(event) => { event.preventDefault(); void approve() }} className="grid gap-1.5">
         <label htmlFor={`${id}-code`} className="text-sm font-medium">{numberLabel}</label>
@@ -254,9 +251,10 @@ export function SignInApprove({
             {approveLabel}
           </button>
         </div>
-        <p id={`${id}-msg`} aria-live="polite" className={cn("text-xs", misses > 0 ? "text-red-700 dark:text-red-400" : "text-muted-foreground")}>
-          {misses > 0 ? fill(wrongText, values) : scamWarning}
-        </p>
+        <div id={`${id}-msg`} aria-live="polite">
+          <ConsequenceSentence state={misses > 0 ? "failed" : "warning"}>{misses > 0 ? fill(wrongText, values) : scamWarning}</ConsequenceSentence>
+          <BlastRadiusChip tone={request.unusualLocation ? "failed" : "neutral"} label={request.device} className="mt-1" />
+        </div>
       </form>
 
       <div className="flex flex-wrap gap-2 border-t pt-3">

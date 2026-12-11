@@ -3,9 +3,10 @@
 // Bollard UI — range-pair · MIT licence · https://bollard-ui.vercel.app/components/range-pair
 
 import * as React from "react"
-import { ArrowLeftRight, ArrowRight, TriangleAlert } from "lucide-react"
+import { ArrowLeftRight, ArrowRight } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const DAY = 86_400_000
 
@@ -119,10 +120,8 @@ export interface RangePairProps extends Omit<React.ComponentProps<"fieldset">, "
   spanText?: (span: string) => string
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs tabular-nums transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 dark:[color-scheme:dark] data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "tabular-nums dark:[color-scheme:dark]")
+const fixClass = fieldFixClass
 
 /**
  * A from/to (or min/max) pair that catches a reversed range with a one-tap swap,
@@ -210,13 +209,14 @@ export function RangePair({
         onBlur={() => setSettled(key)}
         aria-describedby={`${autoId}-status`}
         data-warning={flagged(side) ? "" : undefined}
+        data-state={flagged(side) ? "warning" : check && !check.problem ? "passed" : undefined}
         className={fieldClass}
       />
     </div>
   )
 
   return (
-    <fieldset data-slot="range-pair" className={cn("@container grid w-full min-w-0 max-w-sm gap-1.5", className)} {...props}>
+    <fieldset data-slot="range-pair" data-ui-state={mapFieldState({ warning: !!check?.problem, passed: !!check && !check.problem })} className={cn("@container grid w-full min-w-0 max-w-sm gap-1.5", className)} {...props}>
       {label && <legend className="mb-1.5 text-sm font-medium">{label}</legend>}
       <div className="grid gap-3 @xs:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @xs:items-end">
         {end("from", fromLabel, fromRef)}
@@ -227,31 +227,41 @@ export function RangePair({
       </div>
       <div id={`${autoId}-status`} aria-live="polite" className="min-h-6 text-xs">
         {message ? (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center">
-              <TriangleAlert aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{message}</span>
-              {check?.fix && (
-                <button type="button" onClick={() => check.fix && apply(check.fix)} className={fixClass}>
-                  {fixLabel(check.fixSide ?? "to", kind === "date" ? date(fixValue) : num(Number(fixValue)))}
-                </button>
-              )}
-              {check?.problem === "reversed" && (
-                <button type="button" onClick={() => apply({ from: range.to, to: range.from })} className={fixClass}>
-                  <ArrowLeftRight aria-hidden className="size-3.5" />
-                  {swapLabel}
-                </button>
-              )}
-            </span>
-          </p>
+          <FieldNotice
+            state="warning"
+            action={
+              <span className="flex flex-wrap gap-1">
+                {check?.fix && (
+                  <button type="button" onClick={() => check.fix && apply(check.fix)} className={fixClass}>
+                    {fixLabel(check.fixSide ?? "to", kind === "date" ? date(fixValue) : num(Number(fixValue)))}
+                  </button>
+                )}
+                {check?.problem === "reversed" && (
+                  <button type="button" onClick={() => apply({ from: range.to, to: range.from })} className={fixClass}>
+                    <ArrowLeftRight aria-hidden className="size-3.5" />
+                    {swapLabel}
+                  </button>
+                )}
+              </span>
+            }
+          >
+            {message}
+          </FieldNotice>
         ) : check ? (
-          <p className="py-1 text-muted-foreground tabular-nums">
+          <p className="flex flex-wrap items-center gap-1.5 py-1 text-muted-foreground tabular-nums">
             {spanText(spanString)}
+            <BlastRadiusChip tone="passed" label={spanString} />
             {kind === "date" && ` · ${date(range.from)} → ${date(range.to)}`}
           </p>
         ) : null}
+        {check && (
+          <RadiusDiff
+            leftLabel={fromLabel}
+            rightLabel={toLabel}
+            left={<span className="font-mono">{kind === "date" && range.from ? date(range.from) : range.from || "—"}</span>}
+            right={<span className="font-mono">{kind === "date" && range.to ? date(range.to) : range.to || "—"}</span>}
+          />
+        )}
       </div>
     </fieldset>
   )

@@ -3,9 +3,16 @@
 // Bollard UI — account-deletion-readback · MIT licence · https://bollard-ui.vercel.app/components/account-deletion-readback
 
 import * as React from "react"
-import { CalendarClock, CircleCheck, Download, ExternalLink, Loader2, Trash2, TriangleAlert, Users } from "lucide-react"
+import { CalendarClock, Download, ExternalLink, Loader2, Trash2, Users } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceBoard,
+  FieldNotice,
+  IrreversibilityMeter,
+  fieldFixClass,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Something that is deleted with the account. */
 export interface DeletionItem {
@@ -87,6 +94,13 @@ export const ACCOUNT_DELETION_MESSAGES = {
   schedule: "Schedule deletion",
   scheduleNoExport: "Schedule without export",
   deleting: "Deleting…",
+  billing: "Billing after deletion",
+  nothingListed: "Nothing listed",
+  chipOrphans: "Left without an owner: {count}",
+  chipBilling: "Still billing: {count}",
+  chipRestore: "Restorable for {days} days",
+  chipImmediate: "No restore window",
+  recoverability: "How hard to get back",
 }
 
 export type AccountDeletionMessages = Omit<typeof ACCOUNT_DELETION_MESSAGES, "storeName"> & { storeName: Record<"apple" | "google", string> }
@@ -239,89 +253,120 @@ export function AccountDeletionReadback({
   }
 
   const sub = "text-xs font-medium text-muted-foreground"
-  const fixClass = "inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60"
   const noExport = !!onExport && exportState !== "done"
   const [typeBefore, typeAfter = ""] = t.type.split("{phrase}")
+  const stillBilling = safeSubs.filter((s) => s.store !== "web" && !s.cancelled).length
+  const loss = !days ? 1 : scheduled ? 0.35 : 0.5
 
   return (
     <section ref={rootRef} data-slot="account-deletion-readback" data-state={blockers.length ? "blocked" : "ready"} aria-labelledby={`${id}-h`} className={cn("w-full max-w-md space-y-4 rounded-lg border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
-      <div>
-        <h3 id={`${id}-h`} className="font-semibold">{t.heading}</h3>
-        <p className="text-xs break-all text-muted-foreground">{fill(t.account, { email })}</p>
-      </div>
-      {items.length > 0 && (
-        <div className="space-y-1.5">
-          <p className={sub}>{t.goes}</p>
-          <ul className="space-y-1">
-            {items.map((item) => (
-              <li key={item.label} className="flex items-start gap-2">
-                <Trash2 aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 break-words">{item.label}</span>
-                {item.detail && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{item.detail}</span>}
-              </li>
-            ))}
-          </ul>
+      <div className="space-y-1.5">
+        <div>
+          <h3 id={`${id}-h`} className="font-semibold">{t.heading}</h3>
+          <p className="text-xs break-all text-muted-foreground">{fill(t.account, { email })}</p>
         </div>
+        <div className="flex flex-wrap gap-1">
+          {orphans.length > 0 && <BlastRadiusChip tone={orphanTeams === "delete" ? "failed" : "warning"} label={fill(t.chipOrphans, { count: orphans.length })} />}
+          {stillBilling > 0 && <BlastRadiusChip tone={storeOpen.length ? "failed" : "warning"} label={fill(t.chipBilling, { count: stillBilling })} />}
+          <BlastRadiusChip tone={days ? "neutral" : "failed"} label={days ? fill(t.chipRestore, { days }) : t.chipImmediate} />
+        </div>
+      </div>
+      {(items.length > 0 || safeSubs.length > 0) && (
+        <ConsequenceBoard
+          aria-label={t.heading}
+          leftTitle={t.goes}
+          rightTitle={safeSubs.length ? t.billing : t.subscriptions}
+          left={
+            items.length ? (
+              <ul className="space-y-1">
+                {items.map((item) => (
+                  <li key={item.label} className="flex items-start gap-2">
+                    <Trash2 aria-hidden className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                    <span className="min-w-0 flex-1 break-words">{item.label}</span>
+                    {item.detail && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{item.detail}</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted-foreground">{t.nothingListed}</p>
+            )
+          }
+          right={
+            safeSubs.length ? (
+              <ul className="space-y-1.5">
+                {safeSubs.map((s) => {
+                  const store = s.store === "web" ? "" : t.storeName[s.store]
+                  const done = s.store === "web" || s.cancelled
+                  const price = s.price ? ` (${s.price})` : ""
+                  const text = s.store === "web" ? fill(t.webEnds, { name: s.name }) : s.cancelled ? fill(t.storeCancelled, { name: s.name, store }) : fill(t.storeBills, { name: s.name, price, store })
+                  return (
+                    <li key={s.id}>
+                      {done ? (
+                        <FieldNotice state="passed">{text}</FieldNotice>
+                      ) : (
+                        <FieldNotice state={ticked.has(s.id) ? "warning" : "failed"}>
+                          <span className="block break-words">{text}</span>
+                          {s.store !== "web" && (
+                            <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                              <a href={s.manageUrl ?? STORE_URLS[s.store]} target="_blank" rel="noreferrer" data-fix={ticked.has(s.id) ? undefined : ""} className={fieldFixClass}>
+                                {fill(t.manage, { store })}
+                                <ExternalLink aria-hidden className="size-3.5" />
+                              </a>
+                              <label className="inline-flex items-center gap-1.5 text-foreground">
+                                <input
+                                  type="checkbox"
+                                  checked={ticked.has(s.id)}
+                                  onChange={(e) => {
+                                    const on = e.target.checked
+                                    setTicked((prev) => { const next = new Set(prev); if (on) next.add(s.id); else next.delete(s.id); return next })
+                                    if (on) focusNext()
+                                  }}
+                                  className="size-4 accent-foreground"
+                                />
+                                {t.confirmCancelled}
+                              </label>
+                            </span>
+                          )}
+                        </FieldNotice>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted-foreground">{t.nothingListed}</p>
+            )
+          }
+        />
       )}
       {safeTeams.length > 0 && (
         <div className="space-y-1.5">
           <p className={sub}>{t.teams}</p>
-          <ul className="space-y-1.5">
+          <ul className="space-y-1">
             {safeTeams.map((team) => {
               const members = fill(t.members, { n: team.members ?? 0 })
               return (
-                <li key={team.id} className={cn("flex gap-2 text-xs", team.soleOwner ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
-                  {team.soleOwner ? <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" /> : <Users aria-hidden className="mt-0.5 size-3.5 shrink-0" />}
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="break-words">{team.soleOwner ? fill(orphanTeams === "delete" ? t.orphanDeleted : t.orphan, { team: team.name, members }) : fill(t.leave, { team: team.name })}</p>
-                    {team.soleOwner && onTransfer && (
-                      <button type="button" data-fix disabled={!!transferring} onClick={() => transfer(team.id)} aria-label={`${t.transfer}: ${team.name}`} className={cn(fixClass, "border-amber-500/40 text-amber-900 dark:text-amber-200")}>
-                        {transferring === team.id && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
-                        {t.transfer}
-                      </button>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      )}
-      {safeSubs.length > 0 && (
-        <div className="space-y-1.5">
-          <p className={sub}>{t.subscriptions}</p>
-          <ul className="space-y-1.5">
-            {safeSubs.map((s) => {
-              const store = s.store === "web" ? "" : t.storeName[s.store]
-              const done = s.store === "web" || s.cancelled
-              const price = s.price ? ` (${s.price})` : ""
-              return (
-                <li key={s.id} className={cn("flex gap-2 text-xs", done ? "text-muted-foreground" : "text-red-700 dark:text-red-400")}>
-                  {done ? <CircleCheck aria-hidden className="mt-0.5 size-3.5 shrink-0" /> : <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />}
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <p className="break-words">{s.store === "web" ? fill(t.webEnds, { name: s.name }) : s.cancelled ? fill(t.storeCancelled, { name: s.name, store }) : fill(t.storeBills, { name: s.name, price, store })}</p>
-                    {!done && s.store !== "web" && (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                        <a href={s.manageUrl ?? STORE_URLS[s.store]} target="_blank" rel="noreferrer" data-fix={ticked.has(s.id) ? undefined : ""} className={cn(fixClass, "border-red-500/40 text-red-900 dark:text-red-200")}>
-                          {fill(t.manage, { store })}
-                          <ExternalLink aria-hidden className="size-3.5" />
-                        </a>
-                        <label className="inline-flex items-center gap-1.5 text-foreground">
-                          <input
-                            type="checkbox"
-                            checked={ticked.has(s.id)}
-                            onChange={(e) => {
-                              const on = e.target.checked
-                              setTicked((prev) => { const next = new Set(prev); if (on) next.add(s.id); else next.delete(s.id); return next })
-                              if (on) focusNext()
-                            }}
-                            className="size-4 accent-foreground"
-                          />
-                          {t.confirmCancelled}
-                        </label>
-                      </div>
-                    )}
-                  </div>
+                <li key={team.id}>
+                  {team.soleOwner ? (
+                    <FieldNotice
+                      state={orphanTeams === "delete" ? "failed" : "warning"}
+                      action={
+                        onTransfer && (
+                          <button type="button" data-fix disabled={!!transferring} onClick={() => transfer(team.id)} aria-label={`${t.transfer}: ${team.name}`} className={cn(fieldFixClass, "disabled:opacity-60")}>
+                            {transferring === team.id && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
+                            {t.transfer}
+                          </button>
+                        )
+                      }
+                    >
+                      {fill(orphanTeams === "delete" ? t.orphanDeleted : t.orphan, { team: team.name, members })}
+                    </FieldNotice>
+                  ) : (
+                    <p className="flex gap-2 py-1 text-xs text-muted-foreground">
+                      <Users aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                      <span className="min-w-0 break-words">{fill(t.leave, { team: team.name })}</span>
+                    </p>
+                  )}
                 </li>
               )
             })}
@@ -344,7 +389,7 @@ export function AccountDeletionReadback({
       )}
       <div className="flex gap-2 rounded-md bg-muted/50 p-3 text-xs">
         <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1">
           {scheduled ? (
             <>
               <p className="font-medium text-foreground">{fill(t.scheduledHeading, { date: longDate(paidUntil.at) })}</p>
@@ -359,17 +404,19 @@ export function AccountDeletionReadback({
             <p className="font-medium text-foreground">{t.immediate}</p>
           )}
           {retained.length > 0 && <p className="text-muted-foreground">{t.retained}: {list(retained)}.</p>}
+          <IrreversibilityMeter value={loss} label={t.recoverability} className="pt-1" />
         </div>
       </div>
       {onExport && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <button type="button" onClick={runExport} disabled={exportState === "pending"} className={fixClass}>
+          <button type="button" onClick={runExport} disabled={exportState === "pending"} className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60">
             {exportState === "pending" ? <Loader2 aria-hidden className="size-3.5 animate-spin" /> : <Download aria-hidden className="size-3.5" />}
             {exportState === "pending" ? t.exporting : t.export}
           </button>
-          <span aria-live="polite" className={cn("text-xs", exportState === "failed" ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400")}>
-            {exportState === "done" ? t.exported : exportState === "failed" ? t.exportFailed : ""}
-          </span>
+          <div aria-live="polite" className="min-w-0 flex-1">
+            {exportState === "done" && <FieldNotice state="passed">{t.exported}</FieldNotice>}
+            {exportState === "failed" && <FieldNotice state="failed">{t.exportFailed}</FieldNotice>}
+          </div>
         </div>
       )}
       <div className="grid gap-1.5">
@@ -390,7 +437,11 @@ export function AccountDeletionReadback({
           aria-describedby={typedWrong ? `${id}-mismatch` : undefined}
           className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
         />
-        {typedWrong && <p id={`${id}-mismatch`} className="text-xs text-destructive">{fill(t.typeMismatch, { phrase })}</p>}
+        {typedWrong && (
+          <div id={`${id}-mismatch`}>
+            <FieldNotice state="failed">{fill(t.typeMismatch, { phrase })}</FieldNotice>
+          </div>
+        )}
       </div>
       {onDelete && (
         <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">

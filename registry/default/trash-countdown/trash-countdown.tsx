@@ -6,6 +6,7 @@ import * as React from "react"
 import { FileText, LoaderCircle, RotateCcw, TriangleAlert, Trash2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, IrreversibilityMeter, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const DAY = 86_400_000
 
@@ -140,11 +141,17 @@ export function TrashCountdown({
   }
 
   return (
-    <section data-slot="trash-countdown" aria-labelledby={`${id}-title`} className={cn("w-full max-w-md overflow-hidden rounded-lg border bg-card text-card-foreground shadow-xs", className)} {...props}>
+    <section
+      data-slot="trash-countdown"
+      data-ui-state={mapFieldState({ pending: busy === "empty", failed: confirming, warning: soon > 0 || recent > 0 })}
+      aria-labelledby={`${id}-title`}
+      className={cn("w-full max-w-md overflow-hidden rounded-lg border bg-card text-card-foreground shadow-xs", className)}
+      {...props}
+    >
       <div className="flex items-center gap-2 border-b px-3 py-2">
         <Trash2 aria-hidden className="size-4 text-muted-foreground" />
         <h3 id={`${id}-title`} className="text-sm font-semibold">{title}</h3>
-        <span className="text-xs text-muted-foreground">{plural(count, "item", "items")}</span>
+        <BlastRadiusChip tone={soon > 0 ? "failed" : count > 0 ? "warning" : "neutral"} label={plural(count, "item", "items")} />
         <button
           type="button"
           disabled={!count || confirming}
@@ -160,10 +167,11 @@ export function TrashCountdown({
       <div id={`${id}-confirm`} className={cn("grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none", confirming ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
         <div className="overflow-hidden" inert={!confirming}>
           <div className="grid gap-2 border-b bg-red-500/5 p-3 text-sm">
-            <label htmlFor={`${id}-count`}>
-              This deletes <strong>{plural(count, "item", "items")}</strong> forever. Type <strong className="font-mono">{count}</strong> to confirm.
+            <label htmlFor={`${id}-count`} className="space-y-1.5">
+              <ConsequenceSentence state="failed">This deletes {plural(count, "item", "items")} forever. Type {count} to include them.</ConsequenceSentence>
+              <IrreversibilityMeter value={1} label="Deleted forever" />
             </label>
-            {recent ? <p className="flex gap-1.5 text-xs text-muted-foreground"><TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />{plural(recent, "was", "were")} trashed in the last day. Restore anything you meant to keep.</p> : null}
+            {recent ? <FieldNotice state="warning" icon={<TriangleAlert />}>{plural(recent, "was", "were")} trashed in the last day. Restore anything you meant to keep.</FieldNotice> : null}
             <div className="flex gap-2">
               <input
                 ref={inputRef}
@@ -182,18 +190,19 @@ export function TrashCountdown({
                 Delete forever
               </button>
             </div>
-            <p id={`${id}-grew`} aria-live="polite" className="text-xs text-amber-700 empty:hidden dark:text-amber-400">
-              {grew ? `${plural(count - snapshot, "item was", "items were")} added since you started. Type ${count} to include ${count - snapshot === 1 ? "it" : "them"}.` : ""}
-            </p>
+            <div id={`${id}-grew`} aria-live="polite">
+              {grew ? <FieldNotice state="warning">{plural(count - snapshot, "item was", "items were")} added since you started. Type {count} to include {count - snapshot === 1 ? "it" : "them"}.</FieldNotice> : null}
+            </div>
           </div>
         </div>
       </div>
 
       {soon ? (
-        <p className="flex items-center gap-1.5 border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300">
-          <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-          {plural(soon, "item is", "items are")} deleted forever within {plural(soonDays, "day", "days")}.
-        </p>
+        <div className="border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5">
+          <FieldNotice state="warning" icon={<TriangleAlert />}>
+            {plural(soon, "item is", "items are")} deleted forever within {plural(soonDays, "day", "days")}.
+          </FieldNotice>
+        </div>
       ) : null}
 
       {count ? (

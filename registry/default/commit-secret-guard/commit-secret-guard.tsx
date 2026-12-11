@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, ExternalLink, EyeOff, FileKey, Loader2, RotateCcwKey, ShieldAlert, TriangleAlert, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { DEFAULT_FIXTURE_PATTERNS, envReference, moveToEnvPatch, scanDiffForSecrets, type SecretFinding } from "./scan-diff"
 
 export { DEFAULT_FIXTURE_PATTERNS, envReference, globToRegExp, maskSecret, moveToEnvPatch, parseUnifiedDiff, scanDiffForSecrets, shannonEntropy, type DiffFile, type FindingKind, type SecretFinding } from "./scan-diff"
@@ -151,8 +152,18 @@ export function CommitSecretGuard({ diff, pushed = false, fixturePatterns = DEFA
     }
   }
 
+  const uiState = mapFieldState({ failed: open.length > 0, passed: open.length === 0 })
   return (
-    <div data-slot="commit-secret-guard" data-state={open.length ? "blocked" : "clear"} className={cn("w-full max-w-lg min-w-0 overflow-hidden rounded-xl border bg-background text-sm", className)} {...props}>
+    <div data-slot="commit-secret-guard" data-ui-state={uiState} data-state={open.length ? "blocked" : "clear"} className={cn("w-full max-w-lg min-w-0 overflow-hidden rounded-xl border bg-background text-sm", className)} {...props}>
+      <div data-slot="commit-secret-guard-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · anyone who can read the repo" />
+          <BlastRadiusChip tone="neutral" label="Money · leaked keys and tokens" />
+          <BlastRadiusChip tone="warning" label="Env · this commit" />
+          <BlastRadiusChip tone="warning" label="Time · forever once it is pushed" />
+        </div>
+        <ConsequenceSentence state="warning">A secret in git history is hard to pull back.</ConsequenceSentence>
+      </div>
       <div className="flex items-center gap-2 border-b px-4 py-3">
         <ShieldAlert aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <h3 className="min-w-0 flex-1 font-medium">{t.title}</h3>

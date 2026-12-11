@@ -3,9 +3,10 @@
 // Bollard UI — inline-edit · MIT licence · https://bollard-ui.vercel.app/components/inline-edit
 
 import * as React from "react"
-import { LoaderCircle, Pencil, TriangleAlert, Undo2 } from "lucide-react"
+import { LoaderCircle, Pencil, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface InlineEditProps
   extends Omit<React.ComponentProps<"input">, "value" | "defaultValue" | "onChange" | "onSubmit"> {
@@ -39,8 +40,7 @@ export interface InlineEditProps
 
 const fill = (template: string, value: string) => template.replace("{value}", value)
 
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 
 /**
  * Click-to-edit text that doesn't lose work. Enter or blur saves and Escape cancels, but a
@@ -141,10 +141,11 @@ export function InlineEdit({
 
   // The saved value moved while this edit was open: someone else changed it.
   const conflict = editing && saved !== base && saved !== draft.trim()
+  const uiState = mapFieldState({ pending: saving, warning: conflict || !!error })
 
   if (!editing) {
     return (
-      <span data-slot="inline-edit" className={cn("-mx-1.5 inline-grid max-w-[calc(100%+0.75rem)] gap-1", className)}>
+      <span data-slot="inline-edit" data-ui-state={discarded !== null ? "warning" : "idle"} className={cn("-mx-1.5 inline-grid max-w-[calc(100%+0.75rem)] gap-1", className)}>
         <button
           ref={triggerRef}
           type="button"
@@ -172,7 +173,7 @@ export function InlineEdit({
   }
 
   return (
-    <span ref={rootRef} data-slot="inline-edit" className={cn("-mx-1.5 inline-grid max-w-[calc(100%+0.75rem)] gap-1", className)}>
+    <span ref={rootRef} data-slot="inline-edit" data-ui-state={uiState} className={cn("-mx-1.5 inline-grid max-w-[calc(100%+0.75rem)] gap-1", className)}>
       <span className="relative inline-flex items-center">
         <input
           ref={inputRef}
@@ -201,21 +202,18 @@ export function InlineEdit({
             if (!rootRef.current?.contains(event.relatedTarget) && !conflict) void commit()
           }}
           data-warning={conflict || error ? "" : undefined}
-          className={cn(
-            "h-9 w-full min-w-40 rounded-md border bg-transparent px-1.5 pr-7 shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400",
-            inputClassName,
-          )}
+          data-state={conflict || error ? "warning" : undefined}
+          className={cn(fieldControlClass, "min-w-40 px-1.5 pr-7", inputClassName)}
           {...props}
         />
         {saving && <LoaderCircle aria-label="Saving" className="absolute right-0.5 size-4 animate-spin text-muted-foreground" />}
       </span>
       <span id={hintId} aria-live="polite" className="px-1.5 text-xs font-normal">
         {error || conflict ? (
-          <span className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{error ?? fill(conflictMessage, saved)}</span>
-              {!error && (
+          <FieldNotice
+            state="warning"
+            action={
+              !error && (
                 <button
                   type="button"
                   onPointerDown={(event) => event.preventDefault()}
@@ -228,9 +226,11 @@ export function InlineEdit({
                 >
                   {useTheirsLabel}
                 </button>
-              )}
-            </span>
-          </span>
+              )
+            }
+          >
+            {error ?? fill(conflictMessage, saved)}
+          </FieldNotice>
         ) : (
           <span className="block py-1 text-muted-foreground">{hint}</span>
         )}

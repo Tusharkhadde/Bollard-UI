@@ -6,6 +6,7 @@ import * as React from "react"
 import { CalendarClock, LoaderCircle, Minus, Plus, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface RefundItem {
   id: string
@@ -282,8 +283,18 @@ export function RefundPicker({
     }
   }
 
+  const uiState = mapFieldState({ warning: true })
   return (
-    <section data-slot="refund-picker" aria-labelledby={`${id}-title`} className={cn("w-full min-w-0 max-w-sm space-y-4 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+    <section data-slot="refund-picker" data-ui-state={uiState} aria-labelledby={`${id}-title`} className={cn("w-full min-w-0 max-w-sm space-y-4 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+      <div data-slot="refund-picker-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the customer" />
+          <BlastRadiusChip tone="neutral" label="Money · the refund" />
+          <BlastRadiusChip tone="warning" label="Env · this charge" />
+          <BlastRadiusChip tone="warning" label="Time · once it is sent" />
+        </div>
+        <ConsequenceSentence state="warning">A refund moves money back and may not be reversible.</ConsequenceSentence>
+      </div>
       <style>{"@keyframes cui-refund-picker-flash{from{background-color:color-mix(in oklab,var(--color-amber-400) 45%,transparent)}}"}</style>
       <h3 id={`${id}-title`} className="font-medium">{t.title}</h3>
 

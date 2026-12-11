@@ -19,6 +19,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Missed a deadline by a time zone",
   "mistakes": [
     "deadline wrong time zone",

@@ -6,6 +6,7 @@ import * as React from "react"
 import { Hourglass, LoaderCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 interface CooldownState {
   /** Successful attempts so far. */
@@ -189,7 +190,11 @@ export function CooldownButton({
   }
 
   return (
-    <div data-slot="cooldown-button" className={cn("inline-flex flex-col items-start gap-1.5", className)}>
+    <div
+      data-slot="cooldown-button"
+      data-ui-state={mapFieldState({ pending, failed: Boolean(error) || exhausted, warning: waiting })}
+      className={cn("inline-flex flex-col items-start gap-1.5", className)}
+    >
       <button
         type="button"
         data-state={exhausted ? "exhausted" : shown}
@@ -233,25 +238,28 @@ export function CooldownButton({
           ))}
         </span>
       </button>
-      <p id={hintId} className="text-xs text-muted-foreground empty:hidden">
+      <div id={hintId} className="space-y-1 empty:hidden">
         {exhausted ? (
-          exhaustedMessage
+          <FieldNotice state="failed">{exhaustedMessage}</FieldNotice>
         ) : waiting ? (
           <>
-            {reason}
-            {left <= 2 && <> {attemptsLabel(left, maxAttempts)}</>}
+            <BlastRadiusChip tone="warning" label={formatClock(remaining)} />
+            <FieldNotice state="warning">
+              {reason}
+              {left <= 2 && <> {attemptsLabel(left, maxAttempts)}</>}
+            </FieldNotice>
           </>
         ) : state && state.attempts > 0 ? (
-          attemptsLabel(left, maxAttempts)
+          <BlastRadiusChip tone={left <= 2 ? "warning" : "neutral"} label={typeof attemptsLabel(left, maxAttempts) === "string" ? String(attemptsLabel(left, maxAttempts)) : `${left} of ${maxAttempts} left`} />
         ) : null}
-      </p>
+      </div>
       <span aria-live="polite" className="sr-only">
         {state && !waiting && !exhausted && state.attempts > 0 ? readyAnnouncement : ""}
       </span>
       {error && (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
+        <div role="alert">
+          <FieldNotice state="failed">{error}</FieldNotice>
+        </div>
       )}
     </div>
   )

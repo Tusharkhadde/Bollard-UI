@@ -26,6 +26,10 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/name-input.json",
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Boarding denied over a ticket name",
   "mistakes": [
     "passenger name mismatch id",
@@ -51,8 +55,5 @@
   ],
   "fields": [
     "name"
-  ],
-  "registryDependencies": [
-    "https://bollard-ui.vercel.app/r/name-input.json"
   ]
 }

@@ -16,9 +16,9 @@ import {
   useInteractions,
 } from "@floating-ui/react"
 import { ArrowLeftRight } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { RadiusDiff } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type NumberSystem = "indian" | "international"
 
@@ -122,6 +122,8 @@ export interface PreciseNumberProps extends Omit<React.ComponentProps<"span">, "
   exactLabel?: string
   /** Accessible name of the system toggle; receives the system it switches to. */
   toggleLabel?: (next: NumberSystem) => string
+  /** Tooltip heading over the compact figure. */
+  shownLabel?: string
 }
 
 /**
@@ -143,12 +145,12 @@ export function PreciseNumber({
   edge = "expand",
   exactLabel = "Exactly",
   toggleLabel = (next) => `Show in ${next === "international" ? "million and billion" : "lakh and crore"}`,
+  shownLabel = "Shown",
   className,
   ...props
 }: PreciseNumberProps) {
   const [localSystem, setLocalSystem] = React.useState<NumberSystem>(defaultSystem ?? (currency === "INR" ? "indian" : "international"))
   const [tipOpen, setTipOpen] = React.useState(false)
-  const reduceMotion = useReducedMotion()
   const active = system ?? localSystem
   const tipId = React.useId()
 
@@ -163,7 +165,7 @@ export function PreciseNumber({
         })()
       : formatCompact(value, active, currency, digits ?? 1)
 
-  const { refs, floatingStyles, context, placement } = useFloating({
+  const { refs, floatingStyles, context } = useFloating({
     open: tipOpen && result.approximate,
     onOpenChange: setTipOpen,
     placement: "top",
@@ -175,9 +177,6 @@ export function PreciseNumber({
     useFocus(context),
     useDismiss(context),
   ])
-  const above = placement.startsWith("top")
-  const slide = reduceMotion ? 0 : 8
-
   const switchSystem = () => {
     const next = active === "indian" ? "international" : "indian"
     setLocalSystem(next)
@@ -196,21 +195,8 @@ export function PreciseNumber({
           result.approximate && "cursor-help border-b border-dotted border-muted-foreground/60",
         )}
       >
-        <span className="inline-grid overflow-hidden">
-          {/* Switching lakh/crore and million/billion rolls the old figure out and the new one in, so the change of units is seen, not missed. */}
-          <AnimatePresence initial={false} mode="popLayout">
-            <motion.span
-              key={result.text}
-              aria-hidden
-              initial={{ opacity: 0, y: slide, filter: reduceMotion ? "none" : "blur(2px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              exit={{ opacity: 0, y: -slide, filter: reduceMotion ? "none" : "blur(2px)" }}
-              transition={{ duration: reduceMotion ? 0.1 : 0.26, ease: [0.2, 0, 0, 1] }}
-              className="col-start-1 row-start-1 whitespace-nowrap"
-            >
-              {result.text}
-            </motion.span>
-          </AnimatePresence>
+        <span key={result.text} aria-hidden data-approximate={result.approximate || undefined} className="whitespace-nowrap">
+          {result.text}
         </span>
         <span className="sr-only">{result.spoken}</span>
         {result.approximate && (
@@ -221,22 +207,19 @@ export function PreciseNumber({
       </span>
       {result.approximate && (
         <FloatingPortal>
-          <AnimatePresence>
-            {tipOpen && (
-              <div ref={refs.setFloating} style={floatingStyles} className="pointer-events-none z-50" {...getFloatingProps()}>
-                <motion.span
-                  aria-hidden
-                  initial={{ opacity: 0, y: reduceMotion ? 0 : above ? 4 : -4, scale: reduceMotion ? 1 : 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, scale: reduceMotion ? 1 : 0.98 }}
-                  transition={reduceMotion ? { duration: 0.1 } : { type: "spring", stiffness: 560, damping: 34, mass: 0.6 }}
-                  className="block whitespace-nowrap rounded-md border bg-popover px-2 py-1 font-mono text-xs text-popover-foreground shadow-md"
-                >
-                  {result.exact}
-                </motion.span>
+          {tipOpen && (
+            <div ref={refs.setFloating} style={floatingStyles} className="pointer-events-none z-50" {...getFloatingProps()}>
+              <div aria-hidden className="w-max max-w-xs rounded-md border bg-popover p-1.5 text-popover-foreground shadow-md">
+                <RadiusDiff
+                  className="sm:grid-cols-2"
+                  leftLabel={shownLabel}
+                  rightLabel={exactLabel}
+                  left={<span className="whitespace-nowrap font-mono">{result.text}</span>}
+                  right={<span className="whitespace-nowrap font-mono font-semibold">{result.exact}</span>}
+                />
               </div>
-            )}
-          </AnimatePresence>
+            </div>
+          )}
         </FloatingPortal>
       )}
       {toggleable && format !== "percent" && (

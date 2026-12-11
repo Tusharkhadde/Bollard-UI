@@ -3,9 +3,17 @@
 // Bollard UI — slug-input · MIT licence · https://bollard-ui.vercel.app/components/slug-input
 
 import * as React from "react"
-import { CircleCheck, Link2, LoaderCircle, TriangleAlert } from "lucide-react"
+import { Link2, LoaderCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  ConsequenceSentence,
+  FieldHazardStatus,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Letters Unicode normalisation can't take apart (a naive slugify turns Straße into "strae"). */
 export const SLUG_CHARS: Record<string, string> = {
@@ -79,8 +87,7 @@ export interface SlugInputProps extends Omit<React.ComponentProps<"input">, "val
   fromTitleLabel?: string
 }
 
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 
 /**
  * A URL slug field that won't break links. It follows the title (transliterating and stripping
@@ -168,8 +175,16 @@ export function SlugInput({
     onKeepRedirectChange?.(keep)
   }
 
+  const finalSlug = slug.replace(/-+$/, "")
+  const uiState = mapFieldState({
+    pending: availability.state === "checking",
+    failed: changedPublished && !redirect,
+    warning: changedPublished || availability.state === "taken",
+    passed: availability.state === "available",
+  })
+
   return (
-    <div data-slot="slug-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="slug-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <div className="flex items-baseline justify-between gap-2">
         <label htmlFor={inputId} className="text-sm font-medium">
           {label}
@@ -182,9 +197,10 @@ export function SlugInput({
       </div>
       <div
         data-warning={changedPublished || availability.state === "taken" ? "" : undefined}
-        className="flex h-9 w-full min-w-0 items-center rounded-md border shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
+        data-state={uiState === "idle" || uiState === "checking" ? undefined : uiState}
+        className={cn(fieldControlClass, "flex items-center overflow-hidden px-0 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50")}
       >
-        <span aria-hidden className="max-w-[45%] shrink-0 truncate border-r bg-muted/50 px-2.5 font-mono text-sm leading-9 text-muted-foreground rounded-l-md">
+        <span aria-hidden className="max-w-[45%] shrink-0 truncate border-r bg-muted/50 px-2.5 font-mono text-sm leading-9 text-muted-foreground">
           {prefix}
         </span>
         <input
@@ -211,43 +227,42 @@ export function SlugInput({
           <Link2 aria-hidden className="mt-px size-3.5 shrink-0" />
           <span className="min-w-0 font-mono [overflow-wrap:anywhere]">
             {baseUrl}
-            <span className="font-medium text-foreground">{slug.replace(/-+$/, "")}</span>
+            <span className="font-medium text-foreground">{finalSlug}</span>
           </span>
         </p>
         {availability.state === "checking" && (
           <p className="flex items-center gap-1.5 text-muted-foreground"><LoaderCircle aria-hidden className="size-3.5 animate-spin" />{checkingText}</p>
         )}
-        {availability.state === "available" && (
-          <p className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400"><CircleCheck aria-hidden className="size-3.5" />{availableText}</p>
-        )}
+        {availability.state === "available" && <FieldNotice state="passed">{availableText}</FieldNotice>}
         {availability.state === "error" && <p className="text-muted-foreground">{checkErrorText}</p>}
         {availability.state === "taken" && (
-          <p data-warning-id="taken" className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{takenText}</span>
-              {availability.suggestion && (
-                <button type="button" onClick={() => update(availability.suggestion as string)} className={cn(fixClass, "font-mono")}>
-                  {fill(useSuggestionLabel, { slug: availability.suggestion })}
-                </button>
-              )}
-            </span>
-          </p>
+          <div data-warning-id="taken">
+            <FieldNotice
+              state="warning"
+              action={
+                availability.suggestion && (
+                  <button type="button" onClick={() => update(availability.suggestion as string)} className={cn(fixClass, "font-mono")}>
+                    {fill(useSuggestionLabel, { slug: availability.suggestion })}
+                  </button>
+                )
+              }
+            >
+              {takenText}
+            </FieldNotice>
+          </div>
         )}
         {changedPublished && (
-          <div data-warning-id="published" className="grid gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-amber-950 dark:text-amber-50">
-            <p className="flex gap-1.5">
-              <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5 text-amber-600 dark:text-amber-400" /></span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="py-1">{fill(breaksLinksText, { path: oldPath })}</span>
-                <button type="button" onClick={() => update(publishedSlug ?? "")} className={fixClass}>{restoreLabel}</button>
-              </span>
-            </p>
-            <label className="flex w-fit cursor-pointer items-center gap-2 pl-5">
-              <input type="checkbox" checked={redirect} onChange={(event) => setRedirect(event.target.checked)} className="size-3.5 accent-amber-700 dark:accent-amber-400" />
-              <span className="[overflow-wrap:anywhere]">{fill(redirectLabel, { path: oldPath })}</span>
-            </label>
-            {!redirect && <p className="pl-5 font-medium">{fill(noRedirectText, { path: oldPath })}</p>}
+          <div data-warning-id="published">
+            <FieldHazardStatus state={redirect ? "warning" : "failed"} title={fill(breaksLinksText, { path: oldPath })}>
+              <div className="mt-2 grid gap-2">
+                <label className="flex w-fit cursor-pointer items-center gap-2 text-xs">
+                  <input type="checkbox" checked={redirect} onChange={(event) => setRedirect(event.target.checked)} className="size-3.5 accent-amber-700 dark:accent-amber-400" />
+                  <span className="[overflow-wrap:anywhere]">{fill(redirectLabel, { path: oldPath })}</span>
+                </label>
+                {!redirect && <ConsequenceSentence state="failed" className="font-medium">{fill(noRedirectText, { path: oldPath })}</ConsequenceSentence>}
+                <button type="button" onClick={() => update(publishedSlug ?? "")} className={cn(fixClass, "w-fit")}>{restoreLabel}</button>
+              </div>
+            </FieldHazardStatus>
           </div>
         )}
       </div>

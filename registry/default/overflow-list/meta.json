@@ -20,6 +20,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Failed item hidden behind \"+3 more\"",
   "mistakes": [
     "+3 more hides error",

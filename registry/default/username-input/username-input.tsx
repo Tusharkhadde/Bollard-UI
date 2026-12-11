@@ -3,9 +3,10 @@
 // Bollard UI — username-input · MIT licence · https://bollard-ui.vercel.app/components/username-input
 
 import * as React from "react"
-import { AtSign, CircleCheck, CircleX, LoaderCircle, TriangleAlert } from "lucide-react"
+import { AtSign, CircleCheck, LoaderCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   RESERVED_USERNAMES,
   canonicalUsername,
@@ -69,8 +70,7 @@ export interface UsernameInputProps extends Omit<React.ComponentProps<"input">, 
   messages?: Partial<typeof USERNAME_MESSAGES>
 }
 
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-mono font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = cn(fieldFixClass, "font-mono")
 const keyframes = `@keyframes cui-username-input-flash{0%{background-color:rgb(16 185 129 / .3)}100%{background-color:transparent}}`
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
@@ -163,9 +163,15 @@ export function UsernameInput({
   const issueText = issue && key ? fill(t[key], { name: "name" in issue ? issue.name : "", chars: "chars" in issue ? issue.chars : "" }) : ""
   const fix = issue && "fix" in issue && issue.fix ? issue.fix : undefined
   const warn = (!!issue && !blocking(issue)) || availability.state === "taken"
+  const uiState = mapFieldState({
+    pending: availability.state === "checking",
+    failed: blocking(issue),
+    warning: warn,
+    passed: availability.state === "available",
+  })
 
   return (
-    <div data-slot="username-input" className={cn("grid content-start w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="username-input" data-ui-state={uiState} className={cn("grid content-start w-full max-w-sm gap-1.5", className)}>
       <style>{keyframes}</style>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
@@ -173,7 +179,8 @@ export function UsernameInput({
       <div
         data-warning={warn ? "" : undefined}
         data-invalid={blocking(issue) ? "" : undefined}
-        className="flex h-9 w-full min-w-0 items-center rounded-md border shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400 data-invalid:border-destructive"
+        data-state={uiState === "idle" || uiState === "checking" ? undefined : uiState}
+        className={cn(fieldControlClass, "flex items-center px-0 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50")}
       >
         <AtSign aria-hidden className="ml-3 size-4 shrink-0 text-muted-foreground" />
         <input
@@ -210,45 +217,44 @@ export function UsernameInput({
           </p>
         )}
         {issue && blocking(issue) && (
-          <p role="alert" className="flex items-center gap-1.5 py-1 text-destructive">
-            <CircleX aria-hidden className="size-3.5 shrink-0" />
-            {issueText}
-          </p>
+          <div role="alert">
+            <FieldNotice state="failed">{issueText}</FieldNotice>
+          </div>
         )}
         {issue && !blocking(issue) && (
-          <p data-warning-id={issue.kind} className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{issueText}</span>
-              {fix && (
-                <button type="button" onClick={() => commit(fix, true)} className={fixClass}>
-                  {fill(t.use, { fix: `@${fix}` })}
-                </button>
-              )}
-            </span>
-          </p>
+          <div data-warning-id={issue.kind}>
+            <FieldNotice
+              state="warning"
+              action={
+                fix && (
+                  <button type="button" onClick={() => commit(fix, true)} className={fixClass}>
+                    {fill(t.use, { fix: `@${fix}` })}
+                  </button>
+                )
+              }
+            >
+              {issueText}
+            </FieldNotice>
+          </div>
         )}
         {!issue && length && name && <p className="py-1 text-muted-foreground">{fill(t[length], { min: minLength, max: maxLength })}</p>}
         {availability.state === "checking" && <p className="sr-only">{t.checking}</p>}
-        {availability.state === "available" && (
-          <p className="flex items-center gap-1.5 py-1 text-emerald-700 dark:text-emerald-400">
-            <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-            {fill(t.available, { canonical })}
-          </p>
-        )}
+        {availability.state === "available" && <FieldNotice state="passed">{fill(t.available, { canonical })}</FieldNotice>}
         {availability.state === "error" && <p className="py-1 text-muted-foreground">{t.checkError}</p>}
         {availability.state === "taken" && (
-          <p data-warning-id="unavailable" className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{fill(t.unavailable, { canonical })}{availability.suggestions.length > 0 && ` ${t.tryInstead}`}</span>
-              {availability.suggestions.map((suggestion) => (
+          <div data-warning-id="unavailable">
+            <FieldNotice
+              state="warning"
+              action={availability.suggestions.map((suggestion) => (
                 <button key={suggestion} type="button" onClick={() => commit(suggestion, true)} className={fixClass}>
                   @{suggestion}
                 </button>
               ))}
-            </span>
-          </p>
+            >
+              {fill(t.unavailable, { canonical })}
+              {availability.suggestions.length > 0 && ` ${t.tryInstead}`}
+            </FieldNotice>
+          </div>
         )}
       </div>
     </div>

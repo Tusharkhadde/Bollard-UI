@@ -22,6 +22,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Duplicate tags with different spelling",
   "mistakes": [
     "duplicate tags case",

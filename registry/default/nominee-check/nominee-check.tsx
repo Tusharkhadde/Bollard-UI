@@ -3,9 +3,16 @@
 // Bollard UI — nominee-check · MIT licence · https://bollard-ui.vercel.app/components/nominee-check
 
 import * as React from "react"
-import { CircleCheck, Plus, Trash2, TriangleAlert, Users } from "lucide-react"
+import { Plus, Trash2, TriangleAlert, Users } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { NOMINATION_RULES, checkNomination, equalShares, whoGetsWhat, type HoldingKind, type HoldingRules, type Nomination, type NominationIssue, type NominationMode, type Nominee } from "./nomination"
 
 export { NOMINATION_RULES, checkNomination, equalShares, whoGetsWhat, type HoldingKind, type HoldingRules, type Nomination, type NominationIssue, type NominationMode, type Nominee } from "./nomination"
@@ -62,6 +69,11 @@ export const NOMINEE_CHECK_MESSAGES = {
   ok: "Nomination is complete.",
   removed: "Removed {name}.",
   changed: "Shares updated.",
+  estate: "Estate split",
+  unassigned: "{left}% unassigned",
+  overflow: "{left}% over",
+  slots: "{count} of {max} nominee slots",
+  ignored: "{count} ignored",
 }
 
 export type NomineeCheckMessages = typeof NOMINEE_CHECK_MESSAGES
@@ -69,10 +81,9 @@ export type NomineeCheckMessages = typeof NOMINEE_CHECK_MESSAGES
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
 
-const inputClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30 md:text-sm"
-const fixClass =
-  "inline-flex h-6 shrink-0 items-center rounded-md border border-amber-500/40 px-2 text-xs font-medium text-amber-900 outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200"
+const inputClass = cn(fieldControlClass, "aria-invalid:border-red-500/70 dark:aria-invalid:border-red-400/70")
+const fixClass = fieldFixClass
+const SLICE = ["bg-emerald-500/75", "bg-sky-500/75", "bg-violet-500/75", "bg-teal-500/75", "bg-fuchsia-500/70"]
 
 export interface NomineeCheckProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
   /** Controlled nomination. */
@@ -187,6 +198,10 @@ export function NomineeCheck({ value, defaultValue, onValueChange, holding = "de
 
   const bad = new Set(issues.flatMap((i) => ("id" in i ? [i.id] : "ids" in i ? i.ids : [])))
   const summary = issues.map(describe).join(" ")
+  const hard = issues.some((issue) => issue.kind === "none" || issue.kind === "tooMany")
+  const uiState = mapFieldState({ failed: hard, warning: issues.length > 0, passed: list.length > 0 && !issues.length })
+  const showEstate = mode === "simultaneous" && counted.length > 0 && !story.equal && counted.some((n) => Number.isFinite(n.share))
+  const gap = Math.round((100 - total) * 100) / 100
   React.useEffect(() => {
     const timer = setTimeout(() => setStatus(summary), 700)
     return () => clearTimeout(timer)
@@ -200,6 +215,7 @@ export function NomineeCheck({ value, defaultValue, onValueChange, holding = "de
       aria-describedby={[describedBy, issues.length ? `${id}-issues` : ""].filter(Boolean).join(" ") || undefined}
       data-slot="nominee-check"
       data-state={issues.length ? "warning" : "ok"}
+      data-ui-state={uiState}
       className={cn("w-full max-w-md space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={`${id}-heading`} className="flex items-center gap-1.5 font-medium"><Users aria-hidden className="size-4" />{t.heading}</h3>
@@ -271,7 +287,60 @@ export function NomineeCheck({ value, defaultValue, onValueChange, holding = "de
         )}
       </div>
 
-      <div className="rounded-md border bg-muted/40 p-3">
+      {list.length > 0 && (
+        <div data-slot-ruler="" className="grid gap-1">
+          <div aria-hidden className="flex gap-1">
+            {Array.from({ length: Math.max(rules.max, list.length) }, (_, i) => (
+              <span
+                key={i}
+                className={cn(
+                  "h-1.5 flex-1 rounded-full",
+                  i >= rules.max ? "bg-red-500 dark:bg-red-400" : i < list.length ? "bg-foreground/60" : "bg-muted",
+                )}
+              />
+            ))}
+          </div>
+          <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+            {fill(t.slots, { count: Math.min(list.length, rules.max), max: rules.max })}
+            {list.length > rules.max && <BlastRadiusChip label={fill(t.ignored, { count: list.length - rules.max })} tone="failed" />}
+          </span>
+        </div>
+      )}
+
+      {showEstate && (
+        <figure data-estate="" className="grid gap-1.5">
+          <figcaption className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span>{t.estate}</span>
+            {gap !== 0 && <BlastRadiusChip label={fill(gap > 0 ? t.unassigned : t.overflow, { left: Math.abs(gap) })} tone={gap > 0 ? "warning" : "failed"} className="tabular-nums" />}
+          </figcaption>
+          <div className="flex h-3 overflow-hidden rounded-full bg-muted">
+            {counted.map((n, i) => {
+              const share = Number.isFinite(n.share) ? Math.max(0, Number(n.share)) : 0
+              const scale = total > 100 ? 100 / total : 1
+              return share > 0 ? (
+                <span
+                  key={n.id}
+                  title={`${label(n, i)} · ${share}%`}
+                  className={cn("h-full border-r border-background last:border-r-0", SLICE[i % SLICE.length], total > 100 && "bg-red-500/70")}
+                  style={{ width: `${share * scale}%` }}
+                />
+              ) : null
+            })}
+            {gap > 0 && <span aria-hidden className="h-full border-l border-dashed border-amber-500 bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(245_158_11/0.25)_4px_6px)]" style={{ width: `${gap}%` }} />}
+          </div>
+          <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+            {counted.map((n, i) => (
+              <li key={n.id} className="flex items-center gap-1">
+                <span aria-hidden className={cn("size-2 rounded-full", SLICE[i % SLICE.length])} />
+                <span className="max-w-32 truncate">{label(n, i)}</span>
+                <span className="tabular-nums">{Number.isFinite(n.share) ? `${n.share}%` : "—"}</span>
+              </li>
+            ))}
+          </ul>
+        </figure>
+      )}
+
+      <div className="rounded-lg bg-muted/40 p-3">
         <p className="text-xs text-muted-foreground">{t.readbackTitle}</p>
         <p className="mt-1 break-words">
           {!story.rows.length ? t.readbackEmpty
@@ -283,17 +352,30 @@ export function NomineeCheck({ value, defaultValue, onValueChange, holding = "de
       </div>
 
       {issues.length > 0 ? (
-        <ul id={`${id}-issues`} className="space-y-2">
-          {issues.map((issue, i) => (
-            <li key={issue.kind + i} className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs", issue.kind === "none" || issue.kind === "tooMany" ? "text-red-700 dark:text-red-400" : "text-amber-800 dark:text-amber-300")}>
-              <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-              <span id={`${id}-i${i}`} className="min-w-0 flex-1 basis-40 break-words">{describe(issue)}</span>
-              {fixesFor(issue).map((fix) => <button key={fix.label} type="button" data-fix onClick={fix.run} aria-describedby={`${id}-i${i}`} className={fixClass}>{fix.label}</button>)}
-            </li>
-          ))}
+        <ul id={`${id}-issues`} className="grid gap-1">
+          {issues.map((issue, i) => {
+            const fixes = fixesFor(issue)
+            return (
+              <li key={issue.kind + i}>
+                <FieldNotice
+                  state={issue.kind === "none" || issue.kind === "tooMany" ? "failed" : "warning"}
+                  icon={<TriangleAlert />}
+                  action={
+                    fixes.length ? (
+                      <span className="flex flex-wrap gap-1.5">
+                        {fixes.map((fix) => <button key={fix.label} type="button" data-fix onClick={fix.run} aria-describedby={`${id}-i${i}`} className={fixClass}>{fix.label}</button>)}
+                      </span>
+                    ) : undefined
+                  }
+                >
+                  <span id={`${id}-i${i}`} className="break-words">{describe(issue)}</span>
+                </FieldNotice>
+              </li>
+            )
+          })}
         </ul>
       ) : (
-        <p className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400"><CircleCheck aria-hidden className="size-3.5" />{t.ok}</p>
+        <FieldNotice state="passed">{t.ok}</FieldNotice>
       )}
       <span role="status" className="sr-only">{status}</span>
     </div>

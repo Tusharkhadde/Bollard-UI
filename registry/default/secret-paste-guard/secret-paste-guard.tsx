@@ -6,6 +6,7 @@ import * as React from "react"
 import { KeyRound } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface SecretMatch {
   /** Human name, e.g. "Stripe live secret key". */
@@ -140,10 +141,11 @@ export function SecretPasteGuard({
     "inline-flex h-8 items-center rounded-md px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
   const allHeuristic = matches.every((m) => m.heuristic)
 
+  const uiState = mapFieldState({ warning: true })
   return (
     <div
       ref={rootRef}
-      data-slot="secret-paste-guard"
+      data-slot="secret-paste-guard" data-ui-state={uiState}
       className={cn("w-full", className)}
       onPasteCapture={(event) => {
         onPasteCapture?.(event)
@@ -155,6 +157,15 @@ export function SecretPasteGuard({
       }}
       {...props}
     >
+      <div data-slot="secret-paste-guard-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · whoever can read this field" />
+          <BlastRadiusChip tone="neutral" label="Money · the secret itself" />
+          <BlastRadiusChip tone="warning" label="Env · this paste" />
+          <BlastRadiusChip tone="warning" label="Time · once it leaves the clipboard" />
+        </div>
+        <ConsequenceSentence state="warning">Pasting a secret puts it where this field stores it.</ConsequenceSentence>
+      </div>
       {children}
       <div aria-live="polite">
         {matches.length > 0 && (

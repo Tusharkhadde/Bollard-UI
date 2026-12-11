@@ -6,6 +6,7 @@ import * as React from "react"
 import { TriangleAlert, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const GSM_BASIC = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"
 const GSM_EXTENDED = "\f^{}\\[~]|€"
@@ -227,8 +228,18 @@ export function SmsSegments({
     textareaRef.current?.setSelectionRange(segment.start, segment.end)
   }
 
+  const uiState = mapFieldState({ warning: true })
   return (
-    <div data-slot="sms-segments" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="sms-segments" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
+      <div data-slot="sms-segments-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the recipient" />
+          <BlastRadiusChip tone="neutral" label="Money · each SMS segment" />
+          <BlastRadiusChip tone="warning" label="Env · the SMS network" />
+          <BlastRadiusChip tone="warning" label="Time · when it sends" />
+        </div>
+        <ConsequenceSentence state="warning">Long or special characters are billed as more than one message.</ConsequenceSentence>
+      </div>
       <div className="flex items-baseline justify-between gap-2">
         <label htmlFor={inputId} className="text-sm font-medium">{label}</label>
         <span className="text-xs text-muted-foreground">

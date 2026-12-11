@@ -23,8 +23,7 @@
   ],
   "server": "Enforce the decision at the tool boundary: the agent runtime must refuse calls that were not approved, and check the caller's authorisation for the target.",
   "dependencies": [
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "stops": "Unreviewed agent tool calls",
   "mistakes": [
@@ -52,5 +51,8 @@
   ],
   "fields": [
     "code"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

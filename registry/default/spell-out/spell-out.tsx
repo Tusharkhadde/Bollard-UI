@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, Copy, Eye, EyeOff, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { findSpellTraps, groupCode, spellChar } from "./spell"
 
 export { NATO, findSpellTraps, groupCode, spellChar, type SpelledChar } from "./spell"
@@ -123,11 +124,11 @@ export function SpellOut({
 
   let position = 0
   return (
-    <div data-slot="spell-out" className={cn("grid w-full max-w-sm gap-2", className)} {...props}>
+    <div data-slot="spell-out" data-ui-state={mapFieldState({ passed: length > 0 })} className={cn("grid w-full max-w-sm gap-2", className)} {...props}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {label && (
           <span id={labelId} className="text-sm font-medium">
-            {label} <span className="font-normal text-muted-foreground tabular-nums">· {length}</span>
+            {label} <BlastRadiusChip tone="neutral" label={String(length)} />
           </span>
         )}
         <div role="group" aria-label={viewLabel} className="ml-auto inline-flex rounded-md border p-0.5">

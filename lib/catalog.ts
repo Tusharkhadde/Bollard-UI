@@ -149,9 +149,8 @@ function pageDocs(item: RegistryItem): PageDocs {
 // TypeScript infer a type for every item (slow and memory-hungry) for no benefit.
 const registry = JSON.parse(fs.readFileSync(path.join(process.cwd(), "registry.json"), "utf8")) as { items: RegistryItem[] }
 
-export const catalog: CatalogEntry[] = registry.items
-  .filter((item) => fs.existsSync(path.join(process.cwd(), "components", "demos", `${item.name}.tsx`)))
-  .map((item) => ({
+function toEntry(item: RegistryItem): CatalogEntry {
+  return {
     name: item.name,
     title: item.title,
     description: item.description,
@@ -165,7 +164,15 @@ export const catalog: CatalogEntry[] = registry.items
     hasA11yGuidance: (list(item.meta?.a11y) ?? []).length > 0,
     ...discovery(item),
     ...pageDocs(item),
-  }))
+  }
+}
+
+/** Every registry item, including packs and helpers that have no demo page. */
+export const registryCatalog: CatalogEntry[] = registry.items.map(toEntry)
+
+export const catalog: CatalogEntry[] = registryCatalog.filter((item) =>
+  fs.existsSync(path.join(process.cwd(), "components", "demos", `${item.name}.tsx`)),
+)
 
 /** The slim list the client needs for the sidebar, the finder and search. */
 export const catalogItems: CatalogItem[] = catalog.map(

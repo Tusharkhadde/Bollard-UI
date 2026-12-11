@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArrowDown, ArrowUp, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const DAY = 86_400_000
 
@@ -181,11 +182,13 @@ export function ResumeMarker<T>({
 
   const showJump = pending && markerIndex > 0
   const showBack = returnTo !== undefined
+  const uiState = mapFieldState({ warning: showJump, passed: seen && !showJump, pending: false })
 
   return (
     <div
       ref={rootRef}
       data-slot="resume-marker"
+      data-ui-state={uiState}
       data-state={showJump ? "pending" : seen ? "resumed" : "reading"}
       className={cn("relative overflow-y-auto overscroll-contain", className)}
       onScroll={(event) => {
@@ -196,6 +199,12 @@ export function ResumeMarker<T>({
       }}
       {...props}
     >
+      <div data-slot="resume-marker-radius" className="sticky top-0 z-10 flex flex-wrap gap-1.5 bg-background/80 px-3 py-1.5 backdrop-blur-sm">
+        <BlastRadiusChip tone="neutral" label={`People · you · ${items.length} ${items.length === 1 ? "item" : "items"}`} />
+        <BlastRadiusChip tone="neutral" label="Money · reading, not a charge" />
+        <BlastRadiusChip tone="neutral" label="Env · this list" />
+        <BlastRadiusChip tone={showJump ? "warning" : "passed"} label={showJump ? `Time · ${markerIndex} unread above` : seen ? "Time · caught up" : "Time · reading"} />
+      </div>
       {items.map((item, index) => (
         <React.Fragment key={getKey(item)}>
           {index === markerIndex && (

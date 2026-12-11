@@ -3,9 +3,10 @@
 // Bollard UI — guest-count-picker · MIT licence · https://bollard-ui.vercel.app/components/guest-count-picker
 
 import * as React from "react"
-import { CircleAlert, Minus, Plus } from "lucide-react"
+import { Minus, Plus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkGuests, limitsWithDefaults, normalizeGuests, splitGuests, type GuestIssue, type GuestLimits, type GuestRoom, type GuestValue } from "./guest-rules"
 
 export { checkGuests, normalizeGuests, roomsNeeded, splitGuests, type GuestIssue, type GuestLimits, type GuestRoom, type GuestValue } from "./guest-rules"
@@ -32,7 +33,7 @@ export type GuestCountMessages = typeof DEFAULT_MESSAGES
 const fill = (t: string, v: Record<string, string | number | undefined>) => t.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""))
 
 const stepBtn = "grid size-7 shrink-0 place-items-center rounded-md border bg-background shadow-xs transition-colors outline-none hover:bg-accent disabled:pointer-events-none disabled:opacity-40 dark:bg-input/30"
-const fixClass = "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 
 interface CountProps {
   /** Counter label. */
@@ -193,12 +194,16 @@ export function GuestCountPicker({
     <div
       ref={rootRef}
       data-slot="guest-count-picker"
+      data-ui-state={mapFieldState({ warning: shown.length > 0, passed: shown.length === 0 && (v.adults > 0 || v.childAges.length > 0) })}
       role="group"
       className={cn("grid w-full max-w-sm gap-3 text-sm", className)}
       {...props}
       aria-describedby={cn(props["aria-describedby"], `${id}-status`) || undefined}
     >
-      <p className="text-xs text-muted-foreground">{summary}</p>
+      <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+        {summary}
+        <BlastRadiusChip tone={shown.length ? "warning" : "neutral"} label={`${v.adults + v.childAges.length + v.infants} guests · ${v.rooms.length} ${v.rooms.length === 1 ? "room" : "rooms"}`} />
+      </p>
       <div className="grid gap-3 rounded-lg border p-3">
         <Count label={t.adults} hint={fill(t.adultsHint, { min: l.maxChildAge + 1 })} value={v.adults} max={maxGuests} focusKey="adults" onChange={(n) => party({ adults: n })} {...step(t.adults)} />
         <Count
@@ -257,12 +262,10 @@ export function GuestCountPicker({
           {shown.map((i) => {
             const [text, fixLabel, onFix] = message(i)
             return (
-              <li key={JSON.stringify(i)} className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                <span className="flex h-6 shrink-0 items-center"><CircleAlert aria-hidden className="size-3.5" /></span>
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                  <span className="py-1">{text}</span>
-                  {fixLabel && onFix && <button type="button" onClick={onFix} className={fixClass}>{fixLabel}</button>}
-                </span>
+              <li key={JSON.stringify(i)}>
+                <FieldNotice state="warning" action={fixLabel && onFix ? <button type="button" onClick={onFix} className={fixClass}>{fixLabel}</button> : undefined}>
+                  {text}
+                </FieldNotice>
               </li>
             )
           })}

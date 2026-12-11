@@ -3,9 +3,10 @@
 // Bollard UI — branch-target · MIT licence · https://bollard-ui.vercel.app/components/branch-target
 
 import * as React from "react"
-import { ChevronDown, GitBranch, GitMerge, LoaderCircle, Rocket, TriangleAlert } from "lucide-react"
+import { ChevronDown, GitMerge, LoaderCircle, Rocket, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface BranchInfo {
   name: string
@@ -132,11 +133,6 @@ export interface BranchTargetProps extends Omit<React.ComponentProps<"div">, "de
 
 const fill = (text: string, values: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-const fixClass = (danger: boolean) =>
-  cn(
-    "inline-flex h-6 items-center gap-1 rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60",
-    danger ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
-  )
 
 /**
  * A merge or deploy target picker that catches the classic slips: a feature
@@ -210,15 +206,12 @@ export function BranchTarget({
   const Icon = mode === "merge" ? GitMerge : Rocket
 
   return (
-    <div data-slot="branch-target" data-state={blocking ? "invalid" : issues.length ? "warning" : "ok"} className={cn("grid w-full max-w-md gap-1.5 text-sm", className)} {...props}>
+    <div data-slot="branch-target" data-state={blocking ? "invalid" : issues.length ? "warning" : "ok"} data-ui-state={mapFieldState({ pending: updating, failed: blocking, warning: !blocking && issues.length > 0, passed: issues.length === 0 })} className={cn("grid w-full max-w-md gap-1.5 text-sm", className)} {...props}>
       <label htmlFor={selectId} className="w-fit font-medium">
         {label}
       </label>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="inline-flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-md bg-muted px-3 font-mono text-xs">
-          <GitBranch aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate">{head}</span>
-        </span>
+        <BlastRadiusChip tone={blocking ? "failed" : issues.length ? "warning" : "neutral"} label={`${head} → ${target.name}`} className="max-w-full font-mono" />
         <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         {/* The native select sits invisibly over a readout that can wrap, so long names and counts are never cut off on phones. */}
         <div
@@ -255,33 +248,32 @@ export function BranchTarget({
         {issues.map((issue) => {
           const danger = issue.kind === "same" || issue.kind === "wrong-base"
           return (
-            <p key={issue.kind} className={cn("flex gap-1.5", danger ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400")}>
-              <span className="flex h-6 shrink-0 items-center">
-                <TriangleAlert aria-hidden className="size-3.5" />
-              </span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="py-1">{fill(text[issue.kind], { ...values, count: issue.count ?? 0, commits: commits(issue.count ?? 0), allowed: issue.allowed ?? "" })}</span>
-                {issue.kind === "wrong-base" && issue.suggestion && (
+            <FieldNotice
+              key={issue.kind}
+              state={danger ? "failed" : "warning"}
+              icon={<TriangleAlert />}
+              action={
+                issue.kind === "wrong-base" && issue.suggestion ? (
                   <button
                     type="button"
                     onClick={() => {
                       choose(issue.suggestion ?? "")
-                      // The button goes away with the warning; keep keyboard and screen reader users on the picker.
                       select.current?.focus()
                     }}
-                    className={fixClass(true)}
+                    className={fieldFixClass}
                   >
                     {fill(switchLabel, { suggestion: issue.suggestion })}
                   </button>
-                )}
-                {issue.kind === "behind" && onUpdate && (
-                  <button type="button" onClick={update} aria-disabled={updating || undefined} className={cn(fixClass(false), "aria-disabled:opacity-60")}>
+                ) : issue.kind === "behind" && onUpdate ? (
+                  <button type="button" onClick={update} aria-disabled={updating || undefined} className={cn(fieldFixClass, "aria-disabled:opacity-60")}>
                     {updating && <LoaderCircle aria-hidden className="size-3 animate-spin" />}
                     {updating ? updatingLabel : fill(updateLabel, values)}
                   </button>
-                )}
-              </span>
-            </p>
+                ) : undefined
+              }
+            >
+              {fill(text[issue.kind], { ...values, count: issue.count ?? 0, commits: commits(issue.count ?? 0), allowed: issue.allowed ?? "" })}
+            </FieldNotice>
           )
         })}
       </div>

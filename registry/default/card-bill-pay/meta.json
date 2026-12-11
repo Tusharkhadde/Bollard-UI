@@ -33,6 +33,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Minimum due paid, interest charged anyway",
   "mistakes": [
     "paid minimum due interest charged",

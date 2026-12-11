@@ -3,9 +3,10 @@
 // Bollard UI — dedupe-key-picker · MIT licence · https://bollard-ui.vercel.app/components/dedupe-key-picker
 
 import * as React from "react"
-import { LoaderCircle, TriangleAlert } from "lucide-react"
+import { LoaderCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, IrreversibilityMeter, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type DedupeRow = Record<string, unknown>
 
@@ -52,6 +53,10 @@ export interface DedupeKeyPickerMessages {
   caseOnly: string; empty: string; apply: string; failed: string
   /** Screen-reader text after each column name. */
   unique?: string
+  /** Label of the meter showing how many merge groups throw data away. */
+  discardMeter?: string
+  /** Chip on the largest collision group, with {count}. */
+  largestChip?: string
 }
 
 const DEFAULTS: DedupeKeyPickerMessages = {
@@ -70,11 +75,12 @@ const DEFAULTS: DedupeKeyPickerMessages = {
   apply: "Merge {count} rows",
   failed: "Merging failed. Nothing was changed.",
   unique: "{pct} of values unique",
+  discardMeter: "Merge groups that discard differing values",
+  largestChip: "Largest group: {count} rows",
 }
 
 const fill = (t: string, v: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (m, k: string) => String(v[k] ?? m))
-const fixClass =
-  "inline-flex h-6 max-w-full items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = cn(fieldFixClass, "max-w-full")
 
 export interface DedupeKeyPickerProps extends Omit<React.ComponentProps<"fieldset">, "children" | "defaultValue"> {
   /** The rows to deduplicate. A sample of a few thousand is plenty. */
@@ -155,6 +161,8 @@ export function DedupeKeyPicker({
   }
   const conflicted = a.groups.filter((g) => conflictingColumns(rows, g, keys, cols).length > 0)
   const caseOnly = a.merges - raw.merges
+  const uiState = mapFieldState({ warning: keys.length > 0 && (!!drop || coarse || conflicted.length > 0) })
+  const total = Math.max(1, rows.length)
 
   const run = async () => {
     if (!onApply || state === "pending") return
@@ -163,7 +171,7 @@ export function DedupeKeyPicker({
   }
 
   return (
-    <fieldset data-slot="dedupe-key-picker" className={cn("grid w-full min-w-0 max-w-md gap-3 rounded-lg border bg-card p-3 text-sm text-card-foreground", className)} {...props}>
+    <fieldset data-slot="dedupe-key-picker" data-ui-state={uiState} className={cn("grid w-full min-w-0 max-w-md gap-3 rounded-lg border bg-card p-3 text-sm text-card-foreground", className)} {...props}>
       <legend className="sr-only">{t.legend}</legend>
       <p aria-hidden className="font-medium">{t.legend}</p>
       <div className="flex flex-wrap gap-1.5">
@@ -198,9 +206,17 @@ export function DedupeKeyPicker({
               <span className="text-base font-semibold tabular-nums">{fill(t.summary, { rows: nf.format(rows.length), after: nf.format(a.after) })}</span>
               <span className="text-xs text-muted-foreground tabular-nums">{fill(t.groups, { merges: nf.format(a.merges), groups: nf.format(a.groups.length) })}</span>
             </p>
-            <div aria-hidden className="flex h-1.5 overflow-hidden rounded-full bg-muted">
-              <div className="h-full bg-primary/70 transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${(a.after / Math.max(1, rows.length)) * 100}%` }} />
+            <div aria-hidden data-merge-stack="" className="flex h-2.5 gap-px overflow-hidden rounded-sm bg-muted">
+              <div className="h-full bg-primary/70 transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${((a.after - a.groups.length) / total) * 100}%` }} />
+              {a.groups.slice(0, 24).map((g, i) => (
+                <div key={g.join()} className="flex h-full" style={{ width: `${(g.length / total) * 100}%` }}>
+                  <span className="h-full bg-primary/70" style={{ width: `${100 / g.length}%` }} />
+                  <span className={cn("h-full flex-1", coarse && i === 0 ? "bg-red-500/70" : "bg-amber-500/70")} />
+                </div>
+              ))}
             </div>
+            {a.largest > 1 && <BlastRadiusChip className="w-fit" tone={coarse ? "failed" : "neutral"} label={fill(t.largestChip, { count: nf.format(a.largest) })} />}
+            {a.groups.length > 0 && <IrreversibilityMeter value={conflicted.length / a.groups.length} label={t.discardMeter} />}
             <div className="grid gap-1 text-xs">
               {drop && <Warn text={fill(t.nearUnique, { column: drop.column, pct: pf.format(shares[drop.column]) })} fix={fill(t.dropFix, { column: drop.column, count: nf.format(drop.merges) })} onFix={() => setKeys(keys.filter((k) => k !== drop!.column))} />}
               {coarse && <Warn text={fill(t.coarse, { key: keys.map((k) => String(rows[a.groups[0][0]][k])).join(" · "), count: nf.format(a.largest), pct: pf.format(a.largest / rows.length) })} fix={add ? fill(t.addFix, { column: add }) : undefined} onFix={() => add && setKeys(cols.filter((c) => c === add || keys.includes(c)))} />}
@@ -223,11 +239,11 @@ export function DedupeKeyPicker({
                     <tr>{shown.map((c) => <th key={c} scope="col" className="px-2 py-1 font-medium">{c}</th>)}</tr>
                   </thead>
                   <tbody>
-                    {g.slice(0, 3).map((i) => (
+                    {g.slice(0, 3).map((i, n) => (
                       <tr key={i} className="border-t">
                         {shown.map((c) => (
                           <td key={c} className={cn("px-2 py-1 whitespace-nowrap", keys.includes(c) ? "font-medium" : "bg-amber-500/10 text-amber-900 dark:text-amber-200")}>
-                            {String(rows[i][c] ?? "")}
+                            {!keys.includes(c) && n > 0 ? <s className="decoration-amber-700/70">{String(rows[i][c] ?? "")}</s> : String(rows[i][c] ?? "")}
                           </td>
                         ))}
                       </tr>
@@ -255,12 +271,8 @@ export function DedupeKeyPicker({
 
 function Warn({ text, fix, onFix }: { text: string; fix?: string; onFix?: () => void }) {
   return (
-    <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-      <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="min-w-0 py-1 [overflow-wrap:anywhere]">{text}</span>
-        {fix && <button type="button" onClick={onFix} className={fixClass}><span className="truncate">{fix}</span></button>}
-      </span>
-    </p>
+    <FieldNotice state="warning" action={fix ? <button type="button" onClick={onFix} className={fixClass}><span className="truncate">{fix}</span></button> : undefined}>
+      {text}
+    </FieldNotice>
   )
 }

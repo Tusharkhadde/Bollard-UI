@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleCheck, Crop, ExternalLink, ImageUp, Loader2, TriangleAlert, Undo2, UserRound } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { fixPhoto, readPhoto } from "./photo-canvas"
 import { checkPhoto, FIXABLE, PHOTO_SPECS, type FaceBox, type PhotoFacts, type PhotoIssue, type PhotoSpec } from "./photo-spec"
 
@@ -170,8 +178,24 @@ export function PhotoSpecCheck({ spec: specProp, value, defaultValue = null, onV
   const f = current?.face
   const showFixed = undo && undo.to === file
 
-  return (
-    <div data-slot="photo-spec-check" data-state={!current ? "idle" : issues.length ? "issues" : "pass"} className={cn("@container grid w-full max-w-md min-w-0 gap-3 rounded-lg border bg-card p-4 text-sm text-card-foreground shadow-xs", className)} {...props}>
+    const uiState = mapFieldState({ pending: !file ? false : !current, failed: !!failed, warning: issues.length > 0, passed: !!current && issues.length === 0 })
+return (
+    <div data-ui-state={uiState} data-slot="photo-spec-check" data-state={!current ? "idle" : issues.length ? "issues" : "pass"} className={cn("@container grid w-full max-w-md min-w-0 gap-3 rounded-lg border bg-card p-4 text-sm text-card-foreground shadow-xs", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <div className="grid gap-0.5">
         <h3 className="font-medium">{fill(t.heading, { label: spec.label })}</h3>
         <p className="text-xs text-muted-foreground">{summarise(spec)}</p>

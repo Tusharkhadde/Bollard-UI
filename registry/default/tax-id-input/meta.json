@@ -29,6 +29,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Invoice sent with a mistyped GSTIN",
   "mistakes": [
     "gstin validation",

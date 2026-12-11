@@ -3,9 +3,10 @@
 // Bollard UI — match-field · MIT licence · https://bollard-ui.vercel.app/components/match-field
 
 import * as React from "react"
-import { CircleCheck, CircleX, ClipboardX } from "lucide-react"
+import { CircleCheck, ClipboardX } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type MatchStatus =
   | { state: "empty" }
@@ -78,9 +79,6 @@ export interface MatchFieldProps
   /** Override any of the status texts. */
   messages?: Partial<MatchFieldMessages>
 }
-
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20 dark:aria-invalid:focus-visible:ring-destructive/40"
 
 /**
  * Two-entry confirmation for passwords and bank account numbers that shows
@@ -155,8 +153,9 @@ export function MatchField({
     : status.state === "match" ? text.match
     : status.state === "mismatch" ? text.mismatch(status.at + 1)
     : text.long(status.extra)
-  const Icon = matches ? CircleCheck : bad ? CircleX : null
+  const uiState = mapFieldState({ failed: bad, warning: Boolean(pasteBlocked), passed: matches })
   const slots = Math.max(first.length, second.length)
+  const breakAt = status.state === "mismatch" ? status.at : status.state === "long" ? first.length : -1
   const shared = {
     inputMode: account ? ("numeric" as const) : undefined,
     autoComplete: account ? "off" : "new-password",
@@ -165,7 +164,7 @@ export function MatchField({
   }
 
   return (
-    <div data-slot="match-field" className={cn("grid w-full max-w-sm gap-4", className)} {...props}>
+    <div data-slot="match-field" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-4", className)} {...props}>
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-a`} className="w-fit text-sm font-medium">
           {label}
@@ -182,7 +181,7 @@ export function MatchField({
           onCut={rememberCopy}
           onDragStart={rememberCopy}
           aria-describedby={hint ? `${id}-hint` : undefined}
-          className={cn(fieldClass, account && "font-mono tracking-wider")}
+          className={cn(fieldControlClass, account && "font-mono tracking-wider")}
           {...shared}
         />
         {hint && (
@@ -209,7 +208,8 @@ export function MatchField({
             }}
             aria-invalid={bad || undefined}
             aria-describedby={`${id}-status`}
-            className={cn(fieldClass, "pr-9", account && "font-mono tracking-wider", matches && "border-emerald-500 dark:border-emerald-400")}
+            data-state={bad ? "failed" : matches ? "passed" : undefined}
+            className={cn(fieldControlClass, "pr-9", account && "font-mono tracking-wider")}
             {...shared}
           />
           {matches && (
@@ -222,53 +222,46 @@ export function MatchField({
           <div aria-hidden className="flex flex-wrap gap-1 py-0.5">
             {Array.from({ length: slots }, (_, i) => {
               const typed = i < second.length
-              const wrong = bad && i >= (status.state === "mismatch" ? status.at : first.length)
+              const wrong = bad && i >= breakAt
               return (
-                <span
-                  key={i}
-                  className={cn(
-                    "size-2 rounded-full transition-colors",
-                    !typed && "border border-muted-foreground/40",
-                    typed && !wrong && "bg-emerald-500 dark:bg-emerald-400",
-                    typed && wrong && "bg-red-500 dark:bg-red-400",
-                    status.state === "mismatch" && i === status.at && "ring-2 ring-red-500/30"
-                  )}
-                />
+                <span key={i} className="grid justify-items-center gap-0.5">
+                  <span
+                    className={cn(
+                      "size-2 rounded-full transition-colors motion-reduce:transition-none",
+                      !typed && "border border-muted-foreground/40",
+                      typed && !wrong && "bg-emerald-500 dark:bg-emerald-400",
+                      typed && wrong && "bg-red-500 dark:bg-red-400",
+                      i === breakAt && "ring-2 ring-red-500/30",
+                    )}
+                  />
+                  {i === breakAt && <span className="font-mono text-[9px] leading-none font-semibold text-red-700 tabular-nums dark:text-red-300">{i + 1}</span>}
+                </span>
               )
             })}
           </div>
         )}
 
-        <div className="min-h-6 text-xs">
-          <p
-            id={`${id}-status`}
-            className={cn(
-              "flex gap-1.5 text-muted-foreground",
-              bad && "text-destructive",
-              matches && "text-emerald-700 dark:text-emerald-400"
+        <div className="min-h-7 space-y-1 text-xs">
+          <div id={`${id}-status`}>
+            {bad ? (
+              <FieldNotice state="failed">{message}</FieldNotice>
+            ) : matches ? (
+              <FieldNotice state="passed">{message}</FieldNotice>
+            ) : (
+              <p className="px-0.5 py-1 text-muted-foreground">{message}</p>
             )}
-          >
-            {Icon && (
-              <span className="flex h-6 shrink-0 items-center">
-                <Icon aria-hidden className="size-3.5" />
-              </span>
-            )}
-            <span className="py-1">{message}</span>
-          </p>
+          </div>
           {/* Announce only the outcomes, not every keystroke of progress. */}
           <span aria-live="polite" className="sr-only">
             {bad || matches ? message : ""}
           </span>
-          <p aria-live="polite" className="flex gap-1.5 text-amber-700 dark:text-amber-400">
+          <div aria-live="polite">
             {pasteBlocked && (
-              <>
-                <span className="flex h-6 shrink-0 items-center">
-                  <ClipboardX aria-hidden className="size-3.5" />
-                </span>
-                <span className="py-1">{pasteBlocked === "copied" ? text.pasteCopied : text.pasteBlocked}</span>
-              </>
+              <FieldNotice state="warning" icon={<ClipboardX />}>
+                {pasteBlocked === "copied" ? text.pasteCopied : text.pasteBlocked}
+              </FieldNotice>
             )}
-          </p>
+          </div>
         </div>
       </div>
     </div>

@@ -6,6 +6,15 @@ import * as React from "react"
 import { KeyRound, LogIn, Loader2, MailCheck, MailWarning, Receipt, ShieldCheck, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceBoard,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
+
 import { checkEmailChange, cleanEmail, type EmailChangeIssue } from "./email-change"
 
 export { checkEmailChange, cleanEmail, firstDifference, isEmail, mailboxKey, type EmailChangeIssue } from "./email-change"
@@ -27,6 +36,10 @@ export const EMAIL_CHANGE_MESSAGES = {
   movesTitle: "What moves to the new address",
   moves: ["Signing in", "Receipts and invoices", "Password resets and 2FA codes", "Security alerts"],
   keepsOld: "{old} keeps working until you click the link we send to the new address.",
+  /** Right column title beside `movesTitle`. */
+  staysTitle: "Until you verify",
+  /** `{domain}`: chip shown with a likely typo — where codes would actually go. */
+  typoRadius: "Codes would go to @{domain}",
   submit: "Send verification link",
   submitAnyway: "Send to this address anyway",
   pendingTitle: "Check {email}",
@@ -45,10 +58,7 @@ export type EmailChangeMessages = typeof EMAIL_CHANGE_MESSAGES
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs md:text-sm outline-none transition-[color,box-shadow] dark:bg-input/30 focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive read-only:opacity-70"
-const fixClass =
-  "inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "read-only:opacity-70")
 const buttonClass = "inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60"
 const icons = [LogIn, Receipt, KeyRound, ShieldCheck]
 
@@ -225,22 +235,27 @@ export function EmailChangeGuard({
 
   const hintId = `${baseId}-hint`
   const confirmHintId = `${baseId}-confirm-hint`
-  const warn = (content: React.ReactNode, hint: string) => (
-    <p id={hint} className="mt-1.5 flex gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-      <MailWarning aria-hidden className="mt-1 size-3.5 shrink-0" />
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">{content}</span>
-    </p>
+  const blocking = (i: EmailChangeIssue) => i.kind === "invalid" || i.kind === "same"
+  const warn = (content: React.ReactNode, hint: string, failed = false) => (
+    <div id={hint} className="mt-1.5">
+      <FieldNotice state={failed ? "failed" : "warning"} icon={<MailWarning />}>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">{content}</span>
+      </FieldNotice>
+    </div>
   )
+  const emailState = mapFieldState({ failed: fieldIssues.some(blocking), warning: fieldIssues.length > 0 })
+  const typedDomain = cleanEmail(settled.email).split("@")[1] ?? ""
+  const uiState = mapFieldState({ pending: !!pending, failed: fieldIssues.some(blocking) || !!mismatch, warning: issues.length > 0 })
 
   return (
-    <div data-slot="email-change-guard" data-state={pending ? "pending" : issues.length ? "warning" : "editing"} className={cn("w-full max-w-md space-y-3 text-sm", className)} {...props}>
+    <div data-slot="email-change-guard" data-state={pending ? "pending" : issues.length ? "warning" : "editing"} data-ui-state={uiState} className={cn("w-full max-w-md space-y-3 text-sm", className)} {...props}>
       <p className="min-w-0 [overflow-wrap:anywhere]">
         <span className="text-muted-foreground">{t.current}: </span>
         <span className="font-medium">{old}</span>
       </p>
 
       {pending ? (
-        <div className="space-y-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3">
+        <div className="space-y-2 rounded-lg bg-muted/40 p-3">
           <h3 ref={pendingRef} tabIndex={-1} className="flex items-center gap-1.5 font-medium text-emerald-800 outline-none dark:text-emerald-300 [overflow-wrap:anywhere]">
             <MailCheck aria-hidden className="size-4 shrink-0" />
             {fill(t.pendingTitle, { email: pending })}
@@ -280,6 +295,7 @@ export function EmailChangeGuard({
               onBlur={() => setSettled({ email, confirm })}
               aria-invalid={fieldIssues.some((i) => i.kind === "invalid" || i.kind === "same") || undefined}
               aria-describedby={[describedBy, fieldIssues.length ? hintId : `${baseId}-keeps`].filter(Boolean).join(" ")}
+              data-state={emailState === "idle" ? undefined : emailState}
               className={cn(fieldClass, "mt-1.5")}
             />
             <div aria-live="polite">
@@ -289,13 +305,15 @@ export function EmailChangeGuard({
                   <span className="py-1">{describe(issue)}</span>
                   {issue.kind === "typo" && (
                     <>
-                      <button type="button" data-fix onClick={() => applyFix(issue.fixed)} aria-label={fill(t.useFixLabel, { email: issue.fixed })} className={fixClass}>{fill(t.useFix, { domain: issue.domain })}</button>
+                      {typedDomain && <BlastRadiusChip label={fill(t.typoRadius, { domain: typedDomain })} />}
+                      <button type="button" data-fix onClick={() => applyFix(issue.fixed)} aria-label={fill(t.useFixLabel, { email: issue.fixed })} className={fieldFixClass}>{fill(t.useFix, { domain: issue.domain })}</button>
                       <button type="button" onClick={() => { setDismissed(issue.fixed); emailRef.current?.focus() }} aria-label={fill(t.keepTyped, { email })} title={fill(t.keepTyped, { email })} className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-accent outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><X aria-hidden className="size-3.5" /></button>
                     </>
                   )}
                 </React.Fragment>
               )),
               hintId,
+              fieldIssues.some(blocking),
             )}
             </div>
           </div>
@@ -319,6 +337,7 @@ export function EmailChangeGuard({
               }}
               aria-invalid={!!mismatch || undefined}
               aria-describedby={mismatch ? confirmHintId : undefined}
+              data-state={mismatch ? "failed" : undefined}
               className={cn(fieldClass, "mt-1.5")}
             />
             <div aria-live="polite">
@@ -326,23 +345,29 @@ export function EmailChangeGuard({
               <span className="min-w-0 py-1 font-mono [overflow-wrap:anywhere]">
                 <span className="font-sans">{describe(mismatch)} </span>
                 {cleanEmail(confirm).slice(0, mismatch.at)}
-                <mark className="rounded-sm bg-amber-500/25 px-px text-inherit">{cleanEmail(confirm).slice(mismatch.at) || "…"}</mark>
+                <mark className="rounded-sm bg-red-500/20 px-px text-inherit">{cleanEmail(confirm).slice(mismatch.at) || "…"}</mark>
               </span>,
               confirmHintId,
+              true,
             )}
             </div>
           </div>
 
-          <div className="rounded-md border p-3">
-            <p className="text-xs font-medium">{t.movesTitle}</p>
-            <ul className="mt-2 grid gap-1.5 text-xs text-muted-foreground sm:grid-cols-2">
-              {t.moves.map((move, i) => {
-                const Icon = icons[i % icons.length]
-                return <li key={move} className="flex items-center gap-1.5"><Icon aria-hidden className="size-3.5 shrink-0" />{move}</li>
-              })}
-            </ul>
-            <p id={`${baseId}-keeps`} className="mt-2 text-xs [overflow-wrap:anywhere]">{fill(t.keepsOld, { old })}</p>
-          </div>
+          <ConsequenceBoard
+            aria-label={t.movesTitle}
+            leftTitle={t.movesTitle}
+            rightTitle={t.staysTitle}
+            className="rounded-lg bg-muted/40 p-3"
+            left={
+              <ul className="grid gap-1.5 text-xs">
+                {t.moves.map((move, i) => {
+                  const Icon = icons[i % icons.length]
+                  return <li key={move} className="flex items-center gap-1.5"><Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />{move}</li>
+                })}
+              </ul>
+            }
+            right={<p id={`${baseId}-keeps`} className="text-xs [overflow-wrap:anywhere]">{fill(t.keepsOld, { old })}</p>}
+          />
 
           <div className="flex justify-end">
             <button type="button" onClick={() => act("submit")} disabled={!ready} aria-disabled={busy === "submit" || undefined} className={cn(buttonClass, "bg-primary text-primary-foreground hover:bg-primary/90")}>
@@ -352,7 +377,11 @@ export function EmailChangeGuard({
           </div>
         </>
       )}
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      {error && (
+        <div role="alert">
+          <FieldNotice state="failed">{error}</FieldNotice>
+        </div>
+      )}
       <span role="status" className="sr-only">{status}</span>
     </div>
   )

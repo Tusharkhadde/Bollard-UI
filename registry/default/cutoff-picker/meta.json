@@ -23,8 +23,7 @@
     "@date-fns/tz",
     "@number-flow/react",
     "date-fns",
-    "lucide-react",
-    "motion"
+    "lucide-react"
   ],
   "stops": "Order missed today's delivery cutoff",
   "mistakes": [
@@ -51,5 +50,8 @@
   ],
   "fields": [
     "datetime"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

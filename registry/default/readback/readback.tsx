@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, Copy, Maximize2, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Characters that are easy to misread or mistype, with how to say them out loud. */
 export const AMBIGUOUS: Record<string, string> = {
@@ -132,9 +133,9 @@ export function Readback({
   )
 
   return (
-    <div data-slot="readback" className={cn("grid w-full max-w-md gap-3 rounded-lg border bg-card p-4 text-card-foreground", className)} {...props}>
+    <div data-slot="readback" data-ui-state={mapFieldState({ warning: presenting, passed: !presenting })} className={cn("grid w-full max-w-md gap-3 rounded-lg border bg-card p-4 text-card-foreground", className)} {...props}>
       <div className="-my-1 flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">{label}</span>
+        <span className="inline-flex items-center gap-1.5 text-sm font-medium">{label}{presenting && <BlastRadiusChip tone="warning" label="Showing" />}</span>
         <div className="-mr-2 flex">
           {showMode && (
             <button type="button" className={buttonClass} onClick={() => setPresenting(true)} aria-haspopup="dialog">

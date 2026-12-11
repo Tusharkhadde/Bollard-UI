@@ -4,10 +4,13 @@
 
 import * as React from "react"
 import NumberFlow from "@number-flow/react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { ChevronDown, CircleAlert, CircleCheck, LoaderCircle, Pause, Play, RotateCcw, Square } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+
+const KEYFRAMES = "@keyframes cui-bulk-runner-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}"
+const bar = "h-full transition-[width] duration-300 ease-out motion-reduce:transition-none"
 
 type Status = "queued" | "running" | "done" | "failed"
 type Phase = "idle" | "running" | "pausing" | "paused" | "stopping" | "stopped" | "finished"
@@ -71,7 +74,7 @@ export interface BulkRunnerProps<T> extends Omit<React.ComponentProps<"div">, "c
  * ever moves forward: a retried item stays counted until its new result
  * lands, so successes grow into the failed segment instead of the bar jumping back.
  * The counts roll with NumberFlow (digits tick instead of flickering), the
- * bar segments spring, and each new failure reason slides into the summary,
+ * bar segments ease, and each new failure reason fades into the summary,
  * so a growing problem is noticed while the job is still running. Reduced
  * motion shows the same numbers without the animation.
  */
@@ -106,8 +109,6 @@ export function BulkRunner<T>({
   const [phase, setPhase] = React.useState<Phase>("idle")
   const [, render] = React.useReducer((n: number) => n + 1, 0)
   const [showFailures, setShowFailures] = React.useState(false)
-  const reduce = useReducedMotion()
-  const spring = reduce ? { duration: 0 } : ({ type: "spring", stiffness: 220, damping: 32 } as const)
 
   const settle = React.useCallback(() => {
     if (inflight.current > 0) return
@@ -189,14 +190,32 @@ export function BulkRunner<T>({
     phase === "pausing" ? pausingText : phase === "stopping" ? stoppingText : phase === "stopped" ? stoppedText : phase === "finished" ? finishedText : ""
 
   return (
-    <div data-slot="bulk-runner" data-state={phase} className={cn("w-full space-y-3 rounded-lg border bg-card p-3 text-sm", className)} {...props}>
+    <div
+      data-slot="bulk-runner"
+      data-state={phase}
+      data-ui-state={mapFieldState({
+        pending: busy,
+        failed: failed > 0 && (phase === "finished" || phase === "stopped"),
+        warning: failed > 0 || left > 0 && phase !== "idle",
+        passed: phase === "finished" && failed === 0,
+      })}
+      className={cn("w-full space-y-3 rounded-lg border bg-card p-3 text-sm", className)}
+      {...props}
+    >
+      <style>{KEYFRAMES}</style>
       <div className="flex flex-wrap items-center gap-2">
         {busy ? (
           <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin text-muted-foreground" />
         ) : phase === "finished" && failed === 0 ? (
           <CircleCheck aria-hidden className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
         ) : null}
-        <p className="min-w-0 flex-1 basis-40 font-medium">{title}</p>
+        <div className="min-w-0 flex-1 basis-40 space-y-1">
+          <p className="font-medium">{title}</p>
+          <BlastRadiusChip
+            tone={failed > 0 ? "failed" : phase === "finished" ? "passed" : "neutral"}
+            label={`${left} of ${total} not yet ${doneVerb}`}
+          />
+        </div>
         <div className="ml-auto flex gap-2">
           {phase === "idle" && (
             <button type="button" className={action} onClick={() => start(items.map((_, index) => index))}>
@@ -235,8 +254,8 @@ export function BulkRunner<T>({
         aria-valuetext={`${done} ${doneVerb}, ${failed} failed, ${left} remaining of ${total}`}
         className="flex h-2 overflow-hidden rounded-full bg-muted"
       >
-        <motion.span className="h-full bg-emerald-500" initial={false} animate={{ width: `${doneShare * 100}%` }} transition={spring} />
-        <motion.span className="h-full bg-red-500" initial={false} animate={{ width: `${(front.current - doneShare) * 100}%` }} transition={spring} />
+        <span className={cn(bar, "bg-emerald-500")} style={{ width: `${doneShare * 100}%` }} />
+        <span className={cn(bar, "bg-red-500")} style={{ width: `${(front.current - doneShare) * 100}%` }} />
       </div>
 
       <dl className="grid grid-cols-3 gap-1.5 tabular-nums">
@@ -255,9 +274,13 @@ export function BulkRunner<T>({
         ))}
       </dl>
 
-      <p aria-live="polite" className={cn("empty:hidden", phase === "stopped" ? "font-medium" : "text-muted-foreground")}>
-        {summary && fill(summary, values)}
-      </p>
+      <div aria-live="polite" className="empty:hidden">
+        {summary && (
+          <ConsequenceSentence state={phase === "stopped" || failed > 0 ? "warning" : "passed"} className={phase === "stopped" ? "font-medium" : undefined}>
+            {fill(summary, values)}
+          </ConsequenceSentence>
+        )}
+      </div>
 
       {failed > 0 && (
         <div className="rounded-md border border-red-500/30 bg-red-500/5">
@@ -269,42 +292,24 @@ export function BulkRunner<T>({
           >
             <CircleAlert aria-hidden className="size-4 shrink-0" />
             <span className="flex min-w-0 flex-1 flex-wrap gap-x-2 gap-y-0.5">
-              <AnimatePresence initial={false}>
-                {groups.map((group) => (
-                  // Each new reason slides in; counts roll as more items hit it.
-                  <motion.span
-                    key={group.reason}
-                    layout={!reduce}
-                    initial={reduce ? false : { opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0 }}
-                    className="whitespace-nowrap"
-                  >
-                    <NumberFlow value={group.count} /> × {group.reason}
-                  </motion.span>
-                ))}
-              </AnimatePresence>
+              {groups.map((group) => (
+                <span key={group.reason} className="whitespace-nowrap motion-safe:animate-[cui-bulk-runner-in_200ms_ease-out]">
+                  <NumberFlow value={group.count} /> × {group.reason}
+                </span>
+              ))}
             </span>
             <ChevronDown aria-hidden className={cn("size-4 shrink-0 transition-transform", showFailures && "rotate-180")} />
           </button>
-          <AnimatePresence initial={false}>
-            {showFailures && (
-              <motion.ul
-                initial={reduce ? false : { height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { height: 0, opacity: 0 }}
-                transition={{ duration: 0.2, ease: "easeOut" }}
-                className="max-h-40 overflow-auto border-t border-red-500/20 px-2.5 py-1.5 text-xs"
-              >
-                {failedIndices.map((index) => (
-                  <li key={index} className="flex justify-between gap-3 py-0.5">
-                    <span className="truncate">{getLabel(items[index])}</span>
-                    <span className="shrink-0 text-muted-foreground">{reasons.current.get(index)}</span>
-                  </li>
-                ))}
-              </motion.ul>
-            )}
-          </AnimatePresence>
+          <div className={cn("grid overflow-hidden transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none", showFailures ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+            <ul className="max-h-40 min-h-0 overflow-auto border-t border-red-500/20 px-2.5 py-1.5 text-xs">
+              {failedIndices.map((index) => (
+                <li key={index} className="flex justify-between gap-3 py-0.5">
+                  <span className="truncate">{getLabel(items[index])}</span>
+                  <span className="shrink-0 text-muted-foreground">{reasons.current.get(index)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
     </div>

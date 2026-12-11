@@ -6,6 +6,7 @@ import * as React from "react"
 import { ChevronDown, CircleCheck, History, Quote, Reply, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface ThreadMessage {
   id: string
@@ -132,14 +133,24 @@ export function StaleReply({
   const resolution = findResolution(relevant)
   const values = { age: describeAge(age), count: `${newer.length} newer ${newer.length === 1 ? "message" : "messages"}` }
 
+  const uiState = mapFieldState({ warning: newer.length > 0 })
   return (
     <div
-      data-slot="stale-reply"
+      data-slot="stale-reply" data-ui-state={uiState}
       role="region"
       aria-label={regionLabel}
       className={cn("overflow-hidden rounded-lg border border-amber-500/30 bg-background bg-linear-to-r from-amber-500/10 to-amber-500/10 text-sm text-amber-950 dark:text-amber-50", className)}
       {...props}
     >
+      <div data-slot="stale-reply-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the thread" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · this reply" />
+          <BlastRadiusChip tone="warning" label="Time · how old the message is" />
+        </div>
+        <ConsequenceSentence state="warning">Newer messages may have already answered this.</ConsequenceSentence>
+      </div>
       <div className="flex min-h-11 items-center gap-3 px-3 py-1.5">
         <History aria-hidden className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
         <p aria-live="polite" className="min-w-0 flex-1 font-medium">{fill(message, values)}</p>

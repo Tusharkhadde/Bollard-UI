@@ -31,6 +31,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Rename strips the file extension",
   "mistakes": [
     "rename removes extension",

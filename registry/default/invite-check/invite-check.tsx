@@ -6,6 +6,7 @@ import * as React from "react"
 import { CalendarCheck, CalendarClock, CopyX, Globe, MapPinOff, Moon, TriangleAlert, Video } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { wallClock, weekendFor } from "@/registry/default/send-time-check/send-time-check"
 
 export interface InviteGuest {
@@ -179,8 +180,18 @@ export function InviteCheck({
   const place = (r: (typeof result.guests)[number]) => r.guest.timeZone.split("/").pop()?.replace(/_/g, " ")
   const issues = flagged.length + result.guests.filter((r) => r.lookalike || r.duplicateOf).length + Number(!location && !videoLink) + Number(!!result.duplicate)
 
+  const uiState = mapFieldState({ failed: flagged.length > 0, warning: issues > flagged.length, passed: issues === 0 })
   return (
-    <div data-slot="invite-check" data-state={issues ? "issues" : "ok"} className={cn("grid w-full max-w-md gap-3 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
+    <div data-slot="invite-check" data-ui-state={uiState} data-state={issues ? "issues" : "ok"} className={cn("grid w-full max-w-md gap-3 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
+      <div data-slot="invite-check-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · each invitee" />
+          <BlastRadiusChip tone="neutral" label="Money · a seat" />
+          <BlastRadiusChip tone="warning" label="Env · this workspace" />
+          <BlastRadiusChip tone="warning" label="Time · until they accept" />
+        </div>
+        <ConsequenceSentence state="warning">An invite grants access to that person.</ConsequenceSentence>
+      </div>
       <style>{"@keyframes cui-invite-check-flash{from{background-color:rgb(16 185 129 / 0.3)}}"}</style>
       <div className="flex items-center gap-2">
         <CalendarClock aria-hidden className="size-4 shrink-0 text-muted-foreground" />

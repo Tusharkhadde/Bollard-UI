@@ -3,9 +3,10 @@
 // Bollard UI — ifsc-input · MIT licence · https://bollard-ui.vercel.app/components/ifsc-input
 
 import * as React from "react"
-import { CircleAlert, Landmark, LoaderCircle, RotateCw, TriangleAlert } from "lucide-react"
+import { Landmark, LoaderCircle, RotateCw } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldHazardStatus, FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { branchWithZeros, findIfscProblem, IFSC_BANK_CODES, IFSC_PATTERN, normalizeIfsc, sameBank, type IfscDetails, type IfscRail } from "./ifsc"
 
 export { branchWithZeros, createRazorpayIfscLookup, findIfscProblem, IFSC_BANK_CODES, IFSC_GUESSED_CODES, IFSC_PATTERN, normalizeIfsc, sameBank, type IfscDetails, type IfscProblem, type IfscRail } from "./ifsc"
@@ -39,10 +40,8 @@ export interface IfscInputProps extends Omit<React.ComponentProps<"input">, "val
   notCheckedMessage?: string
 }
 
-const field =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent pr-14 pl-3 font-mono text-base tracking-wider uppercase shadow-xs transition-[color,box-shadow] outline-none placeholder:font-sans placeholder:tracking-normal placeholder:normal-case placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fix =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium whitespace-nowrap text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const field = cn(fieldControlClass, "pr-14 font-mono tracking-wider uppercase placeholder:font-sans placeholder:tracking-normal placeholder:normal-case")
+const fix = cn(fieldFixClass, "whitespace-nowrap")
 const reveal = "motion-safe:animate-[cui-ifsc-input-reveal_250ms_ease-out]"
 const RAILS: IfscRail[] = ["NEFT", "RTGS", "IMPS", "UPI"]
 
@@ -127,14 +126,17 @@ export function IfscInput({
   const zeroed = details === null ? branchWithZeros(code) : null
   const missingRail = details && requiredRail && details[requiredRail.toLowerCase() as Lowercase<IfscRail>] === false
   const warnLine = (text: React.ReactNode, action?: React.ReactNode) => (
-    <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-      <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><span className="py-1">{text}</span>{action}</span>
-    </p>
+    <FieldNotice state="warning" action={action}>{text}</FieldNotice>
   )
+  const uiState = mapFieldState({
+    pending: current?.state === "checking",
+    failed: details === null,
+    warning: !!problem || mismatch || !!missingRail || current?.state === "failed",
+    passed: !!details,
+  })
 
   return (
-    <div data-slot="ifsc-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="ifsc-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <style>{`@keyframes cui-ifsc-input-reveal{from{opacity:0;transform:translateY(-4px)}}`}</style>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
       <div className="relative">
@@ -152,6 +154,7 @@ export function IfscInput({
           aria-describedby={`${inputId}-status`}
           aria-invalid={details === null || undefined}
           data-warning={problem || mismatch ? "" : undefined}
+          data-state={uiState === "idle" || uiState === "checking" ? undefined : uiState}
           className={field}
           {...props}
         />
@@ -176,16 +179,14 @@ export function IfscInput({
           <p className="py-1 text-muted-foreground">{notCheckedMessage}</p>
         )}
         {details === null && (
-          <div role="alert" className={cn("flex gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-sm text-red-900 dark:text-red-100", reveal)}>
-            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
-            <div className="grid gap-1.5">
-              <p>{notFoundMessage} Check it against a cheque leaf or the bank&apos;s site.</p>
+          <div role="alert" className={reveal}>
+            <FieldHazardStatus state="failed" title={notFoundMessage} detail="Check it against a cheque leaf or the bank's site.">
               {zeroed && (
-                <button type="button" onClick={() => update(zeroed)} className="w-fit rounded-md border border-red-500/30 px-2 py-0.5 text-xs font-medium hover:bg-red-500/10 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                <button type="button" onClick={() => update(zeroed)} className={cn(fix, "mt-2")}>
                   Try <span className="font-mono">{zeroed}</span> (zeros, not O)
                 </button>
               )}
-            </div>
+            </FieldHazardStatus>
           </div>
         )}
         {details && (

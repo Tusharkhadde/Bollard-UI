@@ -6,6 +6,7 @@ import * as React from "react"
 import { CalendarX, Clock, History, Truck } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { dayFromIso, estimateEta, formatCutoff, type EtaInput } from "./eta"
 
 export { estimateEta, type Eta, type EtaInput } from "./eta"
@@ -121,12 +122,18 @@ export function EtaRange({
   const total = eta.days.reduce((a, d) => a + d.share, 0) || 1
 
   return (
-    <div data-slot="eta-range" data-state={widened ? "widened" : eta.missedCutoff ? "missed-cutoff" : "ok"} className={cn("grid w-full max-w-sm gap-3 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
+    <div data-slot="eta-range" data-state={widened ? "widened" : eta.missedCutoff ? "missed-cutoff" : "ok"} data-ui-state={mapFieldState({ warning: !!widened || eta.missedCutoff, passed: !widened && !eta.missedCutoff })} className={cn("grid w-full max-w-sm gap-3 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
       <style>{"@keyframes cui-eta-range-grow{from{transform:scaleY(0)}}"}</style>
       <div className="flex gap-2">
         <Truck aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0">
-          <p className="font-medium">{fill(titleText, { range: formatRange(eta.earliest, eta.latest, locale) })}</p>
+          <p className="flex flex-wrap items-center gap-1.5 font-medium">
+            {fill(titleText, { range: formatRange(eta.earliest, eta.latest, locale) })}
+            {eta.likely !== null && <BlastRadiusChip tone={eta.missedCutoff ? "warning" : "neutral"} label={`${Math.round(eta.likelyShare * 100)}%`} />}
+          </p>
+          {widened && prev && (
+            <RadiusDiff leftLabel="Earlier window" rightLabel="Now" left={<span className="font-mono">{formatRange(prev.from, prev.to, locale)}</span>} right={<span className="font-mono">{formatRange(eta.earliest, eta.latest, locale)}</span>} />
+          )}
           <p className="text-sm text-muted-foreground">
             {eta.likely !== null ? fill(likelyText, { day: formatDay(eta.likely, locale, false), share: `${Math.round(eta.likelyShare * 100)}%` }) : flatText}
           </p>

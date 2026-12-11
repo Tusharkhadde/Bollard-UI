@@ -6,6 +6,7 @@ import * as React from "react"
 import { ArrowRight, CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkGstInvoice, type GstCharged, type GstHead, type GstInvoice, type GstIssue } from "@/registry/default/gst-invoice-check/gst"
 import { GST_STATES } from "@/registry/default/tax-id-input/tax-id"
 
@@ -112,8 +113,18 @@ export function GstInvoiceCheck({
   const Icon = { error: CircleAlert, warn: TriangleAlert, info: Info }
   const off = (a = 0, b = 0) => Math.abs(a - b) > 0.5
 
+  const uiState = mapFieldState({ warning: true })
   return (
-    <section data-slot="gst-invoice-check" aria-label={m.title} className={cn("grid w-full min-w-0 max-w-sm gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+    <section data-slot="gst-invoice-check" data-ui-state={uiState} aria-label={m.title} className={cn("grid w-full min-w-0 max-w-sm gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+      <div data-slot="gst-invoice-check-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · buyer and seller" />
+          <BlastRadiusChip tone="neutral" label="Money · GST on this invoice" />
+          <BlastRadiusChip tone="warning" label="Env · this invoice" />
+          <BlastRadiusChip tone="warning" label="Time · this filing period" />
+        </div>
+        <ConsequenceSentence state="warning">The tax split has to match the invoice before you file or pay.</ConsequenceSentence>
+      </div>
       <div className="grid gap-1">
         <p className="font-medium">{m.title}</p>
         <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">

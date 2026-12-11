@@ -67,6 +67,7 @@
     "amount"
   ],
   "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json",
     "https://bollard-ui.vercel.app/r/tax-id-input.json"
   ]
 }

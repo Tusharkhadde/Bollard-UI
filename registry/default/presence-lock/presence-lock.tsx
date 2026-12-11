@@ -6,6 +6,7 @@ import * as React from "react"
 import { Clock3, LockKeyhole, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Someone else looking at the record. Feed it from any transport (WebSocket, Liveblocks, Supabase, polling). */
 export interface Collaborator {
@@ -114,8 +115,7 @@ export function PresenceAvatars({ people, max = 4, joinedText = "{name} joined",
   )
 }
 
-const fix =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fix = fieldFixClass
 
 export interface PresenceLockProps extends Omit<React.ComponentProps<"div">, "children"> {
   /** The field's key, matched against `Collaborator.field`. */
@@ -224,10 +224,12 @@ export function PresenceLock({
   }
 
   const idleWhen = idle[0] && now !== undefined ? `${Math.max(1, Math.round((now - new Date(idle[0].lastActiveAt).getTime()) / 60_000))} min` : ""
+  const uiState = mapFieldState({ failed: confirming, warning: locked || active.length > 0, passed: active.length === 0 && !locked })
 
   return (
     <div
       data-slot="presence-lock"
+      data-ui-state={uiState}
       data-state={locked ? "locked" : active.length ? "shared" : "free"}
       className={cn("grid gap-2", className)}
       onFocus={(event) => {
@@ -243,6 +245,15 @@ export function PresenceLock({
       <div className="flex min-h-6 items-center justify-between gap-2">
         <label htmlFor={htmlFor} className="text-sm leading-none font-medium">{label}</label>
         {active.length > 0 && <PresenceAvatars people={active} max={3} />}
+      </div>
+      <div data-slot="presence-lock-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone={locked ? "warning" : "neutral"} label={`People · ${active.length ? names(active) : "only you"}`} />
+          <BlastRadiusChip tone="neutral" label="Money · this field, not a charge" />
+          <BlastRadiusChip tone={locked ? "warning" : "passed"} label={locked ? "Env · locked while they type" : "Env · this field"} />
+          <BlastRadiusChip tone="neutral" label={idleWhen ? `Time · idle ${idleWhen}` : "Time · live"} />
+        </div>
+        {locked && <ConsequenceSentence state={confirming ? "failed" : "warning"}>{fill(active.length > 1 ? editingManyText : editingText, others)}</ConsequenceSentence>}
       </div>
       <div
         ref={fieldRef}

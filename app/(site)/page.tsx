@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 
 import { Cta } from "@/components/site/landing/cta"
 import { Community } from "@/components/site/landing/community"
+import { MakerCard } from "@/components/site/landing/maker-card"
 import { Faq } from "@/components/site/landing/faq"
 import { FlowCards } from "@/components/site/landing/flow-cards"
 import { HomeHero } from "@/components/site/landing/home-hero"
@@ -25,7 +26,7 @@ const ogImage = {
   url: "/opengraph-image",
   width: 1200,
   height: 630,
-  alt: "Bollard UI: React components that catch costly mistakes before users make them",
+  alt: "Bollard UI homepage: catch the mistake before your users make it",
 }
 
 const homeTitle = "Bollard UI: shadcn React Components for Safer Forms"
@@ -141,6 +142,7 @@ export default function Home() {
       <Community />
       <Faq />
       <Cta />
+      <MakerCard />
     </main>
   )
 }

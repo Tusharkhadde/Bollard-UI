@@ -3,10 +3,10 @@
 // Bollard UI — epoch-input · MIT licence · https://bollard-ui.vercel.app/components/epoch-input
 
 import * as React from "react"
-import { Check, CircleAlert, CircleCheck, Clock, Copy, Info, TriangleAlert } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { Check, Clock, Copy, Info } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkTimestamp, cleanTimestamp, readTimestamp, toUnit, type EpochUnit, type TimestampIssue } from "@/registry/default/epoch-input/epoch"
 
 export { checkTimestamp, cleanTimestamp, excelToMs, formatOffset, readIso, readNumber, readTimestamp, toUnit, wallToInstant, zoneOffset, type EpochUnit, type ReadingKind, type TimestampIssue, type TimestampIssueKind, type TimestampOptions, type TimestampReading } from "@/registry/default/epoch-input/epoch"
@@ -51,17 +51,13 @@ export const EPOCH_INPUT_MESSAGES = {
   "fix-utc": "It's UTC (add Z)",
   "fix-local": "It's {zone} time ({offset})",
   "fix-clean": "Clean it",
+  diffMeant: "Read as {found}",
+  diffSaved: "Saved as {expected}",
 }
 export type EpochInputMessages = typeof EPOCH_INPUT_MESSAGES
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
-const tones = { error: "text-red-700 dark:text-red-400", warning: "text-amber-700 dark:text-amber-400", info: "text-muted-foreground" }
-const icons = { error: CircleAlert, warning: TriangleAlert, info: Info }
-const fixClass = (error: boolean) =>
-  cn(
-    "inline-flex min-h-6 items-center rounded-md border px-2 font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-    error ? "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200" : "border-amber-500/40 text-amber-900 hover:bg-amber-500/10 dark:text-amber-200",
-  )
+const fixClass = (error: boolean) => cn(fieldFixClass, error && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")
 
 function useSettled(text: string, delay = 900) {
   const [settled, setSettled] = React.useState(text)
@@ -125,7 +121,6 @@ export interface EpochInputProps extends Omit<React.ComponentProps<"input">, "va
  */
 export function EpochInput({ value, defaultValue = "", onValueChange, onTimestampChange, unit, range, int32, timeZone, locale = "en-GB", now, label, messages, id, className, ref, "aria-describedby": describedBy, ...props }: EpochInputProps) {
   const t = { ...EPOCH_INPUT_MESSAGES, ...messages, ...(label !== undefined && { label }) }
-  const reduce = useReducedMotion()
   const [inner, setInner] = React.useState(defaultValue)
   const text = String(value ?? inner ?? "")
   const [device, setDevice] = React.useState<{ zone: string; now: number }>()
@@ -155,6 +150,8 @@ export function EpochInput({ value, defaultValue = "", onValueChange, onTimestam
   const counted = issues.filter((issue) => issue.severity !== "info").length
   const summary = !text.trim() ? "" : counted ? [errors && fill(t.toFix, { count: errors }), counted - errors && fill(t.toReview, { count: counted - errors })].filter(Boolean).join(" · ") : reading ? t.ok : ""
   const announced = useSettled(summary)
+  const uiState = mapFieldState({ failed: errors > 0, warning: counted > errors, passed: !!text.trim() && !!reading && counted === 0 })
+  const wrongUnit = issues.find((issue) => issue.kind === "wrong-unit" && issue.detail.asIs)
 
   const instant = reading?.ms ?? null
   const onInstant = React.useRef(onTimestampChange)
@@ -196,7 +193,7 @@ export function EpochInput({ value, defaultValue = "", onValueChange, onTimestam
     : []
 
   return (
-    <div data-slot="epoch-input" className={cn("grid w-full max-w-md min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
+    <div data-slot="epoch-input" data-ui-state={uiState} className={cn("grid w-full max-w-md min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
       <label htmlFor={inputId} className="flex w-fit items-center gap-1.5 font-medium">
         <Clock aria-hidden className="size-4 text-muted-foreground" />
         {t.label}
@@ -214,7 +211,8 @@ export function EpochInput({ value, defaultValue = "", onValueChange, onTimestam
         autoComplete="off"
         aria-invalid={errors > 0 || undefined}
         aria-describedby={[describedBy, `${inputId}-status`].filter(Boolean).join(" ")}
-        className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "font-mono tabular-nums placeholder:font-sans")}
         {...props}
       />
       <span role="status" className="sr-only">
@@ -225,19 +223,7 @@ export function EpochInput({ value, defaultValue = "", onValueChange, onTimestam
           <h3 id={`${inputId}-readback`} className="sr-only">
             {t.readback}
           </h3>
-          {/* After a unit fix the date visibly travels from the wrong century to the right one. */}
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.p
-              key={reading.ms}
-              initial={reduce ? false : { opacity: 0, y: 10, filter: "blur(2px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -10, filter: "blur(2px)" }}
-              transition={{ type: "spring", stiffness: 420, damping: 34 }}
-              className="text-sm font-medium tabular-nums"
-            >
-              {describe(reading.ms)}
-            </motion.p>
-          </AnimatePresence>
+          <p className="text-sm font-medium tabular-nums">{describe(reading.ms)}</p>
           <dl className="grid grid-cols-[minmax(0,4.5rem)_minmax(0,1fr)] gap-x-2 gap-y-1 text-muted-foreground">
             {zone !== "UTC" && (
               <>
@@ -265,29 +251,38 @@ export function EpochInput({ value, defaultValue = "", onValueChange, onTimestam
         </section>
       )}
       <div id={`${inputId}-status`} className="mt-1.5 grid gap-1.5 text-xs">
-        {summary && (
-          <span className={cn("flex items-center gap-1.5", counted ? "text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}>
-            {counted ? <TriangleAlert aria-hidden className={cn("size-3.5", errors ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400")} /> : <CircleCheck aria-hidden className="size-3.5" />}
-            {summary}
-          </span>
+        {summary && <BlastRadiusChip className="w-fit" tone={errors ? "failed" : counted ? "warning" : "passed"} label={summary} />}
+        {wrongUnit && reading && (
+          <RadiusDiff
+            leftLabel={fill(t.diffMeant, wrongUnit.detail)}
+            rightLabel={fill(t.diffSaved, wrongUnit.detail)}
+            left={describe(reading.ms)}
+            right={<span className="text-red-800 dark:text-red-200">{wrongUnit.detail.asIs}</span>}
+          />
         )}
         {issues.length > 0 && (
-          <ul ref={list} className="grid gap-1.5">
+          <ul ref={list} className="grid gap-1">
             {issues.map((issue, index) => {
-              const Icon = icons[issue.severity]
+              const action = issue.fixes.map((next) => (
+                <button key={next.next} type="button" data-fix="" onClick={(event) => fix(next.next, event.currentTarget)} className={fixClass(issue.severity === "error")}>
+                  {fill(t[next.label as keyof EpochInputMessages] ?? next.label, next.detail ?? {})}
+                </button>
+              ))
               return (
-                <li key={`${issue.kind}-${index}`} className={cn("flex gap-1.5", tones[issue.severity])}>
-                  <span className="flex h-6 shrink-0 items-center">
-                    <Icon aria-hidden className="size-3.5" />
-                  </span>
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="py-1 [overflow-wrap:anywhere]">{message(issue)}</span>
-                    {issue.fixes.map((next) => (
-                      <button key={next.next} type="button" data-fix="" onClick={(event) => fix(next.next, event.currentTarget)} className={fixClass(issue.severity === "error")}>
-                        {fill(t[next.label as keyof EpochInputMessages] ?? next.label, next.detail ?? {})}
-                      </button>
-                    ))}
-                  </span>
+                <li key={`${issue.kind}-${index}`}>
+                  {issue.severity === "info" ? (
+                    <div className="flex items-start gap-2.5 py-1 text-muted-foreground">
+                      <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="[overflow-wrap:anywhere]">{message(issue)}</span>
+                        {action}
+                      </span>
+                    </div>
+                  ) : (
+                    <FieldNotice state={issue.severity === "error" ? "failed" : "warning"} action={action}>
+                      {message(issue)}
+                    </FieldNotice>
+                  )}
                 </li>
               )
             })}

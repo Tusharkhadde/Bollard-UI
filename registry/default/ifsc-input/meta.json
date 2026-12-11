@@ -34,6 +34,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Helps prevent a transfer to the wrong branch",
   "mistakes": [
     "ifsc code validation",

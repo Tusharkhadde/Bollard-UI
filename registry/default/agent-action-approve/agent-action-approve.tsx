@@ -4,9 +4,15 @@
 
 import * as React from "react"
 import { AlertTriangle, Ban, Check, Loader2, ShieldAlert, ShieldCheck, Terminal, X } from "lucide-react"
-import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  IrreversibilityMeter,
+  RadiusDiff,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { SCOPES, analyzeToolCall, type Risk, type Scope, type ToolCall, type Undo } from "./analyze"
 
@@ -78,6 +84,18 @@ const RISK_TONE: Record<Risk, string> = {
   medium: "border-amber-500/40 text-amber-700 dark:text-amber-400",
   high: "border-red-500/50 bg-red-500/10 text-red-700 dark:text-red-400",
 }
+const UNDO_WEIGHT: Record<Undo, number> = { none: 0, easy: 0.2, hard: 0.65, never: 1 }
+const KEYFRAMES =
+  "@keyframes cui-agent-action-approve-shake{0%,100%{transform:none}25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}" +
+  "@keyframes cui-agent-action-approve-in{from{opacity:0;transform:translateY(-4px)}}"
+
+/** Restarts the CSS shake even when it is already running. */
+function shake(el: HTMLElement | null) {
+  if (!el) return
+  el.removeAttribute("data-shake")
+  void el.offsetWidth
+  el.setAttribute("data-shake", "")
+}
 
 /**
  * Stops an AI agent's tool call from doing something nobody approved. It reads the call itself and says in
@@ -100,7 +118,6 @@ export function AgentActionApprove({ call, allowedHosts, holdMs = 1200, onDecisi
   const sig = signature(call, allowedHosts)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const a = React.useMemo(() => analyzeToolCall(call, { allowedHosts }), [sig])
-  const reduce = useReducedMotion()
   const id = React.useId()
   const [decision, setDecision] = React.useState<AgentDecision | null>(null)
   const [pending, setPending] = React.useState<AgentDecision["type"] | null>(null)
@@ -185,10 +202,11 @@ export function AgentActionApprove({ call, allowedHosts, holdMs = 1200, onDecisi
     // Any release before the hold completes counts as a tap, even one shorter than a frame (a quick Enter).
     setProgress(0)
     setTapped(true)
-    if (!reduce && holdRef.current) animate(holdRef.current, { x: [0, -5, 5, -3, 0] }, { duration: 0.3 })
+    shake(holdRef.current)
   }
 
   const reach = SCOPES.indexOf(a.scope)
+  const reachTone = reach >= SCOPES.indexOf("outside") ? "failed" : reach >= SCOPES.indexOf("project") ? "warning" : reach > 0 ? "passed" : "neutral"
   const slips = a.findings.filter((f) => f.id.startsWith("slip-"))
   // The says/does box already shows a mismatch; don't repeat it in the list.
   const findings = a.findings.filter((f) => !(intent && f.id === "mismatch"))
@@ -212,32 +230,36 @@ export function AgentActionApprove({ call, allowedHosts, holdMs = 1200, onDecisi
       <div className="flex min-w-0 items-center gap-2">
         <Terminal aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{call?.tool || "Bash"}</span>
+        <BlastRadiusChip label={`${m.reach}: ${m.scope[a.scope]}`} tone={reachTone} className="shrink-0" />
         <span className={cn("inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-medium", RISK_TONE[a.risk])}>
           {a.risk === "high" ? <ShieldAlert aria-hidden className="size-3.5" /> : <ShieldCheck aria-hidden className="size-3.5" />}
           {m.risk[a.risk]}
         </span>
       </div>
 
-      <div className={cn("grid gap-2 rounded-md border p-2.5 text-sm", a.mismatch ? "border-red-500/40 bg-red-500/5 dark:bg-red-500/10" : "bg-muted/40")}>
-        {intent && (
-          <p className="grid gap-0.5">
-            <span className="text-xs text-muted-foreground">{m.says}</span>
-            <span className="break-words">“{intent}”</span>
-          </p>
-        )}
-        <p className="grid gap-0.5">
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {m.does}
-            {a.mismatch && (
-              <span className="inline-flex items-center gap-1 font-medium text-red-700 dark:text-red-400">
-                <AlertTriangle aria-hidden className="size-3.5" />
-                {m.mismatch}
-              </span>
-            )}
-          </span>
-          <span className="font-medium break-words [overflow-wrap:anywhere]">{a.does}</span>
-        </p>
-      </div>
+      {intent ? (
+        <div className="grid gap-1.5">
+          <RadiusDiff
+            leftLabel={m.says}
+            rightLabel={m.does}
+            left={<span className="break-words">“{intent}”</span>}
+            right={<span className="font-medium">{a.does}</span>}
+            className={cn(a.mismatch && "[&>div:last-child]:bg-red-500/10")}
+          />
+          {a.mismatch && (
+            <FieldNotice state="failed" icon={<AlertTriangle />}>
+              {m.mismatch}
+            </FieldNotice>
+          )}
+        </div>
+      ) : (
+        <div className="grid gap-0.5 rounded-md bg-muted/40 p-2.5">
+          <span className="text-xs text-muted-foreground">{m.does}</span>
+          <ConsequenceSentence state={a.risk === "high" ? "failed" : a.risk === "medium" ? "warning" : "passed"} className="text-sm font-medium [overflow-wrap:anywhere]">
+            {a.does}
+          </ConsequenceSentence>
+        </div>
+      )}
 
       {a.tokens.length > 0 && (
         <pre className="max-h-40 overflow-auto rounded-md border bg-muted/40 px-2.5 py-2 font-mono text-xs whitespace-pre-wrap break-all">
@@ -263,12 +285,13 @@ export function AgentActionApprove({ call, allowedHosts, holdMs = 1200, onDecisi
             <span className={cn("font-medium", reach >= SCOPES.indexOf("outside") && "text-red-700 dark:text-red-400")}>{m.scope[a.scope]}</span>
             <span aria-hidden className="flex gap-0.5">
               {SCOPES.map((s, i) => (
-                <motion.span
+                <span
                   key={s}
-                  initial={false}
-                  animate={{ opacity: i <= reach ? 1 : 0.25 }}
-                  transition={{ delay: reduce ? 0 : i * 0.03 }}
-                  className={cn("h-1.5 flex-1 rounded-full", i <= reach ? (reach >= SCOPES.indexOf("outside") ? "bg-red-500" : reach >= SCOPES.indexOf("project") ? "bg-amber-500" : "bg-emerald-500") : "bg-muted-foreground/40")}
+                  style={{ transitionDelay: `${i * 30}ms` }}
+                  className={cn(
+                    "h-1.5 flex-1 rounded-full transition-opacity duration-200 motion-reduce:transition-none",
+                    i <= reach ? (reach >= SCOPES.indexOf("outside") ? "bg-red-500" : reach >= SCOPES.indexOf("project") ? "bg-amber-500" : "bg-emerald-500") : "bg-muted-foreground/40 opacity-25",
+                  )}
                 />
               ))}
             </span>
@@ -276,31 +299,26 @@ export function AgentActionApprove({ call, allowedHosts, holdMs = 1200, onDecisi
         </div>
         <div className="grid min-w-0 content-start gap-1">
           <dt className="text-muted-foreground">{m.undo}</dt>
-          <dd className={cn("font-medium", a.undo === "never" && "text-red-700 dark:text-red-400")}>{m.undoLabel[a.undo]}</dd>
+          <dd>
+            <IrreversibilityMeter value={UNDO_WEIGHT[a.undo]} label={m.undoLabel[a.undo]} className={cn("font-medium", a.undo === "never" && "[&_span:first-child]:text-red-700 dark:[&_span:first-child]:text-red-400")} />
+          </dd>
         </div>
       </dl>
 
       {findings.length > 0 && (
-        <ul className="grid gap-1.5">
+        <ul className="grid gap-0.5">
           {findings.map((f) => (
-            <li key={f.id} id={slips[0]?.id === f.id ? `${id}-slip` : undefined} className="flex min-w-0 gap-2 text-xs">
-              <AlertTriangle aria-hidden className={cn("mt-0.5 size-3.5 shrink-0", f.level === "danger" ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400")} />
-              <span className="min-w-0 break-words [overflow-wrap:anywhere]">
-                <span className="font-medium">{f.title}.</span> <span className="text-muted-foreground">{f.detail}</span>
-              </span>
+            <li key={f.id} id={slips[0]?.id === f.id ? `${id}-slip` : undefined} className="min-w-0">
+              <FieldNotice state={f.level === "danger" ? "failed" : "warning"} icon={<AlertTriangle />}>
+                <span className="font-medium">{f.title}.</span> <span className="opacity-80">{f.detail}</span>
+              </FieldNotice>
             </li>
           ))}
         </ul>
       )}
 
-      <AnimatePresence initial={false}>
-        {always && a.rule && (
-          <motion.div
-            initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
-            animate={reduce ? { opacity: 1 } : { opacity: 1, height: "auto" }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
-            className="overflow-hidden"
-          >
+      {always && a.rule && (
+          <div className="motion-safe:animate-[cui-agent-action-approve-in_200ms_ease-out]">
             <div className="grid gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-2.5 text-xs dark:bg-amber-500/10">
               <p>
                 {m.alwaysTitle} <code className="rounded-sm bg-background px-1 font-mono break-all">{a.rule}</code>
@@ -328,9 +346,8 @@ export function AgentActionApprove({ call, allowedHosts, holdMs = 1200, onDecisi
                 </button>
               </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={busy} onClick={() => decide({ type: "deny" })} className={cn(btn, "border bg-background shadow-xs hover:bg-accent dark:bg-input/30")}>
@@ -359,7 +376,8 @@ export function AgentActionApprove({ call, allowedHosts, holdMs = 1200, onDecisi
               if (e.key === " " || e.key === "Enter") stopHold()
             }}
             onContextMenu={(e) => e.preventDefault()}
-            className={cn(btn, "touch-none select-none bg-destructive text-white shadow-xs hover:bg-destructive/90")}
+            onAnimationEnd={(e) => e.currentTarget.removeAttribute("data-shake")}
+            className={cn(btn, "touch-none select-none bg-destructive text-white shadow-xs hover:bg-destructive/90 motion-safe:data-[shake]:animate-[cui-agent-action-approve-shake_300ms_ease-out]")}
           >
             <span aria-hidden className="absolute inset-y-0 left-0 bg-black/25 dark:bg-white/25" style={{ width: `${progress * 100}%` }} />
             <span className="relative inline-flex items-center gap-2">
@@ -386,11 +404,12 @@ export function AgentActionApprove({ call, allowedHosts, holdMs = 1200, onDecisi
       )}
       {!a.rule && a.ruleRefused && m.refused[a.ruleRefused] && <p className="-mt-1 text-xs text-muted-foreground">{m.refused[a.ruleRefused]}</p>}
       {error && (
-        <p role="alert" className="-mt-1 text-xs text-red-700 dark:text-red-400">
-          {m.failed}
-        </p>
+        <div role="alert" className="-mt-1">
+          <FieldNotice state="failed">{m.failed}</FieldNotice>
+        </div>
       )}
       <span role="status" className="sr-only">{status}</span>
+      <style>{KEYFRAMES}</style>
     </div>
   )
 }

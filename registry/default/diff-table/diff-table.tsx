@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, CircleHelp, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** `true`/`false` read as Included/Not included. `null`, `undefined`, "" and a bare dash are missing. */
 export type DiffCellValue = string | number | boolean | null | undefined
@@ -157,7 +158,7 @@ export function DiffTable({
   }
 
   return (
-    <div data-slot="diff-table" className={cn("grid w-full min-w-0 gap-2", className)} {...props}>
+    <div data-slot="diff-table" data-ui-state={mapFieldState({ warning: sameCount > 0 && filtered, passed: sameCount === 0 })} className={cn("grid w-full min-w-0 gap-2", className)} {...props}>
       <label className="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium">
         <button
           type="button"
@@ -169,7 +170,7 @@ export function DiffTable({
           <span className={cn("size-4 rounded-full bg-background shadow-xs transition-transform duration-200 ease-out", filtered && "translate-x-4")} />
         </button>
         {toggleLabel}
-        {sameCount ? <span className="font-normal text-muted-foreground">{sameCountLabel(sameCount)}</span> : null}
+        {sameCount ? <BlastRadiusChip tone="neutral" label={sameCountLabel(sameCount)} /> : null}
       </label>
 
       <div className="overflow-x-auto rounded-lg border">

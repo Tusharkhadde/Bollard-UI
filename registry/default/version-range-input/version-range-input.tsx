@@ -7,6 +7,15 @@ import { Check, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  RadiusDiff,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
+import {
   boundsOf,
   compareVersions,
   describeRange,
@@ -24,10 +33,8 @@ export * from "./semver"
 const fill = (template: string, values: Record<string, string>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match)
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 font-mono text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-mono font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(fieldControlClass, "font-mono aria-invalid:border-destructive")
+const fixClass = cn(fieldFixClass, "font-mono")
 
 export interface VersionRangeInputProps extends Omit<
   React.ComponentProps<"input">,
@@ -179,9 +186,14 @@ export function VersionRangeInput({
   }
   const latestIndex = latest ? published.indexOf(latest) : -1
   const latestOutside = ready && sets && count > 0 && latestIndex >= 0 && !matched[latestIndex]
+  const uiState = mapFieldState({
+    failed: (ready && !!range.trim() && !sets) || never,
+    warning: lines.length > 0 || !!latestOutside,
+    passed: !!sets && ready && lines.length === 0 && !latestOutside && !never,
+  })
 
   return (
-    <div data-slot="version-range-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="version-range-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
@@ -202,48 +214,44 @@ export function VersionRangeInput({
         aria-invalid={ready && !sets ? true : undefined}
         aria-describedby={`${inputId}-hint`}
         data-warning={lines.length && sets ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         className={fieldClass}
         {...props}
       />
       <div id={`${inputId}-hint`} aria-live="polite" className="grid min-h-6 gap-1 text-xs">
         {sets ? (
-          <p className="py-1 text-muted-foreground">
-            {fill(allowsText, {
-              range: range.trim() || "*",
-              allowed: describe(sets),
-            })}
-            {latestOutside && latest && <> {fill(latestOutsideText, { version: formatVersion(latest) })}</>}
-          </p>
+          <div className="grid gap-1.5 py-1">
+            <RadiusDiff leftLabel="Typed" rightLabel="Installs" left={range.trim() || "*"} right={describe(sets)} />
+            <ConsequenceSentence state={latestOutside || lines.length ? "warning" : "passed"}>
+              {fill(allowsText, { range: range.trim() || "*", allowed: describe(sets) })}
+              {latestOutside && latest ? ` ${fill(latestOutsideText, { version: formatVersion(latest) })}` : ""}
+            </ConsequenceSentence>
+          </div>
         ) : ready && range.trim() ? (
-          <p role="alert" className="flex items-center gap-1.5 py-1 text-destructive">
-            <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-            {invalidText}
-          </p>
+          <FieldNotice state="failed">{invalidText}</FieldNotice>
         ) : null}
         {lines.map(({ key, text, fix }) => (
-          <p key={key} className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center">
-              <TriangleAlert aria-hidden className="size-3.5" />
-            </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="py-1">{text}</span>
-              {fix && (
+          <FieldNotice
+            key={key}
+            state="warning"
+            action={
+              fix ? (
                 <button type="button" onClick={() => apply(fix)} aria-label={fixAriaLabel(fix)} className={fixClass}>
                   {fix}
                 </button>
-              )}
-            </span>
-          </p>
+              ) : undefined
+            }
+          >
+            {text}
+          </FieldNotice>
         ))}
       </div>
       {published.length > 0 && (
         <div className="grid gap-1.5">
-          <p className="text-xs text-muted-foreground">
-            {fill(matchCountText, {
-              count: String(count),
-              total: String(published.length),
-            })}
-          </p>
+          <BlastRadiusChip
+            label={fill(matchCountText, { count: String(count), total: String(published.length) })}
+            tone={count === 0 ? "failed" : count === published.length ? "passed" : "warning"}
+          />
           <ul className="flex flex-wrap gap-1" aria-label={versionsLabel}>
             {published.map((version, index) => (
               <li

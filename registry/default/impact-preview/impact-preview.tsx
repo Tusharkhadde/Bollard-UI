@@ -6,6 +6,7 @@ import * as React from "react"
 import { ChevronRight, LoaderCircle, RotateCw, ShieldCheck, Trash2, Unlink } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldHazardStatus, FieldNotice } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** What happens to a dependent when the parent is deleted. */
 export type ImpactOutcome = "deleted" | "detached" | "kept"
@@ -24,17 +25,9 @@ export interface ImpactGroup {
 }
 
 const outcomes = {
-  deleted: { label: "Deleted", icon: Trash2, tone: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" },
-  detached: {
-    label: "Detached",
-    icon: Unlink,
-    tone: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  },
-  kept: {
-    label: "Kept",
-    icon: ShieldCheck,
-    tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
-  },
+  deleted: { label: "Deleted", icon: Trash2, tone: "failed" },
+  detached: { label: "Detached", icon: Unlink, tone: "warning" },
+  kept: { label: "Kept", icon: ShieldCheck, tone: "passed" },
 } as const
 
 const order: ImpactOutcome[] = ["deleted", "detached", "kept"]
@@ -165,24 +158,41 @@ export function ImpactPreview({
         <h3 id={`${baseId}-title`} className="font-medium">
           {title(name)}
         </h3>
-        <p aria-live="polite" className="text-sm text-muted-foreground">
-          {failed ? null : result ? result.summary : loadingMessage(name)}
-        </p>
+        <div aria-live="polite" className="text-sm text-muted-foreground">
+          {failed ? null : result ? (
+            <FieldHazardStatus
+              state={result.deletedCount > 0 ? "failed" : result.groups.some((g) => g.outcome === "detached") ? "warning" : "passed"}
+              title={result.summary}
+              className="mt-1"
+            >
+              {result.groups.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {order.map((o) => {
+                    const total = result.groups.filter((g) => g.outcome === o).reduce((n, g) => n + g.count, 0)
+                    return total > 0 && <BlastRadiusChip key={o} tone={outcomes[o].tone} label={`${outcomes[o].label}: ${total}`} />
+                  })}
+                </div>
+              )}
+            </FieldHazardStatus>
+          ) : (
+            <p>{loadingMessage(name)}</p>
+          )}
+        </div>
       </div>
 
       {failed ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300"
-        >
-          <span className="min-w-0 flex-1 basis-48">{errorMessage(name)}</span>
-          <button
-            type="button"
-            onClick={() => setAttempt((n) => n + 1)}
-            className={cn(button, outline, "h-8 px-3 text-foreground")}
+        <div role="alert" className="rounded-md bg-red-500/5 px-3 py-2">
+          <FieldNotice
+            state="failed"
+            className="text-sm"
+            action={
+              <button type="button" onClick={() => setAttempt((n) => n + 1)} className={cn(button, outline, "h-8 px-3 text-foreground")}>
+                <RotateCw aria-hidden className="size-3.5" /> {retryLabel}
+              </button>
+            }
           >
-            <RotateCw aria-hidden className="size-3.5" /> {retryLabel}
-          </button>
+            {errorMessage(name)}
+          </FieldNotice>
         </div>
       ) : !result ? (
         <div aria-hidden className="space-y-2">
@@ -217,14 +227,10 @@ export function ImpactPreview({
                         !expandable && "invisible",
                       )}
                     />
-                    <span className="flex-1 font-medium tabular-nums">{countNoun(group)}</span>
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-                        tone,
-                      )}
-                    >
-                      <Icon aria-hidden className="size-3" /> {label}
+                    <span className={cn("flex-1 font-medium tabular-nums", group.outcome === "deleted" && "line-through decoration-red-500/50")}>{countNoun(group)}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1">
+                      <Icon aria-hidden className="size-3 text-muted-foreground" />
+                      <BlastRadiusChip tone={tone} label={label} />
                     </span>
                   </button>
                   {expandable && isOpen && (

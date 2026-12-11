@@ -6,9 +6,9 @@ import * as React from "react"
 import { tzOffset } from "@date-fns/tz"
 import { autoUpdate, flip, offset as gap, shift, size, useFloating } from "@floating-ui/react"
 import { CalendarClock, Check, Globe, MonitorSmartphone, Search } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { formatOffsetGap, sameClock, zoneCity } from "@/registry/default/timezone-mismatch/timezone-mismatch"
 import { COUNTRY_ALIASES, LEGACY_ZONES, ZONE_ABBREVIATIONS, ZONE_COUNTRY } from "./timezone-data"
 
@@ -123,9 +123,7 @@ export interface TimezonePickerProps extends Omit<React.ComponentProps<"div">, "
 }
 
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (m, k: string) => v[k] ?? m)
-const line = "flex gap-1.5 text-xs text-amber-700 dark:text-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const enter = "transition-[opacity,translate] duration-150 starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none"
 
 /**
  * A time zone picker that won't guess. Search by city, country or abbreviation; an
@@ -155,7 +153,6 @@ export function TimezonePicker({
 }: TimezonePickerProps) {
   const own = Object.fromEntries(Object.entries({ placeholder, ambiguousText, noResultsText, dstText, mismatchText, useDeviceLabel }).filter(([, v]) => v !== undefined))
   const say: TimezonePickerMessages = { ...TIMEZONE_PICKER_MESSAGES, ...messages, ...own }
-  const reduce = useReducedMotion()
   const [announce, setAnnounce] = React.useState("")
   const [inner, setInner] = React.useState(defaultValue)
   const [query, setQuery] = React.useState<string | null>(null)
@@ -215,6 +212,7 @@ export function TimezonePicker({
   const offset = now === undefined ? 0 : offsetAt(zone, now)
   const change = now === undefined ? null : nextOffsetChange(zone, now, dstWarningDays)
   const deviceDiffers = now !== undefined && device && !sameClock(zone, device, now)
+  const uiState = mapFieldState({ warning: !!change || !!deviceDiffers })
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (!search) return
@@ -229,7 +227,7 @@ export function TimezonePicker({
   }
 
   return (
-    <div data-slot="timezone-picker" className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
+    <div data-slot="timezone-picker" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
       <label htmlFor={`${id}-input`} className="w-fit text-sm font-medium">{label}</label>
       <div ref={refs.setReference} className="relative">
         <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -252,66 +250,55 @@ export function TimezonePicker({
           }}
           onKeyDown={onKeyDown}
           onBlur={() => setQuery(null)}
-          className="h-9 w-full min-w-0 rounded-md border bg-transparent pr-3 pl-9 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+          data-state={uiState === "idle" ? undefined : uiState}
+          className={cn(fieldControlClass, "pl-9")}
         />
-        <AnimatePresence>
-          {open && (
-            <motion.div
-              ref={refs.setFloating}
-              style={floatingStyles}
-              initial={reduce ? false : { opacity: 0, scale: 0.98, y: -4 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
-              transition={{ type: "spring", stiffness: 520, damping: 36 }}
-              className="z-50 flex origin-top flex-col overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md"
-            >
-              {search.ambiguous && (
-                <p className="shrink-0 border-b bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300" role="status">
+        {open && (
+          <div
+            ref={refs.setFloating}
+            style={floatingStyles}
+            className={cn("z-50 flex flex-col overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-md forced-colors:border-[ButtonBorder]", enter)}
+          >
+            {search.ambiguous && (
+              <div role="status" className="shrink-0 border-b px-3 py-1.5">
+                <FieldNotice state="warning">
                   {fill(say.ambiguousText, { abbr: query!.trim().toUpperCase(), count: String(search.results.length) })}
-                </p>
-              )}
-              <ul id={`${id}-list`} role="listbox" aria-label={label} className="min-h-0 flex-1 overflow-auto p-1">
-                {search.results.length === 0 && <li className="px-2 py-1.5 text-sm text-muted-foreground">{say.noResultsText}</li>}
-                {search.results.map((m, i) => {
-                  const abbr = query!.trim().toUpperCase()
-                  const current = now === undefined ? undefined : shortName(m.zone, now)
-                  const daylightNow = m.note && current && /^[A-Z]+DT$/.test(current) && abbr.endsWith("ST") && current !== abbr
-                  return (
-                    <li
-                      key={m.zone}
-                      id={`${id}-opt-${i}`}
-                      role="option"
-                      aria-selected={i === active}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => choose(m.zone)}
-                      onMouseEnter={() => setActive(i)}
-                      className="relative flex cursor-default items-center gap-3 rounded-sm px-2 py-1.5 text-sm"
-                    >
-                      {i === active && (
-                        <motion.span
-                          layoutId={reduce ? undefined : `${id}-active`}
-                          transition={{ type: "spring", stiffness: 600, damping: 40 }}
-                          aria-hidden
-                          className="absolute inset-0 rounded-sm bg-accent"
-                        />
-                      )}
-                      <span className="relative min-w-0 flex-1">
-                        <span className="block">{[m.city, m.country].filter(Boolean).join(", ")}</span>
-                        {m.note && <span className="block text-xs text-muted-foreground">{m.note}{daylightNow ? ` · on ${current} ${say.now}` : ""}</span>}
+                </FieldNotice>
+              </div>
+            )}
+            <ul id={`${id}-list`} role="listbox" aria-label={label} className="min-h-0 flex-1 overflow-auto p-1">
+              {search.results.length === 0 && <li className="px-2 py-1.5 text-sm text-muted-foreground">{say.noResultsText}</li>}
+              {search.results.map((m, i) => {
+                const abbr = query!.trim().toUpperCase()
+                const current = now === undefined ? undefined : shortName(m.zone, now)
+                const daylightNow = m.note && current && /^[A-Z]+DT$/.test(current) && abbr.endsWith("ST") && current !== abbr
+                return (
+                  <li
+                    key={m.zone}
+                    id={`${id}-opt-${i}`}
+                    role="option"
+                    aria-selected={i === active}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => choose(m.zone)}
+                    onMouseEnter={() => setActive(i)}
+                    className="flex cursor-default items-center gap-3 rounded-md px-2 py-1.5 text-sm aria-selected:bg-accent"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block">{[m.city, m.country].filter(Boolean).join(", ")}</span>
+                      {m.note && <span className="block text-xs text-muted-foreground">{m.note}{daylightNow ? ` · on ${current} ${say.now}` : ""}</span>}
+                    </span>
+                    {now !== undefined && (
+                      <span className="shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+                        {clock(m.zone, now)} · {formatUtcOffset(offsetAt(m.zone, now))}
                       </span>
-                      {now !== undefined && (
-                        <span className="relative shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-                          {clock(m.zone, now)} · {formatUtcOffset(offsetAt(m.zone, now))}
-                        </span>
-                      )}
-                      {m.zone === zone && <Check aria-hidden className="relative size-4 shrink-0" />}
-                    </li>
-                  )
-                })}
-              </ul>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                    )}
+                    {m.zone === zone && <Check aria-hidden className="size-4 shrink-0" />}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
       </div>
       {now !== undefined && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
@@ -322,49 +309,37 @@ export function TimezonePicker({
       )}
       <span className="sr-only" aria-live="polite">{announce}</span>
       <div className="grid gap-1">
-        <AnimatePresence initial={false}>
-          {change && (
-            <motion.p
-              key={`dst-${zone}`}
-              initial={reduce ? false : { opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className={cn(line, "overflow-hidden")}
-            >
-              <CalendarClock aria-hidden className="mt-px size-3.5 shrink-0" />
-              {fill(say.dstText, {
-                direction: change.to > change.from ? say.forward : say.back,
-                amount: formatOffsetGap(change.to - change.from).replace(/ (ahead|behind)$/, ""),
-                date: new Intl.DateTimeFormat(locale, { timeZone: zone, weekday: "short", day: "numeric", month: "short" }).format(change.at),
-                offset: formatUtcOffset(change.to),
-              })}
-            </motion.p>
-          )}
-          {deviceDiffers && (
-            <motion.p
-              key={`device-${zone}`}
-              initial={reduce ? false : { opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className={cn(line, "overflow-hidden")}
-            >
-              <span className="flex h-6 shrink-0 items-center"><MonitorSmartphone aria-hidden className="size-3.5" /></span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                <span className="py-1">{fill(say.mismatchText, { city: zoneCity(device), gap: formatOffsetGap(offsetAt(device, now) - offset) })}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    choose(device)
-                    document.getElementById(`${id}-input`)?.focus()
-                  }}
-                  className={fixClass}
-                >
-                  {fill(say.useDeviceLabel, { city: zoneCity(device) })}
-                </button>
-              </span>
-            </motion.p>
-          )}
-        </AnimatePresence>
+        {change && (
+          <FieldNotice key={`dst-${zone}`} state="warning" icon={<CalendarClock />}>
+            {fill(say.dstText, {
+              direction: change.to > change.from ? say.forward : say.back,
+              amount: formatOffsetGap(change.to - change.from).replace(/ (ahead|behind)$/, ""),
+              date: new Intl.DateTimeFormat(locale, { timeZone: zone, weekday: "short", day: "numeric", month: "short" }).format(change.at),
+              offset: formatUtcOffset(change.to),
+            })}
+          </FieldNotice>
+        )}
+        {deviceDiffers && (
+          <FieldNotice
+            key={`device-${zone}`}
+            state="warning"
+            icon={<MonitorSmartphone />}
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  choose(device)
+                  document.getElementById(`${id}-input`)?.focus()
+                }}
+                className={fieldFixClass}
+              >
+                {fill(say.useDeviceLabel, { city: zoneCity(device) })}
+              </button>
+            }
+          >
+            {fill(say.mismatchText, { city: zoneCity(device), gap: formatOffsetGap(offsetAt(device, now) - offset) })}
+          </FieldNotice>
+        )}
       </div>
     </div>
   )

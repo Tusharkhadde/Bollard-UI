@@ -18,7 +18,11 @@
   "a11y": [
     "Every policy input has a visible label, aria-invalid on SHALL findings and a description",
     "Fix buttons are real buttons; focus moves to the summary after applying defaults",
-    "Icons are aria-hidden"
+    "Icons are aria-hidden",
+    "NIST check ring is role=meter with valuetext counting clear checks, never labelled as password strength",
+    "Dense NIST checklist opens in a keyboard-dismissible dialog popover that flips/shifts away from the field",
+    "A solid correction rail marks warning and failed; status is also conveyed with icon and text",
+    "Supports prefers-reduced-motion, contrast-more, and forced-colors borders"
   ],
   "server": "Enforce length, blocklist and attempt limits in your authentication service.",
   "rules": {
@@ -32,7 +36,11 @@
     "note": "Informational; check the official source. Confirmed: minimum 15 for single-factor, 8 when only used with MFA; SHOULD permit at least 64; SHALL NOT impose composition rules, periodic change, hints or KBA; SHOULD permit paste."
   },
   "dependencies": [
+    "@floating-ui/react",
     "lucide-react"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Helps catch password rules that weaken accounts",
   "mistakes": [

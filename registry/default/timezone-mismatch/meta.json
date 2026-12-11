@@ -20,8 +20,7 @@
   "dependencies": [
     "lucide-react",
     "@date-fns/tz",
-    "@number-flow/react",
-    "motion"
+    "@number-flow/react"
   ],
   "stops": "Misread every time by hours while travelling",
   "mistakes": [
@@ -48,5 +47,8 @@
   ],
   "fields": [
     "datetime"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

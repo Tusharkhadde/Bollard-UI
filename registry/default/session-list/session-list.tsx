@@ -6,6 +6,7 @@ import * as React from "react"
 import { LoaderCircle, LogOut, MapPin, Monitor, Smartphone, Tablet, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const button =
   "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
@@ -153,7 +154,13 @@ export function SessionList({
     run(others, onRevokeOthers ? () => onRevokeOthers(others) : () => Promise.all(others.map((x) => onRevoke(x))).then(() => undefined))
 
   return (
-    <section data-slot="session-list" aria-labelledby={`${id}-title`} className={cn("grid w-full min-w-0 max-w-md gap-3 text-sm", className)} {...props}>
+    <section
+      data-slot="session-list"
+      data-ui-state={mapFieldState({ pending: pending.length > 0, warning: confirming || sorted.some((session) => !session.current && !!current?.country && !!session.country && session.country !== current.country) })}
+      aria-labelledby={`${id}-title`}
+      className={cn("grid w-full min-w-0 max-w-md gap-3 text-sm", className)}
+      {...props}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={`${id}-title`} className="font-medium">{title}</h3>
         {others.length > 0 ? (
@@ -162,7 +169,7 @@ export function SessionList({
             {fill(revokeOthersLabel, { count: others.length })}
           </button>
         ) : (
-          <span className="text-xs text-muted-foreground">{noOthersText}</span>
+          <BlastRadiusChip tone="neutral" label={noOthersText} />
         )}
       </div>
 
@@ -213,15 +220,16 @@ export function SessionList({
                 )}
               </div>
               {away && (
-                <p className="flex items-start gap-1.5 pl-11 text-xs text-amber-800 dark:text-amber-300">
-                  <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-                  {awayText}
-                </p>
+                <div className="pl-11">
+                  <FieldNotice state="warning" icon={<TriangleAlert />}>{awayText}</FieldNotice>
+                </div>
               )}
               {session.current && confirming && (
                 <div role="group" aria-label={currentWarning} onKeyDown={(event) => event.key === "Escape" && setConfirming(false)} className="flex flex-wrap items-center gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-red-950 dark:text-red-50">
-                  <TriangleAlert aria-hidden className="size-4 shrink-0 text-red-600 dark:text-red-400" />
-                  <p className="min-w-0 flex-1 basis-48 text-xs">{currentWarning}</p>
+                  <div className="min-w-0 flex-1 basis-48 space-y-1">
+                    <ConsequenceSentence state="failed">{currentWarning}</ConsequenceSentence>
+                    <BlastRadiusChip tone="failed" label={session.device} />
+                  </div>
                   <div className="ml-auto flex gap-2">
                     <button ref={cancelRef} type="button" onClick={() => setConfirming(false)} className={cn(button, "border border-red-700/25 hover:bg-red-500/15 dark:border-red-300/25")}>{cancelLabel}</button>
                     <button type="button" onClick={() => { setConfirming(false); void run([session.id], () => onRevoke(session.id)) }} className={cn(button, "bg-red-700 text-white hover:bg-red-800 dark:bg-red-400 dark:text-red-950 dark:hover:bg-red-300")}>{confirmCurrentLabel}</button>

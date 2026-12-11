@@ -27,8 +27,10 @@
   "dependencies": [
     "lucide-react",
     "@date-fns/tz",
-    "date-fns",
-    "motion"
+    "date-fns"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ],
   "stops": "Message landed at 2 AM their time",
   "mistakes": [

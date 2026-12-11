@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleCheck, Globe, IndianRupee, Loader2, Mail, MessageSquare, Phone, QrCode, ShieldAlert, TriangleAlert, Type, Wifi } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkQr, DANGER_ISSUES, parseQr, QR_TRUSTED_DOMAINS, upiAmount, URL_SHORTENERS, type QrIssue, type QrPayload } from "./qr"
 
 export { checkQr, DANGER_ISSUES, domainIn, isLookalike, parseQr, QR_TRUSTED_DOMAINS, registrableDomain, SHARED_HOST_SUFFIXES, upiAmount, URL_SHORTENERS, type QrIssue, type QrPayload } from "./qr"
@@ -164,6 +165,7 @@ export function QrScanCheck({
       role="group"
       aria-labelledby={headingId}
       data-slot="qr-scan-check"
+      data-ui-state={mapFieldState({ failed: state === "danger", warning: state === "warning", passed: state === "ok" })}
       data-state={state}
       className={cn(
         "w-full max-w-md space-y-3 rounded-lg border bg-card p-4 text-sm text-card-foreground shadow-xs",
@@ -177,6 +179,7 @@ export function QrScanCheck({
         <h3 id={headingId} className="flex items-center gap-2 font-medium">
           <QrCode aria-hidden className="size-4 text-muted-foreground" />
           {t.heading}
+          <BlastRadiusChip tone={state === "danger" ? "failed" : state === "warning" ? "warning" : state === "ok" ? "passed" : "neutral"} label={state} />
         </h3>
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Icon aria-hidden className="size-3.5" />

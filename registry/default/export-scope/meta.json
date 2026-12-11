@@ -20,6 +20,9 @@
   "dependencies": [
     "lucide-react"
   ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
   "stops": "Export only had page 1 of 250",
   "mistakes": [
     "export only current page",

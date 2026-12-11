@@ -6,6 +6,7 @@ import * as React from "react"
 import { Lock, LockOpen, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const action =
   "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -168,6 +169,7 @@ export function EditLock({
   return (
     <div
       data-slot="edit-lock"
+      data-ui-state={mapFieldState({ warning: !isLocked, failed: edited && !isLocked, passed: isLocked })}
       data-state={isLocked ? "locked" : "unlocked"}
       data-edited={edited || undefined}
       className={cn("w-full space-y-3", className)}
@@ -183,6 +185,7 @@ export function EditLock({
       {...props}
     >
       <style>{`@keyframes cui-edit-lock-snap{0%{transform:translateY(-3px) scale(1.15)}60%{transform:translateY(1px)}100%{transform:none}}`}</style>
+      <BlastRadiusChip tone={edited && !isLocked ? "failed" : isLocked ? "passed" : "warning"} label={text} />
       <div className={cn("relative overflow-hidden rounded-lg border transition-colors", tone)}>
         <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm">
           <span key={String(isLocked)} aria-hidden className="motion-safe:animate-[cui-edit-lock-snap_300ms_ease-out]">

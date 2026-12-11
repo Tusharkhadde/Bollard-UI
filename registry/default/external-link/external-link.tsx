@@ -6,6 +6,7 @@ import * as React from "react"
 import { ExternalLink as ExternalIcon, ShieldAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const STORAGE_KEY = "bollard-ui:external-link:trusted"
 const MULTI_PART_SUFFIXES = new Set(["co.uk", "org.uk", "ac.uk", "co.in", "net.in", "org.in", "gov.in", "com.au", "co.jp", "com.br", "co.nz", "com.sg", "com.mx", "co.za"])
@@ -241,15 +242,25 @@ export function ExternalLink({ href, trustedDomains = DEFAULT_TRUSTED, confirm =
   const subdomain = shownHost.slice(0, shownHost.length - shownDomain.length)
   const button = "inline-flex h-8 items-center rounded-md px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
+  const uiState = mapFieldState({ warning: true })
   return (
     <span
       ref={wrapperRef}
-      data-slot="external-link"
+      data-slot="external-link" data-ui-state={uiState}
       className="relative inline-block"
       onBlur={(event) => {
         if (open && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
       }}
     >
+      <div data-slot="external-link-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · you" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge on this click" />
+          <BlastRadiusChip tone="warning" label="Env · another site" />
+          <BlastRadiusChip tone="warning" label="Time · this click" />
+        </div>
+        <ConsequenceSentence state="warning">The link leaves this site.</ConsequenceSentence>
+      </div>
       <a
         ref={linkRef}
         href={href}

@@ -5,9 +5,8 @@
 import * as React from "react"
 import NumberFlow from "@number-flow/react"
 import { ArrowDownRight, ArrowUpRight, Check, LoaderCircle, Lock, RefreshCw } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { compareQuotes, formatHold, quoteDeadline, type Quote, type QuoteChange, type QuoteDirection } from "./quote"
 
 export { compareQuotes, formatHold, quoteDeadline } from "./quote"
@@ -100,8 +99,6 @@ export function QuoteLock({
   const [announcement, setAnnouncement] = React.useState("")
   const seq = React.useRef(0)
   const busy = React.useRef(false)
-  const reduceMotion = useReducedMotion()
-
   const money = React.useCallback(
     (n: number, signed = false) =>
       new Intl.NumberFormat(locale, { style: "currency", currency: current.currency, signDisplay: signed ? "always" : "auto" }).format(n),
@@ -192,7 +189,6 @@ export function QuoteLock({
 
   const fraction = Number.isFinite(left) ? Math.max(0, Math.min(1, left / total)) : 1
   const urgent = Number.isFinite(left) && left < 10_000
-  const spring = reduceMotion ? { duration: 0.1 } : { type: "spring" as const, stiffness: 420, damping: 32 }
   const amountText = money(current.amount)
   const buttonText =
     phase === "paid"
@@ -202,14 +198,24 @@ export function QuoteLock({
         : fill(mustAccept ? m.accept : m.pay, { amount: amountText })
   const worseNote = direction === "pay" ? m.worseNote : m.worseNoteReceive
 
+  const uiState = mapFieldState({ pending: phase === "requoting" || phase === "confirming", warning: urgent || !!change?.worse, passed: phase === "paid" })
   return (
     <div
-      data-slot="quote-lock"
+      data-slot="quote-lock" data-ui-state={uiState}
       data-state={phase}
       data-needs-accept={mustAccept || undefined}
       className={cn("grid w-full min-w-0 max-w-sm gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)}
       {...props}
     >
+      <div data-slot="quote-lock-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · you and the counterparty" />
+          <BlastRadiusChip tone="neutral" label="Money · the locked price" />
+          <BlastRadiusChip tone="warning" label="Env · this quote" />
+          <BlastRadiusChip tone="warning" label="Time · until the hold ends" />
+        </div>
+        <ConsequenceSentence state="warning">The price can move when the hold ends.</ConsequenceSentence>
+      </div>
       <div className="min-w-0">
         {label && <p className="text-xs text-muted-foreground">{label}</p>}
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -220,17 +226,11 @@ export function QuoteLock({
               value={current.amount}
               locales={locale}
               format={{ style: "currency", currency: current.currency }}
-              animated={!reduceMotion}
+              animated={false}
             />
           </span>
-          <AnimatePresence initial={false}>
-            {change && (
-              <motion.span
-                key={`${current.id}-chip`}
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.8, y: 4 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={spring}
+          {change && (
+              <span
                 className={cn(
                   "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
                   change.worse
@@ -243,9 +243,8 @@ export function QuoteLock({
                   delta: money(Math.abs(change.delta)),
                   percent: `${Math.abs(change.percent).toFixed(1)}%`,
                 })}
-              </motion.span>
+              </span>
             )}
-          </AnimatePresence>
         </div>
         {current.detail && <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{current.detail}</p>}
       </div>
@@ -254,17 +253,16 @@ export function QuoteLock({
         <div className="flex items-center gap-2 text-xs text-muted-foreground" aria-hidden>
           <svg viewBox="0 0 20 20" className="size-4 -rotate-90">
             <circle cx="10" cy="10" r="8" fill="none" strokeWidth="2.5" className="stroke-muted" />
-            <motion.circle
+            <circle
               cx="10"
               cy="10"
               r="8"
               fill="none"
               strokeWidth="2.5"
               strokeLinecap="round"
+              pathLength={1}
+              strokeDasharray={phase === "requoting" ? "0 1" : `${fraction} 1`}
               className={urgent ? "stroke-amber-500" : "stroke-emerald-500"}
-              initial={false}
-              animate={{ pathLength: phase === "requoting" ? 0 : fraction }}
-              transition={{ duration: reduceMotion ? 0 : 0.25, ease: "linear" }}
             />
           </svg>
           {phase === "requoting" ? (
@@ -282,15 +280,8 @@ export function QuoteLock({
         </div>
       )}
 
-      <AnimatePresence initial={false}>
-        {(mustAccept || (change && !change.worse) || note || error) && (
-          <motion.div
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-            transition={spring}
-            className="overflow-hidden"
-          >
+      {(mustAccept || (change && !change.worse) || note || error) && (
+          <div className="overflow-hidden">
             <div
               className={cn(
                 "grid gap-1 rounded-md px-3 py-2 text-xs",
@@ -302,9 +293,8 @@ export function QuoteLock({
               {mustAccept && <p>{fill(worseNote, { old: money(change!.from) })}</p>}
               {change && !change.worse && !mustAccept && <p>{fill(m.betterNote, { old: money(change.from) })}</p>}
             </div>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {phase !== "paid" && (error || !autoRequote) && (
@@ -318,10 +308,8 @@ export function QuoteLock({
             {error ? m.retry : m.refresh}
           </button>
         )}
-        <motion.button
+        <button
           type="button"
-          layout={!reduceMotion}
-          transition={spring}
           onClick={() => void primary()}
           aria-disabled={phase !== "held" || undefined}
           className={cn(
@@ -335,18 +323,8 @@ export function QuoteLock({
         >
           {phase === "confirming" && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
           {phase === "paid" && <Check aria-hidden className="size-4" />}
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span
-              key={buttonText}
-              initial={{ opacity: 0, y: reduceMotion ? 0 : 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: reduceMotion ? 0 : -10 }}
-              transition={spring}
-            >
-              {buttonText}
-            </motion.span>
-          </AnimatePresence>
-        </motion.button>
+          <span>{buttonText}</span>
+        </button>
       </div>
       <p role="status" className="sr-only">
         {announcement}

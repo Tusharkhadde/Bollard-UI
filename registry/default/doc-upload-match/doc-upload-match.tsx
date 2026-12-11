@@ -6,6 +6,14 @@ import * as React from "react"
 import { CircleCheck, FileLock2, FileText, ImageOff, Loader2, ScanEye, Upload } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 import { matchDocument, readSignals, type DocGuess, type DocIssue, type DocKind, type DocSignals, type DocSpec } from "./doc-signals"
 
 export { hasExif, matchDocument, nameSignals, pdfFacts, pixelSignals, readSignals, sniffFormat, type DocFormat, type DocGuess, type DocIssue, type DocKind, type DocSignals, type DocSpec } from "./doc-signals"
@@ -163,8 +171,24 @@ export function DocUploadMatch({ label, spec, value, defaultValue = null, onValu
   const ok = !!current && !checking && issues.length === 0
   const statusText = !file ? "" : checking ? t.checking : ok ? t.looksRight : issues.map(describe).join(" ")
 
-  return (
-    <div data-slot="doc-upload-match" data-state={!file ? "empty" : checking ? "checking" : ok ? "ok" : "issues"} className={cn("grid w-full max-w-md gap-1.5 text-sm", className)} {...props}>
+    const uiState = mapFieldState({ pending: !!checking, warning: issues.length > 0, passed: ok })
+return (
+    <div data-ui-state={uiState} data-slot="doc-upload-match" data-state={!file ? "empty" : checking ? "checking" : ok ? "ok" : "issues"} className={cn("grid w-full max-w-md gap-1.5 text-sm", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <label id={`${id}-label`} htmlFor={`${id}-input`} className="font-medium">{label}</label>
       {t.needs[spec.kind] && <p id={`${id}-needs`} className="text-xs text-muted-foreground">{t.needs[spec.kind]}</p>}
       <input

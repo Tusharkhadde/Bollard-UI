@@ -3,9 +3,10 @@
 // Bollard UI — infra-plan-readback · MIT licence · https://bollard-ui.vercel.app/components/infra-plan-readback
 
 import * as React from "react"
-import { Database, Loader2, TriangleAlert } from "lucide-react"
+import { Database, Loader2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldHazardStatus, FieldNotice, IrreversibilityMeter } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { isProductionName, readPlan, type PlanAction, type PlanChange } from "./plan"
 
 export { actionOf, isProductionName, readPlan, STATEFUL_TYPES, type PlanAction, type PlanChange, type PlanReadback } from "./plan"
@@ -35,6 +36,11 @@ export const INFRA_PLAN_MESSAGES = {
   applyDestroys: "Apply · destroys {count}",
   pending: "Applying…",
   unlocked: "Ready to apply.",
+  lossTitle: "Destroys or replaces {count} resources",
+  lossTitleOne: "Destroys or replaces 1 resource",
+  dataChip: "Holds data: {data}",
+  destroyFirstChip: "No overlap: {early}",
+  recoverability: "How hard to get back",
 }
 
 export type InfraPlanMessages = typeof INFRA_PLAN_MESSAGES
@@ -105,7 +111,9 @@ export function InfraPlanReadback({ plan, workspace, production, statefulTypes, 
   const needsTyping = prod && losses.length > 0 && !!target
   const typedOk = !needsTyping || typed.trim() === target
   const ready = read.ok && !read.notApplyable && allAcked && typedOk
-  const values = { workspace: target, count: losses.length, name: envVar?.name ?? "", value: envVar?.value ?? "", import: read.counts.import, moved: read.counts.moved }
+  const early = statefulLosses.filter((c) => c.action === "destroy" || c.order !== "create-first").length
+  const values = { workspace: target, count: losses.length, name: envVar?.name ?? "", value: envVar?.value ?? "", import: read.counts.import, moved: read.counts.moved, data: statefulLosses.length, early }
+  const loss = !losses.length ? 0 : Math.min(1, (statefulLosses.length ? 0.7 : 0.35) + (early ? 0.2 : 0) + (prod ? 0.1 : 0))
 
   React.useEffect(() => {
     const timer = setTimeout(() => setStatus(ready && losses.length ? t.unlocked : ""), 500)
@@ -144,9 +152,21 @@ export function InfraPlanReadback({ plan, workspace, production, statefulTypes, 
       </div>
 
       <div className="space-y-3 px-4 py-3">
-        {!read.ok && <p role="alert" className="flex gap-1.5 text-destructive"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />{read.error}</p>}
-        {read.ok && read.notApplyable && <p role="alert" className="flex gap-1.5 text-destructive"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />{t.notApplyable}</p>}
-        {mismatch && <p className="flex gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-300"><TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />{fill(t.envMismatch, values)}</p>}
+        {!read.ok && <div role="alert"><FieldNotice state="failed">{read.error}</FieldNotice></div>}
+        {read.ok && read.notApplyable && <div role="alert"><FieldNotice state="failed">{t.notApplyable}</FieldNotice></div>}
+        {mismatch && <FieldNotice state="warning">{fill(t.envMismatch, values)}</FieldNotice>}
+        {losses.length > 0 && (
+          <FieldHazardStatus state={statefulLosses.length || prod ? "failed" : "warning"} title={losses.length === 1 ? t.lossTitleOne : fill(t.lossTitle, values)}>
+            <div className="mt-1.5 grid gap-2">
+              <div className="flex flex-wrap gap-1">
+                {prod && <BlastRadiusChip tone="failed" label={t.prod} />}
+                {statefulLosses.length > 0 && <BlastRadiusChip tone="failed" label={fill(t.dataChip, values)} />}
+                {early > 0 && <BlastRadiusChip tone="warning" label={fill(t.destroyFirstChip, values)} />}
+              </div>
+              <IrreversibilityMeter value={loss} label={t.recoverability} />
+            </div>
+          </FieldHazardStatus>
+        )}
 
         {read.ok && (
           <dl className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
@@ -171,8 +191,13 @@ export function InfraPlanReadback({ plan, workspace, production, statefulTypes, 
                     <span className={cn("font-mono text-xs font-semibold", ACTION_TONE[c.action])} aria-hidden>{SIGN[c.action]}</span>
                     <span className={cn("text-xs font-medium", ACTION_TONE[c.action])}>{t.actions[c.action]}</span>
                     {address(c)}
-                    {c.stateful && <span className="inline-flex items-center gap-1 rounded border border-red-500/30 px-1 text-[11px] font-medium text-red-700 dark:text-red-300"><Database aria-hidden className="size-3" />{t.stateful}</span>}
-                    {c.deposed && <span className="rounded border px-1 text-[11px] text-muted-foreground">{t.deposed}</span>}
+                    {c.stateful && (
+                      <span className="inline-flex items-center gap-1">
+                        <Database aria-hidden className="size-3 text-red-600 dark:text-red-400" />
+                        <BlastRadiusChip tone="failed" label={t.stateful} />
+                      </span>
+                    )}
+                    {c.deposed && <BlastRadiusChip tone="neutral" label={t.deposed} />}
                   </div>
                   {c.forcedBy.map((f) => (
                     <p key={f.path} className="text-xs break-words">
@@ -183,7 +208,7 @@ export function InfraPlanReadback({ plan, workspace, production, statefulTypes, 
                   ))}
                   {c.reason && <p className="text-xs text-muted-foreground">{c.reason}</p>}
                   {c.action === "replace" && c.stateful && <p className="text-xs text-muted-foreground">{c.order === "create-first" ? t.createFirst : t.destroyFirst}</p>}
-                  {c.notes.map((n) => <p key={n} className="text-xs font-medium text-amber-800 dark:text-amber-300">{n}</p>)}
+                  {c.notes.map((n) => <FieldNotice key={n} state="warning">{n}</FieldNotice>)}
                   {c.stateful && (
                     <label className="flex items-start gap-2 pt-1 text-xs">
                       <input type="checkbox" data-ack checked={acked.has(keyOf(c))} onChange={(e) => toggle(keyOf(c), e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-red-600" />

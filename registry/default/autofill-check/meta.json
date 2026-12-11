@@ -46,5 +46,8 @@
     "email",
     "name",
     "address"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
   ]
 }

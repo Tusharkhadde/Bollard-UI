@@ -6,6 +6,7 @@ import * as React from "react"
 import { CalendarClock, Check, CircleCheck, LoaderCircle, Receipt, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface CancelAlternative {
   id: string
@@ -185,6 +186,7 @@ export function CancelReadback({
   return (
     <section
       data-slot="cancel-readback"
+      data-ui-state={mapFieldState({ pending, passed: isCancelled, warning: !isCancelled })}
       data-state={isCancelled ? "cancelled" : "active"}
       aria-labelledby={`${baseId}-title`}
       className={cn("w-full max-w-md space-y-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5", className)}
@@ -193,6 +195,7 @@ export function CancelReadback({
       <h3 id={`${baseId}-title`} className="font-medium">
         {title(plan)}
       </h3>
+      <BlastRadiusChip tone={isCancelled ? "passed" : "warning"} label={plan} />
 
       {isCancelled ? (
         <>

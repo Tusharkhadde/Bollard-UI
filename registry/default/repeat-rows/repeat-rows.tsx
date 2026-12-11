@@ -6,6 +6,14 @@ import * as React from "react"
 import { Eraser, Plus, TriangleAlert, Undo2, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import {
+  BlastRadiusChip,
+  ConsequenceSentence,
+  FieldNotice,
+  fieldControlClass,
+  fieldFixClass,
+  mapFieldState,
+} from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface RepeatField {
   /** Key in each row object. */
@@ -77,10 +85,8 @@ export interface RepeatRowsProps extends Omit<React.ComponentProps<"fieldset">, 
   maxText?: string
 }
 
-const fieldClass =
-  "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = fieldControlClass
+const fixClass = fieldFixClass
 const ghost = "grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-40"
 const fill = (t: string, v: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (m, k: string) => String(v[k] ?? m))
 
@@ -205,8 +211,24 @@ export function RepeatRows({
     </div>
   )
 
-  return (
-    <fieldset ref={root} data-slot="repeat-rows" className={cn("grid w-full max-w-md min-w-0 gap-2", className)} {...props}>
+    const uiState = mapFieldState({ warning: dupes.size > 0, passed: rows.length > 0 && dupes.size === 0 })
+return (
+    <fieldset ref={root} data-ui-state={uiState} data-slot="repeat-rows" className={cn("grid w-full max-w-md min-w-0 gap-2", className)} {...props}>
+      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <BlastRadiusChip
+            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
+            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
+          />
+          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
+            {uiState === "failed"
+              ? "What gets saved or sent is not the same as what is on screen."
+              : uiState === "warning"
+                ? "Read the reach of this before it ships."
+                : "The value and its effect agree."}
+          </ConsequenceSentence>
+        </span>
+      ) : null}
       <legend className="mb-1.5 text-sm font-medium">{label}</legend>
       <div aria-hidden className="flex gap-2 pr-11 text-xs text-muted-foreground">
         {fields.map((f) => (

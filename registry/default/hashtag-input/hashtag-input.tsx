@@ -3,9 +3,10 @@
 // Bollard UI — hashtag-input · MIT licence · https://bollard-ui.vercel.app/components/hashtag-input
 
 import * as React from "react"
-import { Hash, TriangleAlert, X } from "lucide-react"
+import { Hash, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { HASHTAG_WORDS, segmentWords } from "./hashtag-words"
 
 export interface HashtagPlatform {
@@ -98,8 +99,7 @@ const MESSAGES: Record<HashtagIssue["kind"], string> = {
 const FIX: Record<HashtagIssue["kind"], string> = { breaks: "Use #{fix}", camel: "Use #{fix}", duplicate: "Remove", banned: "Remove", numeric: "Remove" }
 
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (m, k: string) => v[k] ?? m)
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fixClass = fieldFixClass
 
 /**
  * A hashtag field that catches the tags that quietly fail: a space or apostrophe that
@@ -158,10 +158,18 @@ export function HashtagInput({
     else update(tags.filter((_, i) => i !== index))
   }
 
+  const uiState = mapFieldState({
+    failed: !!hardOver,
+    warning: issues.length > 0 || platforms.some((p) => tags.length > p.max),
+  })
+
   return (
-    <div data-slot="hashtag-input" className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
+    <div data-slot="hashtag-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)} {...props}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
-      <div className="flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-md border bg-transparent px-1.5 py-1.5 text-sm shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30">
+      <div
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={cn(fieldControlClass, "flex h-auto min-h-9 flex-wrap items-center gap-1.5 px-1.5 py-1.5 text-sm md:text-sm focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50")}
+      >
         {tags.map((tag, i) => (
           <span
             key={`${tag}-${i}`}
@@ -213,21 +221,20 @@ export function HashtagInput({
       </p>
       <div aria-live="polite" className="grid gap-1 text-xs">
         {hardOver && (
-          <p className="flex gap-1.5 text-red-600 dark:text-red-400">
-            <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <FieldNotice state="failed">
             {fill(overLimitText, { name: hardOver.name, max: String(hardOver.max), tags: tags.slice(hardOver.max).map((t) => `#${t}`).join(" ") })}
-          </p>
+          </FieldNotice>
         )}
         {issues.slice(0, 3).map((issue) => (
-          <p key={`${issue.kind}-${issue.tag}`} className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center"><TriangleAlert aria-hidden className="size-3.5" /></span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{fill(text[issue.kind], issue as Record<string, string>)}</span>
-              <button type="button" onClick={() => fix(issue)} className={fixClass}>{fill(FIX[issue.kind], issue as Record<string, string>)}</button>
-            </span>
-          </p>
+          <FieldNotice
+            key={`${issue.kind}-${issue.tag}`}
+            state="warning"
+            action={<button type="button" onClick={() => fix(issue)} className={fixClass}>{fill(FIX[issue.kind], issue as Record<string, string>)}</button>}
+          >
+            {fill(text[issue.kind], issue as Record<string, string>)}
+          </FieldNotice>
         ))}
-        {issues.length > 3 && <p className="pl-5 text-muted-foreground">+{issues.length - 3} more</p>}
+        {issues.length > 3 && <p className="pl-6 text-muted-foreground">+{issues.length - 3} more</p>}
       </div>
     </div>
   )

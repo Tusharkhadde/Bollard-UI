@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, Copy, KeyRound } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type EnvDiffStatus = "missing" | "leak" | "reused" | "empty" | "changed" | "extra" | "same"
 
@@ -242,10 +243,10 @@ export function EnvDiff({
   }
 
   return (
-    <div data-slot="env-diff" className={cn("grid w-full max-w-xl gap-2 text-sm", className)} {...props}>
+    <div data-slot="env-diff" data-ui-state={mapFieldState({ failed: problems.length > 0, passed: rows.length > 0 && problems.length === 0 })} className={cn("grid w-full max-w-xl gap-2 text-sm", className)} {...props}>
       <div aria-live="polite" className="flex min-h-8 flex-wrap items-center justify-between gap-2">
         <p className={cn("font-medium", problems.length ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400")}>
-          {fill(problems.length ? problemsText : cleanText, { ...names, count: problems.length })}
+          <BlastRadiusChip tone={problems.length ? "failed" : "passed"} label={fill(problems.length ? problemsText : cleanText, { ...names, count: problems.length })} />
         </p>
         {missing.length > 0 && (
           <button

@@ -6,6 +6,7 @@ import * as React from "react"
 import { Check, Minus, Plus, Sparkles, TriangleAlert, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface RoleOption {
   id: string
@@ -125,8 +126,18 @@ export function RolePreview({
       : null
   const who = personName ?? "them"
 
+  const uiState = mapFieldState({ warning: gained.length > 0 || lost.length > 0, passed: gained.length === 0 && lost.length === 0 })
   return (
-    <div data-slot="role-preview" className={cn("w-full max-w-lg space-y-4", className)} {...props}>
+    <div data-slot="role-preview" data-ui-state={uiState} className={cn("w-full max-w-lg space-y-4", className)} {...props}>
+      <div data-slot="role-preview-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · the person in this role" />
+          <BlastRadiusChip tone="neutral" label="Money · what that role can spend or change" />
+          <BlastRadiusChip tone="warning" label="Env · this workspace" />
+          <BlastRadiusChip tone="warning" label="Time · while the role lasts" />
+        </div>
+        <ConsequenceSentence state="warning">The role changes what they can see and do.</ConsequenceSentence>
+      </div>
       <fieldset>
         <legend className="mb-2 text-sm font-medium">{label}</legend>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">

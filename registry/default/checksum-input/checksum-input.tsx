@@ -3,9 +3,8 @@
 // Bollard UI — checksum-input · MIT licence · https://bollard-ui.vercel.app/components/checksum-input
 
 import * as React from "react"
-import { CircleCheck, TriangleAlert } from "lucide-react"
-
 import { cn } from "@/lib/utils"
+import { FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   checkChecksum,
   checksumGroups,
@@ -56,10 +55,11 @@ export interface ChecksumInputProps
   messages?: Partial<typeof CHECKSUM_MESSAGES>
 }
 
-const fieldClass =
-  "flex h-9 w-full min-w-0 items-center rounded-md border bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-50 dark:bg-input/30 data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass =
-  "inline-flex h-6 items-center gap-1 rounded-md border border-amber-500/40 px-2 font-mono font-medium text-amber-900 transition-colors hover:bg-amber-500/10 dark:text-amber-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+const fieldClass = cn(
+  fieldControlClass,
+  "flex items-center px-0 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-50",
+)
+const fixClass = cn(fieldFixClass, "font-mono")
 
 const fill = (template: string, values: Record<string, string | number | undefined>) =>
   template.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
@@ -159,12 +159,14 @@ export function ChecksumInput({
     </span>
   ))
 
+  const uiState = mapFieldState({ warning: !!message, passed: result.status === "valid" })
+
   return (
-    <div data-slot="checksum-input" className={cn("grid w-full max-w-sm gap-1.5", className)}>
+    <div data-slot="checksum-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
-      <div data-warning={message ? "" : undefined} className={fieldClass}>
+      <div data-warning={message ? "" : undefined} data-state={uiState === "idle" ? undefined : uiState} className={fieldClass}>
         <input
           ref={inputRef}
           id={inputId}
@@ -195,41 +197,36 @@ export function ChecksumInput({
       {name && <input type="hidden" name={name} value={clean} />}
       <div id={`${inputId}-status`} aria-live="polite" className="min-h-6 text-xs">
         {message ? (
-          <div className="flex gap-1.5 text-amber-700 dark:text-amber-400">
-            <span className="flex h-6 shrink-0 items-center">
-              <TriangleAlert aria-hidden className="size-3.5" />
-            </span>
-            <div className="grid min-w-0 gap-1">
-              <p className="flex flex-wrap items-center gap-x-2">
-                <span className="py-1">{message}</span>
-                {result.fix && fixGroup && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      update(result.fix as string)
-                      inputRef.current?.focus()
-                    }}
-                    className={fixClass}
-                  >
-                    {fill(text.fix, { value: fixGroup })}
-                  </button>
-                )}
-              </p>
-              {result.suspects && !result.fix && (
-                <p aria-hidden className="w-fit rounded-md bg-amber-500/10 px-2 py-1 font-mono text-amber-950 dark:text-amber-100">
-                  {marked}
-                </p>
-              )}
-            </div>
-          </div>
+          <FieldNotice
+            state="warning"
+            action={
+              result.fix &&
+              fixGroup && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    update(result.fix as string)
+                    inputRef.current?.focus()
+                  }}
+                  className={fixClass}
+                >
+                  {fill(text.fix, { value: fixGroup })}
+                </button>
+              )
+            }
+          >
+            {message}
+            {result.suspects && !result.fix && (
+              <span aria-hidden data-suspects="" className="mt-1 block w-fit rounded-md bg-muted/60 px-2 py-1 font-mono text-foreground">
+                {marked}
+              </span>
+            )}
+          </FieldNotice>
         ) : result.status === "valid" ? (
-          <p className="flex items-center gap-1.5 py-1 text-emerald-700 dark:text-emerald-400">
-            <CircleCheck aria-hidden className="size-3.5 shrink-0" />
-            <span>
-              {tag && <span className="font-medium">{tag} · </span>}
-              {kind === "ifsc" ? text.ifscValid : text.valid}
-            </span>
-          </p>
+          <FieldNotice state="passed">
+            {tag && <span className="font-medium">{tag} · </span>}
+            {kind === "ifsc" ? text.ifscValid : text.valid}
+          </FieldNotice>
         ) : hint ? (
           <p className="py-1 text-muted-foreground">{hint}</p>
         ) : null}

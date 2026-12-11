@@ -4,9 +4,9 @@
 
 import * as React from "react"
 import { ArrowUp, Eye, EyeOff, FileText, Loader2, ShieldAlert, ShieldCheck, X } from "lucide-react"
-import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, FieldNotice } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { detectSecrets as defaultSecrets } from "@/registry/default/secret-paste-guard/secret-paste-guard"
 
 import { DATA_KINDS, applyStandIns, scanPrompt, type DataKind, type NameDetector, type SecretDetector } from "./stand-ins"
@@ -151,7 +151,6 @@ export function PromptDataGuard({
   const [armed, setArmed] = React.useState(false)
   const [pending, setPending] = React.useState(false)
   const [note, setNote] = React.useState<{ text: string; error?: boolean } | null>(null)
-  const reduce = useReducedMotion()
   const auto = React.useId()
   const id = idProp ?? auto
   const fieldRef = React.useRef<HTMLTextAreaElement>(null)
@@ -190,7 +189,8 @@ export function PromptDataGuard({
     if (live.risky && !risky) return
     if (!useStandIns && live.risky && !armed) {
       setArmed(true)
-      if (!reduce && realRef.current) animate(realRef.current, { x: [0, -5, 5, -3, 0] }, { duration: 0.3 })
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        realRef.current?.animate([{ transform: "translateX(0)" }, { transform: "translateX(-5px)" }, { transform: "translateX(5px)" }, { transform: "translateX(-3px)" }, { transform: "translateX(0)" }], { duration: 300 })
       return
     }
     setPending(true)
@@ -220,11 +220,10 @@ export function PromptDataGuard({
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-lg border bg-background p-2 shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30">
         {attachments.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
-            <AnimatePresence initial={false}>
               {result.files.map(({ a, scan }) => {
                 const flagged = scan.matches.length > 0 || scan.markings.length > 0
                 return (
-                  <motion.li key={a.id} layout={!reduce} exit={{ opacity: 0, scale: 0.95 }} className={cn("flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md border pl-2 text-xs", flagged ? "border-amber-500/50 bg-amber-500/10" : "bg-muted/50")}>
+                  <li key={a.id} className={cn("flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md border pl-2 text-xs", flagged ? "border-amber-500/50 bg-amber-500/10" : "bg-muted/50")}>
                     <FileText aria-hidden className="size-3.5 shrink-0" />
                     <span className="min-w-0 truncate">{a.name}</span>
                     {scan.markings[0] && <span className="shrink-0 font-semibold text-amber-700 dark:text-amber-400">{scan.markings[0]}</span>}
@@ -241,10 +240,9 @@ export function PromptDataGuard({
                         <X aria-hidden className="size-3.5" />
                       </button>
                     )}
-                  </motion.li>
+                  </li>
                 )
               })}
-            </AnimatePresence>
           </ul>
         )}
         <label htmlFor={id} className="sr-only">
@@ -283,27 +281,21 @@ export function PromptDataGuard({
         )}
       </div>
 
-      <AnimatePresence initial={false}>
         {risky && (
-          <motion.div
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="grid min-w-0 gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 dark:bg-amber-500/10"
-          >
+          <div className="grid min-w-0 gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-2.5 dark:bg-amber-500/10">
             <p id={`${id}-readback`} className="flex min-w-0 gap-2 text-sm">
               <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <span className="min-w-0 font-medium break-words">{sentence}</span>
             </p>
-            {counts.length > 0 && (
-              <ul className="flex flex-wrap gap-1 pl-6">
-                {counts.map(([k, n]) => (
-                  <li key={k} className="inline-flex h-6 items-center gap-1 rounded-full border bg-background px-2 text-xs dark:bg-input/30">
-                    {m.chip[k]} <span className="font-semibold tabular-nums">{n}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ul data-slot="prompt-data-guard-radius" className="flex flex-wrap gap-1 pl-6">
+              <li><BlastRadiusChip tone="neutral" label={`→ ${destination.name}`} /></li>
+              {destination.retention && <li><BlastRadiusChip label={`Kept ${destination.retention}`} /></li>}
+              {destination.training && <li><BlastRadiusChip tone="failed" label="May train models" /></li>}
+              {rows > 0 && <li><BlastRadiusChip label={fill(m.rows, { count: rows })} /></li>}
+              {counts.map(([k, n]) => (
+                <li key={k}><BlastRadiusChip tone={k === "secret" || k === "card" || k === "aadhaar" ? "failed" : "warning"} label={`${m.chip[k]} ${n}`} /></li>
+              ))}
+            </ul>
             {standable && (
               <>
                 <button type="button" aria-expanded={preview} aria-controls={`${id}-preview`} onClick={() => setPreview((p) => !p)} className={cn(btn, "h-7 w-fit px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground sm:ml-4")}>
@@ -349,13 +341,12 @@ export function PromptDataGuard({
               </p>
             )}
             {armed && (
-              <p id={`${id}-confirm`} role="alert" className="text-xs text-red-700 dark:text-red-400">
-                {fill(m.confirmReal, { dest: destination.name })}
-              </p>
+              <div id={`${id}-confirm`} role="alert">
+                <FieldNotice state="failed">{fill(m.confirmReal, { dest: destination.name })}</FieldNotice>
+              </div>
             )}
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
       {note && (
         <p role={note.error ? "alert" : "status"} className={cn("text-xs", note.error ? "text-red-700 dark:text-red-400" : "text-muted-foreground")}>
           {note.text}

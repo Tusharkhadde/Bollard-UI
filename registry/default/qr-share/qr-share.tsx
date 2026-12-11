@@ -6,6 +6,7 @@ import * as React from "react"
 import { CircleCheck, OctagonAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { byteCapacity, decodeQr, encodeQr, type QrCode } from "./qr-encode"
 
 export { byteCapacity, decodeQr, encodeQr, type QrCode } from "./qr-encode"
@@ -210,8 +211,18 @@ export function QrShare({
       }
     : null
 
+  const uiState = mapFieldState({ warning: true })
   return (
-    <div data-slot="qr-share" className={cn("grid w-full max-w-sm justify-items-center gap-3 text-sm", className)} {...props}>
+    <div data-slot="qr-share" data-ui-state={uiState} className={cn("grid w-full max-w-sm justify-items-center gap-3 text-sm", className)} {...props}>
+      <div data-slot="qr-share-radius" className="grid gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <BlastRadiusChip tone="neutral" label="People · whoever scans the code" />
+          <BlastRadiusChip tone="neutral" label="Money · no charge" />
+          <BlastRadiusChip tone="warning" label="Env · this code" />
+          <BlastRadiusChip tone="warning" label="Time · while it is on screen" />
+        </div>
+        <ConsequenceSentence state="warning">A photo of the code is a copy of the link.</ConsequenceSentence>
+      </div>
       {code && (
         // Always dark on white: many scanners can't read an inverted code, so this ignores dark mode.
         <div className="rounded-lg border bg-white p-1 shadow-xs">
