@@ -24,8 +24,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: useCase.seoTitle,
     description: useCase.description,
     alternates: { canonical: `/use-cases/${useCase.slug}` },
-    openGraph: { type: "article", title: useCase.title, description: useCase.description, url: `/use-cases/${useCase.slug}` },
-    twitter: { card: "summary_large_image", title: useCase.title, description: useCase.description, images: [`${SITE_URL}/opengraph-image`] },
+    openGraph: { type: "article", title: useCase.title, description: useCase.description, url: `/use-cases/${useCase.slug}`, images: [`${SITE_URL}/opengraph-image.png`] },
+    twitter: { card: "summary_large_image", title: useCase.title, description: useCase.description, images: [`${SITE_URL}/opengraph-image.png`] },
   }
 }
 

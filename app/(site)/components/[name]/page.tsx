@@ -64,7 +64,6 @@ export async function generateMetadata({ params }: { params: Promise<{ name: str
       card: "summary_large_image",
       title: `${title} | ${SITE_NAME}`,
       description,
-      images: [absoluteUrl(`/components/${name}/opengraph-image`)],
     },
   }
 }

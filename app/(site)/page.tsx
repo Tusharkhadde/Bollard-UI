@@ -23,7 +23,7 @@ import { GITHUB_URL, SAME_AS_PROFILES, DISAMBIGUATING_DESCRIPTION, SITE_URL } fr
 
 const homeModified = latestIso(["app/(site)/page.tsx", "components/site/landing"]) ?? "2026-11-30T00:00:00.000Z"
 const ogImage = {
-  url: "/opengraph-image",
+  url: "/opengraph-image.png",
   width: 1200,
   height: 630,
   alt: "Bollard UI homepage: catch the mistake before your users make it",
