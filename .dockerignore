@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.cursor
+.agents
+baseline-*.json
+preview_image.png
+redesign-screenshots
+tests
+research
+tasks
