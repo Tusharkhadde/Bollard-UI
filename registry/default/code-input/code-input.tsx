@@ -209,9 +209,9 @@ export function CodeInput({
   const uiState = mapFieldState({ failed: danger, warning: issues.length > 0 || !!parseError, passed: json && !parseError && !!text.trim() })
 
   return (
-    <div data-slot="code-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
-      <label htmlFor={inputId} className="flex w-fit items-center gap-1.5 text-sm font-medium">
-        {json && <Braces aria-hidden className="size-4 text-muted-foreground" />}
+    <div data-slot="code-input" data-ui-state={uiState} className={cn("group/code grid w-full max-w-sm gap-1.5", className)}>
+      <label htmlFor={inputId} className="flex w-fit items-center gap-1.5 text-sm font-medium transition-colors duration-150 group-focus-within/code:text-foreground">
+        {json && <Braces aria-hidden className="size-4 text-muted-foreground transition-colors duration-150 group-focus-within/code:text-foreground" />}
         {label}
       </label>
       <textarea
@@ -240,8 +240,8 @@ export function CodeInput({
             <FieldNotice
               state={danger ? "failed" : "warning"}
               action={
-                <button type="button" onClick={() => update(fixCodeIssues(text, issues))} className={fixClass}>
-                  <WandSparkles aria-hidden className="size-3.5" />
+                <button type="button" onClick={() => update(fixCodeIssues(text, issues))} className={cn(fixClass, "group/fix")}>
+                  <WandSparkles aria-hidden className="size-3.5 transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/fix:-rotate-12 group-hover/fix:scale-110 motion-reduce:transform-none" />
                   {t.fix(issues.length)}
                 </button>
               }
@@ -249,7 +249,7 @@ export function CodeInput({
               {t.found(issues.length, names)}
               {danger && ` ${t.danger}`}
             </FieldNotice>
-            <div className="max-h-28 overflow-auto rounded-md border bg-muted/40 py-0.5 font-mono text-[12px] text-foreground">
+            <div className="max-h-28 overflow-auto rounded-md border bg-muted/40 py-0.5 font-mono text-[12px] text-foreground transition-[border-color,background-color] duration-150 hover:border-foreground/20 hover:bg-muted/60 motion-reduce:transition-none">
               {problemLines.map((line) => (
                 <MarkedLine key={line} number={line} content={lines[line - 1]} issues={issues.filter((issue) => issue.line === line)} removed={t.removed} />
               ))}

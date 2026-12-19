@@ -285,9 +285,10 @@ export function UrlInput({
   const uiState = mapFieldState({ failed: danger, warning: !!warning })
 
   return (
-    <div data-slot="url-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
-      <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
-      <input
+    <div data-slot="url-input" data-ui-state={uiState} className={cn("group/url grid w-full max-w-sm gap-1.5", className)}>
+      <label htmlFor={inputId} className="w-fit text-sm font-medium transition-colors duration-150 group-focus-within/url:text-foreground">{label}</label>
+      <div className="relative">
+        <input
         id={inputId}
         type="text"
         inputMode="url"
@@ -317,13 +318,26 @@ export function UrlInput({
           setCleaned({ text: clean, removed })
           update(clean)
         }}
-        onBlur={(event) => {
-          setTouched(true)
-          onBlur?.(event)
-        }}
-        className={fieldClass}
-        {...props}
-      />
+          onBlur={(event) => {
+            setTouched(true)
+            onBlur?.(event)
+          }}
+          className={cn(fieldClass, url && "pr-8")}
+          {...props}
+        />
+        {url && (
+          <span
+            aria-hidden
+            key={`${danger}-${insecure}`}
+            className={cn(
+              "pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transform-none",
+              danger ? "text-red-600 dark:text-red-400" : insecure ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400",
+            )}
+          >
+            {danger ? <ShieldAlert className="size-3.5" /> : insecure ? <LockOpen className="size-3.5" /> : <Lock className="size-3.5" />}
+          </span>
+        )}
+      </div>
       <div id={`${inputId}-hint`} aria-live="polite" className="min-h-6 text-xs">
         {error && <Line icon={TriangleAlert} tone="warn"><span>{error}</span></Line>}
         {url && !result.credentials && (

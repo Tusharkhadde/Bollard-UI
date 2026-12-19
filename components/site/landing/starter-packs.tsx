@@ -57,22 +57,31 @@ function PackCopy({ name, label, className }: { name: string; label: string; cla
 function FeaturedPack({ pack }: { pack: Pack }) {
   const [name, label, description, components, count] = pack
   const Icon = ICONS[name] ?? Package
+  const handleMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse") return
+    const r = e.currentTarget.getBoundingClientRect()
+    e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`)
+    e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`)
+  }
   return (
-    <div className="group flex h-full min-w-0 flex-col rounded-2xl border bg-card p-5 transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-[0_20px_50px_-35px_rgb(0_0_0/0.45)]">
-      <div className="flex items-start justify-between gap-3">
-        <span aria-hidden className="grid size-9 place-items-center rounded-lg border bg-surface text-brand">
+    <div
+      onPointerMove={handleMove}
+      className="bollard-spotlight bollard-border-glow group flex h-full min-w-0 flex-col rounded-2xl border bg-card p-5 transition-[border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--shadow-md)] active:translate-y-0 motion-reduce:transform-none"
+    >
+      <div className="relative z-10 flex items-start justify-between gap-3">
+        <span aria-hidden className="grid size-9 place-items-center rounded-lg border bg-surface text-brand transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-105 group-hover:-rotate-3 motion-reduce:transform-none">
           <Icon className="size-4" />
         </span>
         <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{count} components</span>
       </div>
-      <h3 className="mt-4 text-base font-semibold tracking-tight">{label}</h3>
-      <p className="mt-1 text-sm leading-relaxed text-pretty text-muted-foreground">{description}</p>
-      <ul className="mt-4 flex flex-wrap gap-1.5">
+      <h3 className="relative z-10 mt-4 text-base font-semibold tracking-tight">{label}</h3>
+      <p className="relative z-10 mt-1 text-sm leading-relaxed text-pretty text-muted-foreground">{description}</p>
+      <ul className="relative z-10 mt-4 flex flex-wrap gap-1.5">
         {components.map((c) => (
           <li key={c}>
             <Link
               href={`/components/${c}`}
-              className="inline-flex h-6 items-center rounded-md border bg-surface px-1.5 font-mono text-[11px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="bollard-press inline-flex h-6 items-center rounded-md border bg-surface px-1.5 font-mono text-[11px] text-muted-foreground outline-none hover:border-border-strong hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               {c}
             </Link>
@@ -80,7 +89,7 @@ function FeaturedPack({ pack }: { pack: Pack }) {
         ))}
         {count > components.length && <li className="inline-flex h-6 items-center px-1 font-mono text-[11px] text-muted-foreground">+{count - components.length}</li>}
       </ul>
-      <div className="mt-auto pt-5">
+      <div className="relative z-10 mt-auto pt-5">
         <div className="flex items-center gap-2 border-t pt-4">
           <code className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground">
             <span aria-hidden className="text-brand">add </span>
@@ -123,7 +132,7 @@ export function StarterPacks() {
           aria-expanded={expanded}
           aria-controls="more-starter-packs"
           onClick={() => setExpanded((v) => !v)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full border bg-background px-4 text-sm font-medium outline-none transition-colors hover:border-border-strong hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="bollard-press inline-flex h-9 items-center gap-1.5 rounded-full border bg-background px-4 text-sm font-medium outline-none hover:border-border-strong hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           {expanded ? "Show fewer" : `See all ${PACKS.length} packs`}
           <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-200 motion-reduce:transition-none", expanded && "rotate-180")} />

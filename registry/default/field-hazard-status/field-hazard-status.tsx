@@ -21,11 +21,27 @@ export {
 
 /** Shared input chrome for Bollard security fields. */
 export const fieldControlClass =
-  "h-9 w-full min-w-0 rounded-lg border bg-transparent px-3 text-base shadow-xs outline-none transition-[color,box-shadow,border-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 data-[state=warning]:border-amber-500/70 dark:data-[state=warning]:border-amber-400/70 data-[state=failed]:border-red-500/70 dark:data-[state=failed]:border-red-400/70 data-[state=passed]:border-emerald-500/55 dark:data-[state=passed]:border-emerald-400/55"
+  "h-9 w-full min-w-0 rounded-lg border bg-transparent px-3 text-base shadow-xs outline-none transition-[color,box-shadow,border-color,background-color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] placeholder:text-muted-foreground hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/45 focus-visible:shadow-[0_0_0_1px_var(--ring),0_4px_14px_-6px_color-mix(in_oklch,var(--ring)_45%,transparent)] disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 dark:hover:border-foreground/25 data-[state=warning]:border-amber-500/75 dark:data-[state=warning]:border-amber-400/75 data-[state=warning]:shadow-[0_0_0_1px_rgb(245_158_11/0.12)] data-[state=failed]:border-red-500/75 dark:data-[state=failed]:border-red-400/75 data-[state=failed]:shadow-[0_0_0_1px_rgb(239_68_68/0.14)] data-[state=passed]:border-emerald-500/60 dark:data-[state=passed]:border-emerald-400/60 motion-reduce:transition-none"
 
 /** One-tap Fix / Use / Trim control next to a finding. */
 export const fieldFixClass =
-  "inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-amber-500/40 bg-background/80 px-2 text-[11px] font-medium text-amber-950 outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-100"
+  "inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-amber-500/45 bg-background/85 px-2 text-[11px] font-medium text-amber-950 shadow-[0_1px_2px_rgb(0_0_0/0.05)] outline-none transition-[transform,background-color,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:-translate-y-[0.5px] hover:border-amber-500/70 hover:bg-amber-500/12 active:translate-y-0 active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 dark:text-amber-100 motion-reduce:transition-none motion-reduce:transform-none"
+
+const hazardMotionStyle = `
+@keyframes bollard-rail-draw { from { transform: scaleY(0); opacity: 0.35; } to { transform: scaleY(1); opacity: 1; } }
+@keyframes bollard-notice-enter { from { opacity: 0; transform: translate3d(0, 4px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes bollard-icon-pop { 0% { opacity: 0.4; transform: scale(0.76); } 65% { opacity: 1; transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  [data-correction-rail], [data-hazard-status], [data-field-notice], [data-hazard-icon] { animation: none !important; }
+}
+`
+
+let hazardStylesInjected = false
+function HazardMotionStyles() {
+  if (typeof window !== "undefined") hazardStylesInjected = true
+  void hazardStylesInjected
+  return <style data-bollard-hazard-motion="">{hazardMotionStyle}</style>
+}
 
 /** Solid correction rail — the one mark these fields share. Text still carries the meaning. */
 function CorrectionRail({ state }: { state: FieldValidationState }) {
@@ -33,8 +49,13 @@ function CorrectionRail({ state }: { state: FieldValidationState }) {
   return (
     <span
       aria-hidden
+      data-correction-rail={state}
+      style={{
+        transformOrigin: "top center",
+        animation: "bollard-rail-draw 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both",
+      }}
       className={cn(
-        "mt-0.5 w-0.5 shrink-0 self-stretch rounded-full",
+        "mt-0.5 w-0.5 shrink-0 self-stretch rounded-full transition-colors duration-200",
         state === "failed" && "bg-red-600 dark:bg-red-400",
         state === "warning" && "bg-amber-500 dark:bg-amber-400",
         state === "passed" && "bg-emerald-600 dark:bg-emerald-400",
@@ -71,16 +92,24 @@ export function FieldHazardStatus({
       data-hazard-status={state}
       data-summary={summaryRef ? "" : undefined}
       tabIndex={summaryRef ? -1 : undefined}
+      style={{ animation: "bollard-notice-enter 200ms cubic-bezier(0.16, 1, 0.3, 1) both" }}
       className={cn(
-        "relative flex items-stretch gap-3 rounded-lg bg-muted/40 px-3 py-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "relative flex items-stretch gap-3 rounded-lg bg-muted/40 px-3 py-2.5 outline-none transition-[background-color,box-shadow] duration-200 focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
+        state === "warning" && "bg-amber-500/[0.06] dark:bg-amber-400/[0.07]",
+        state === "failed" && "bg-red-500/[0.06] dark:bg-red-400/[0.07]",
+        state === "passed" && "bg-emerald-500/[0.06] dark:bg-emerald-400/[0.07]",
         className,
       )}
     >
-      <CorrectionRail state={state} />
+      <HazardMotionStyles />
+      <CorrectionRail key={state} state={state} />
       <Icon
+        key={state}
         aria-hidden
+        data-hazard-icon=""
+        style={state === "checking" ? undefined : { animation: "bollard-icon-pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both" }}
         className={cn(
-          "mt-0.5 size-4 shrink-0",
+          "mt-0.5 size-4 shrink-0 transition-colors duration-200",
           state === "checking" && "animate-spin text-muted-foreground motion-reduce:animate-none",
           state === "passed" && "text-emerald-600 dark:text-emerald-400",
           state === "warning" && "text-amber-600 dark:text-amber-400",
@@ -128,16 +157,24 @@ export function FieldNotice({
   return (
     <div
       data-field-notice={state}
+      style={{ animation: "bollard-notice-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both" }}
       className={cn(
-        "flex items-start gap-2.5 py-1 text-xs",
+        "flex items-start gap-2.5 py-1 text-xs transition-colors duration-200 motion-reduce:transition-none",
         state === "failed" && "text-red-800 dark:text-red-200",
         state === "warning" && "text-amber-950 dark:text-amber-100",
         state === "passed" && "text-emerald-800 dark:text-emerald-300",
         className,
       )}
     >
-      <CorrectionRail state={state} />
-      <span aria-hidden className="mt-0.5 flex size-3.5 shrink-0 items-center justify-center [&_svg]:size-3.5">
+      <HazardMotionStyles />
+      <CorrectionRail key={state} state={state} />
+      <span
+        key={state}
+        aria-hidden
+        data-hazard-icon=""
+        style={{ animation: "bollard-icon-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1) both" }}
+        className="mt-0.5 flex size-3.5 shrink-0 items-center justify-center [&_svg]:size-3.5"
+      >
         {icon ?? <DefaultIcon />}
       </span>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">

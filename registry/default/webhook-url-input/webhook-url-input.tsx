@@ -218,7 +218,20 @@ return (
       ) : null}
       <div className="flex items-center justify-between gap-2">
         <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
-        <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium", environment === "production" ? "border-red-500/30 text-red-700 dark:text-red-400" : "text-muted-foreground")}>
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium transition-colors duration-200 motion-reduce:transition-none",
+            environment === "production"
+              ? "border-red-500/35 bg-red-500/[0.06] text-red-700 dark:text-red-400"
+              : "bg-muted/40 text-muted-foreground",
+          )}
+        >
+          {environment === "production" && (
+            <span aria-hidden className="relative flex size-1.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500/70 motion-reduce:animate-none" />
+              <span className="relative inline-flex size-1.5 rounded-full bg-red-600 dark:bg-red-400" />
+            </span>
+          )}
           {environmentLabels[environment]}
         </span>
       </div>
@@ -238,12 +251,13 @@ return (
         aria-invalid={worst === "danger" || undefined}
         data-danger={worst === "danger" ? "" : undefined}
         data-warning={worst === "warning" ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
         className={fieldClass}
         {...props}
       />
       <div id={`${inputId}-notes`} aria-live="polite" className="grid gap-0.5 text-xs">
         {diff && (
-          <p className="grid gap-0.5 rounded-md bg-muted/60 px-2 py-1.5 font-mono [overflow-wrap:anywhere]">
+          <p className="grid gap-0.5 rounded-md border border-amber-500/30 bg-muted/60 px-2.5 py-1.5 font-mono transition-[border-color,background-color] duration-150 hover:border-amber-500/50 [overflow-wrap:anywhere] motion-reduce:transition-none">
             <span className="text-muted-foreground">{savedLabel}: {previousValue}</span>
             <span>
               {diff[0]}
@@ -256,7 +270,13 @@ return (
           const tone = tones[n.tone]
           const fixLabel = fixes[n.kind as keyof typeof fixes]
           return (
-            <p key={n.kind} className={cn("flex gap-1.5", tone.text)}>
+            <p
+              key={n.kind}
+              className={cn(
+                "flex gap-1.5 rounded-md px-1 -mx-1 transition-colors duration-150 hover:bg-muted/45 motion-reduce:transition-none",
+                tone.text,
+              )}
+            >
               <span className="flex h-6 shrink-0 items-center"><tone.icon aria-hidden className="size-3.5" /></span>
               <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="min-w-0 py-1 [overflow-wrap:anywhere]">{formatNote(n)}</span>

@@ -3,9 +3,11 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { ArrowRight, Box, CornerDownLeft, FileText, Layers, Search } from "lucide-react"
+import { m, useReducedMotion } from "motion/react"
 
 import { finderFromSearch } from "@/lib/finder"
 import { FLOWS, flowHref, flowShort } from "@/lib/kits"
+import { glideSpring, panelSpring } from "@/lib/motion"
 import { search } from "@/lib/search"
 import { cn } from "@/lib/utils"
 import { useSite } from "./site-shell"
@@ -29,6 +31,7 @@ const ICONS = { component: Box, flow: Layers, page: FileText, action: Search }
 export function CommandPalette({ initialQuery, onClose }: { initialQuery: string; onClose: () => void }) {
   const { items, setFinder } = useSite()
   const router = useRouter()
+  const reduce = useReducedMotion()
   const [query, setQuery] = React.useState(initialQuery)
   const [active, setActive] = React.useState(0)
   const inputRef = React.useRef<HTMLInputElement>(null)
@@ -156,13 +159,25 @@ export function CommandPalette({ initialQuery, onClose }: { initialQuery: string
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center p-3 pt-[10vh] sm:p-6 sm:pt-[14vh]" onKeyDown={onKeyDown}>
-      <div aria-hidden className="absolute inset-0 bg-black/50 backdrop-blur-[2px] motion-safe:animate-[site-fade_120ms_ease-out]" onClick={onClose} />
-      <div
+      <m.div
+        aria-hidden
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.16 }}
+        className="absolute inset-0 bg-black/50 backdrop-blur-[3px]"
+        onClick={onClose}
+      />
+      <m.div
         role="dialog"
         aria-modal="true"
         aria-label="Search components"
         data-command-palette
-        className="relative flex max-h-[min(34rem,78vh)] w-full max-w-[36rem] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-[0_24px_64px_-16px_rgb(0_0_0/0.35)] ring-1 ring-black/[0.03] motion-safe:animate-[site-fade_120ms_ease-out] dark:ring-white/[0.04]"
+        initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.975 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={reduce ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.985 }}
+        transition={panelSpring}
+        className="relative flex max-h-[min(34rem,78vh)] w-full max-w-[36rem] flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-[var(--shadow-panel)]"
       >
         <div className="flex items-center gap-2.5 border-b px-3.5">
           <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -200,15 +215,23 @@ export function CommandPalette({ initialQuery, onClose }: { initialQuery: string
                     onPointerMove={() => i !== active && setActive(i)}
                     onClick={() => go(entry)}
                     className={cn(
-                      "flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm",
-                      selected ? "bg-accent text-accent-foreground" : "text-foreground",
+                      "bollard-press relative flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm",
+                      selected ? "text-accent-foreground" : "text-foreground",
                     )}
                   >
+                    {selected && (
+                      <m.span
+                        layoutId={reduce ? undefined : "palette-active-row"}
+                        transition={glideSpring}
+                        aria-hidden
+                        className="absolute inset-0 -z-10 rounded-lg bg-accent"
+                      />
+                    )}
                     <span
                       aria-hidden
                       className={cn(
-                        "grid size-7 shrink-0 place-items-center rounded-md border bg-background text-muted-foreground",
-                        selected && "border-border-strong text-foreground",
+                        "grid size-7 shrink-0 place-items-center rounded-md border bg-background text-muted-foreground transition-[border-color,color,transform] duration-150",
+                        selected && "scale-105 border-border-strong text-foreground",
                       )}
                     >
                       <Icon className="size-3.5" />
@@ -240,7 +263,7 @@ export function CommandPalette({ initialQuery, onClose }: { initialQuery: string
             {query.trim() ? (fallback ? `${componentCount} closest` : `${total} ${total === 1 ? "result" : "results"}`) : `${total} components`}
           </span>
         </div>
-      </div>
+      </m.div>
     </div>
   )
 }

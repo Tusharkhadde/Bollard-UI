@@ -160,13 +160,14 @@ export function ChecksumInput({
   ))
 
   const uiState = mapFieldState({ warning: !!message, passed: result.status === "valid" })
+  const progressRatio = result.expected ? Math.min(1, clean.length / result.expected) : 0
 
   return (
-    <div data-slot="checksum-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-1.5", className)}>
-      <label htmlFor={inputId} className="w-fit text-sm font-medium">
+    <div data-slot="checksum-input" data-ui-state={uiState} className={cn("group/checksum grid w-full max-w-sm gap-1.5", className)}>
+      <label htmlFor={inputId} className="w-fit text-sm font-medium transition-colors duration-150 group-focus-within/checksum:text-foreground">
         {label}
       </label>
-      <div data-warning={message ? "" : undefined} data-state={uiState === "idle" ? undefined : uiState} className={fieldClass}>
+      <div data-warning={message ? "" : undefined} data-state={uiState === "idle" ? undefined : uiState} className={cn(fieldClass, "relative overflow-hidden")}>
         <input
           ref={inputRef}
           id={inputId}
@@ -189,9 +190,23 @@ export function ChecksumInput({
         />
         {clean && (
           <span aria-hidden className="flex shrink-0 items-center gap-1.5 pr-3 text-xs text-muted-foreground tabular-nums">
-            {kind === "card" && result.label && <span className="font-medium text-foreground/80">{result.label}</span>}
-            {result.expected && kind !== "ifsc" && `${clean.length}/${result.expected}`}
+            {kind === "card" && result.label && <span className="font-medium text-foreground/80 transition-opacity duration-150">{result.label}</span>}
+            {result.expected && kind !== "ifsc" && (
+              <span className={cn("transition-colors duration-150", result.status === "valid" && "font-medium text-emerald-700 dark:text-emerald-400")}>
+                {clean.length}/{result.expected}
+              </span>
+            )}
           </span>
+        )}
+        {result.expected && clean.length > 0 && (
+          <span
+            aria-hidden
+            style={{ transform: `scaleX(${progressRatio})` }}
+            className={cn(
+              "pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left transition-[transform,background-color] duration-200 ease-[cubic-bezier(0.2,0.9,0.3,1)] motion-reduce:transition-none",
+              message ? "bg-amber-500" : result.status === "valid" ? "bg-emerald-500" : "bg-foreground/25",
+            )}
+          />
         )}
       </div>
       {name && <input type="hidden" name={name} value={clean} />}

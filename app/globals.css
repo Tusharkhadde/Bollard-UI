@@ -41,6 +41,25 @@
   --brand-foreground: oklch(0.141 0.005 285.823);
   --surface: oklch(0.985 0.001 286.375);
   --grid-line: oklch(0.141 0.005 285.823 / 6%);
+  /* Motion & tactile instrument tokens */
+  --dur-instant: 90ms;
+  --dur-fast: 150ms;
+  --dur-std: 240ms;
+  --dur-reveal: 380ms;
+  --ease-detent: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Instrument shadows (light) */
+  --shadow-xs: 0 1px 2px oklch(0.141 0.005 285.823 / 5%);
+  --shadow-sm: 0 1px 2px oklch(0.141 0.005 285.823 / 6%), 0 2px 6px -1px oklch(0.141 0.005 285.823 / 5%);
+  --shadow-md: 0 4px 12px -2px oklch(0.141 0.005 285.823 / 8%), 0 1px 3px oklch(0.141 0.005 285.823 / 6%);
+  --shadow-panel: 0 24px 64px -16px oklch(0.141 0.005 285.823 / 28%), 0 0 0 1px oklch(0.141 0.005 285.823 / 5%);
+  /* Semantic safety tokens */
+  --safety-pass: oklch(0.62 0.17 152);
+  --safety-warn: oklch(0.75 0.17 68);
+  --safety-fail: oklch(0.58 0.22 25);
+  /* Spotlight surface tint */
+  --spotlight-color: color-mix(in oklch, var(--brand) 12%, transparent);
 }
 
 .dark {
@@ -67,6 +86,15 @@
   --brand-foreground: oklch(0.141 0.005 285.823);
   --surface: oklch(0.16 0.005 285.9);
   --grid-line: oklch(1 0 0 / 5%);
+  /* Instrument shadows (dark) */
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px -2px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 8px 24px -4px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+  --shadow-panel: 0 28px 72px -18px rgb(0 0 0 / 0.72), 0 0 0 1px rgb(255 255 255 / 0.07);
+  --safety-pass: oklch(0.72 0.16 155);
+  --safety-warn: oklch(0.8 0.16 74);
+  --safety-fail: oklch(0.7 0.19 22);
+  --spotlight-color: color-mix(in oklch, var(--brand) 18%, transparent);
 }
 
 /* Repeat the light set after .dark so `.light` also wins when an element carries both classes. */
@@ -94,6 +122,25 @@
   --brand: oklch(0.585 0.2 277);
   --surface: oklch(0.985 0.001 286.375);
   --grid-line: oklch(0.141 0.005 285.823 / 6%);
+  /* Motion & tactile instrument tokens */
+  --dur-instant: 90ms;
+  --dur-fast: 150ms;
+  --dur-std: 240ms;
+  --dur-reveal: 380ms;
+  --ease-detent: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Instrument shadows (light) */
+  --shadow-xs: 0 1px 2px oklch(0.141 0.005 285.823 / 5%);
+  --shadow-sm: 0 1px 2px oklch(0.141 0.005 285.823 / 6%), 0 2px 6px -1px oklch(0.141 0.005 285.823 / 5%);
+  --shadow-md: 0 4px 12px -2px oklch(0.141 0.005 285.823 / 8%), 0 1px 3px oklch(0.141 0.005 285.823 / 6%);
+  --shadow-panel: 0 24px 64px -16px oklch(0.141 0.005 285.823 / 28%), 0 0 0 1px oklch(0.141 0.005 285.823 / 5%);
+  /* Semantic safety tokens */
+  --safety-pass: oklch(0.62 0.17 152);
+  --safety-warn: oklch(0.75 0.17 68);
+  --safety-fail: oklch(0.58 0.22 25);
+  /* Spotlight surface tint */
+  --spotlight-color: color-mix(in oklch, var(--brand) 12%, transparent);
 }
 
 :root[data-accent="amber"] { --brand: oklch(0.769 0.188 70); --ring: oklch(0.769 0.188 70); }
@@ -323,3 +370,142 @@ html {
   .showcase-scroll { scroll-snap-type: x mandatory; }
 }
 @keyframes marquee { to { transform: translateX(-50%); } }
+
+/* --- Machined safety-instrument interaction primitives (GPU transform/opacity only) --- */
+
+@keyframes bollard-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes bollard-shimmer {
+  0% { transform: translate3d(-100%, 0, 0); }
+  100% { transform: translate3d(100%, 0, 0); }
+}
+
+@keyframes bollard-border-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes bollard-badge-pop {
+  0% { transform: scale(0.88); opacity: 0.4; }
+  65% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Tactile mechanical detent press for interactive buttons & chips. */
+.bollard-press {
+  transition:
+    transform var(--dur-instant) var(--ease-detent),
+    color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
+}
+.bollard-press:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translate3d(0, 0.5px, 0) scale(0.975);
+}
+
+/* Cursor-following radial spotlight (pointer-fine hover devices only). */
+.bollard-spotlight {
+  position: relative;
+  overflow: hidden;
+}
+@media (hover: hover) and (pointer: fine) {
+  .bollard-spotlight::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      280px circle at var(--mx, 50%) var(--my, 50%),
+      var(--spotlight-color),
+      transparent 70%
+    );
+    transition: opacity var(--dur-std) var(--ease-out-expo);
+    z-index: 0;
+  }
+  .bollard-spotlight:hover::before {
+    opacity: 1;
+  }
+}
+
+/* Skeleton shimmer sweep using GPU transform. */
+.bollard-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.bollard-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklch, var(--foreground) 7%, transparent),
+    transparent
+  );
+  animation: bollard-shimmer 1.4s var(--ease-out-expo) infinite;
+}
+
+.bollard-pop {
+  animation: bollard-badge-pop var(--dur-std) var(--ease-spring) both;
+}
+
+/* Subtle animated corner sheen for high-focus instrument panels. */
+.bollard-border-glow {
+  position: relative;
+}
+.bollard-border-glow::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: radial-gradient(
+    240px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in oklch, var(--brand) 55%, transparent),
+    transparent 60%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity var(--dur-std) var(--ease-out-expo);
+}
+@media (hover: hover) and (pointer: fine) {
+  .bollard-border-glow:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Touch alternative feedback on mobile where hover is absent. */
+@media (hover: none) {
+  .bollard-press:active:not(:disabled) {
+    transform: scale(0.965);
+    filter: brightness(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bollard-press,
+  .bollard-press:active,
+  .bollard-shimmer::after,
+  .bollard-pop,
+  .bollard-spotlight::before,
+  .bollard-border-glow::after {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

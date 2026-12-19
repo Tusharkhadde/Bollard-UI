@@ -160,14 +160,18 @@ export function ChargeSummary({
     ? t.trialSentence(money.format(0), formatDate(trialEnd), money.format(first.total), sameAfter ? null : money.format(renewal.total), period)
     : t.sentence(money.format(payToday), money.format(renewal.total), period, formatDate(renewalDate))
 
-  const row = "flex items-baseline justify-between gap-4 [&>dd]:shrink-0 [&>dd]:whitespace-nowrap"
+  const row = "flex items-baseline justify-between gap-4 rounded-md px-1.5 -mx-1.5 py-0.5 transition-colors duration-150 hover:bg-muted/55 motion-reduce:transition-none [&>dd]:shrink-0 [&>dd]:whitespace-nowrap"
 
   const uiState = mapFieldState({ warning: priceRises, passed: !priceRises })
   return (
     <section
       aria-label={t.region}
       data-slot="charge-summary" data-ui-state={uiState}
-      className={cn("w-full max-w-sm space-y-4 rounded-xl border bg-card p-5 text-sm text-card-foreground", className)}
+      className={cn(
+        "group/charge w-full max-w-sm space-y-4 rounded-xl border bg-card p-5 text-sm text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-[border-color,box-shadow] duration-200 hover:border-foreground/20 hover:shadow-[0_12px_30px_-18px_rgb(0_0_0/0.22)] motion-reduce:transition-none",
+        priceRises && "border-amber-500/45 dark:border-amber-400/40",
+        className,
+      )}
       {...props}
     >
       <div data-slot="charge-summary-radius" className="grid gap-1.5">
@@ -181,7 +185,7 @@ export function ChargeSummary({
       </div>
       <div>
         <p className="text-muted-foreground">{todayLabel}</p>
-        <p className="text-3xl font-semibold tabular-nums">{money.format(payToday)}</p>
+        <p key={payToday} className="text-3xl font-semibold tracking-tight tabular-nums transition-transform duration-200 ease-[cubic-bezier(0.2,0.9,0.3,1)] group-hover/charge:translate-x-0.5 motion-reduce:transform-none">{money.format(payToday)}</p>
         {trialEnd && <p className="mt-1 text-muted-foreground">{t.cancelBefore(formatDate(trialEnd))}</p>}
       </div>
 
@@ -212,13 +216,13 @@ export function ChargeSummary({
       </dl>
 
       {priceRises && (
-        <p className="flex gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-50">
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <p className="flex gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-amber-950 transition-[transform,box-shadow] duration-200 hover:shadow-[0_4px_14px_-8px_rgb(245_158_11/0.45)] dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-50 motion-reduce:transition-none">
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <span>{t.priceRises(money.format(renewal.total), money.format(renewal.total - first.total))}</span>
         </p>
       )}
 
-      <p className="flex gap-2 rounded-lg bg-muted/60 p-2.5">
+      <p className="flex gap-2 rounded-lg bg-muted/60 p-2.5 transition-colors duration-150 hover:bg-muted/85 motion-reduce:transition-none">
         <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <span>{sentence}</span>
       </p>

@@ -50,13 +50,22 @@ export function CopyButton({
       onClick={copy}
       aria-label={label}
       title={label}
+      data-copy-state={state}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-md border bg-background text-xs font-medium text-muted-foreground outline-none transition-colors hover:border-border-strong hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "bollard-press inline-flex items-center justify-center gap-1.5 rounded-md border bg-background text-xs font-medium text-muted-foreground outline-none hover:border-border-strong hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        state === "copied" && "border-emerald-500/45 bg-emerald-500/10 text-emerald-700 hover:border-emerald-500/60 hover:bg-emerald-500/15 hover:text-emerald-800 dark:text-emerald-300 dark:hover:text-emerald-200",
+        state === "failed" && "border-amber-500/50 bg-amber-500/10 text-amber-900 dark:text-amber-200",
         className,
       )}
     >
-      {state === "copied" ? <Check aria-hidden className="size-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy aria-hidden className="size-3.5" />}
-      {children && <span>{state === "copied" ? "Copied" : state === "failed" ? "Press ⌘C" : children}</span>}
+      <span
+        key={state}
+        aria-hidden
+        className={cn("inline-flex size-3.5 items-center justify-center", state === "copied" && "bollard-pop")}
+      >
+        {state === "copied" ? <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="size-3.5" />}
+      </span>
+      {children && <span className="transition-opacity duration-150">{state === "copied" ? "Copied" : state === "failed" ? "Press ⌘C" : children}</span>}
       <span className="sr-only" aria-live="polite">
         {state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : ""}
       </span>

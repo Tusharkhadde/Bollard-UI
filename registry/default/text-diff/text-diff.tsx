@@ -210,8 +210,8 @@ export interface TextDiffProps extends React.ComponentProps<"div"> {
 const fill = (template: string, count: number) => template.replace("{count}", String(count))
 
 const styles = {
-  insert: "rounded-sm bg-emerald-500/15 text-emerald-800 no-underline dark:text-emerald-300",
-  delete: "rounded-sm bg-red-500/15 text-red-800 line-through decoration-red-500/60 dark:text-red-300",
+  insert: "rounded-sm bg-emerald-500/15 px-0.5 text-emerald-800 no-underline transition-colors duration-150 hover:bg-emerald-500/25 dark:text-emerald-300 dark:hover:bg-emerald-500/25",
+  delete: "rounded-sm bg-red-500/15 px-0.5 text-red-800 line-through decoration-red-500/60 transition-colors duration-150 hover:bg-red-500/25 dark:text-red-300 dark:hover:bg-red-500/25",
   invisible: "px-0.5 font-mono ring-1 ring-current/40",
 }
 
@@ -259,22 +259,22 @@ export function TextDiff({
   const paragraph = "px-4 py-3 leading-relaxed break-words whitespace-pre-wrap"
 
   return (
-    <div data-slot="text-diff" data-ui-state={mapFieldState({ warning: summary.numbers.length > 0 || summary.invisible > 0, passed: !identical && summary.numbers.length === 0 && summary.invisible === 0 })} className={cn("rounded-lg border bg-card text-sm text-card-foreground", className)} {...props}>
+    <div data-slot="text-diff" data-ui-state={mapFieldState({ warning: summary.numbers.length > 0 || summary.invisible > 0, passed: !identical && summary.numbers.length === 0 && summary.invisible === 0 })} className={cn("overflow-hidden rounded-lg border bg-card text-sm text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.03)] transition-[border-color,box-shadow] duration-200 hover:border-foreground/20 hover:shadow-[0_10px_28px_-18px_rgb(0_0_0/0.2)] motion-reduce:transition-none", className)} {...props}>
       {showStats && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-4 py-2 text-xs font-medium">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b bg-muted/25 px-4 py-2 text-xs font-medium">
           {identical ? (
             <span className="text-muted-foreground">{identicalText}</span>
           ) : (
             <>
-              <span className="text-emerald-700 dark:text-emerald-400">{fill(addedText, summary.added)}</span>
-              <span className="text-red-700 dark:text-red-400">{fill(removedText, summary.removed)}</span>
+              <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 tabular-nums text-emerald-700 dark:text-emerald-400">{fill(addedText, summary.added)}</span>
+              <span className="rounded bg-red-500/10 px-1.5 py-0.5 tabular-nums text-red-700 dark:text-red-400">{fill(removedText, summary.removed)}</span>
             </>
           )}
           {summary.numbers.length > 0 && (
             <BlastRadiusChip tone="warning" label={`${numbersText(summary.numbers.length)} ${summary.numbers.map((change) => `${change.from} → ${change.to}`).join(", ")}`} />
           )}
           {summary.invisible > 0 && (
-            <span className="inline-flex flex-wrap items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
+            <span className="inline-flex flex-wrap items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-amber-900 transition-colors hover:bg-amber-200/80 dark:bg-amber-500/15 dark:text-amber-200 dark:hover:bg-amber-500/25">
               <EyeOff aria-hidden className="size-3" />
               {invisibleText(summary.invisible)}
             </span>

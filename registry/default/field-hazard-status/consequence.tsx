@@ -22,7 +22,7 @@ export function BlastRadiusChip({
     <span
       data-blast-radius={tone}
       className={cn(
-        "inline-flex max-w-full items-center truncate rounded-md border px-2 py-0.5 text-[11px] font-medium",
+        "inline-flex max-w-full items-center truncate rounded-md border px-2 py-0.5 text-[11px] font-medium transition-[transform,background-color,border-color,color] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:scale-[1.03] motion-reduce:transition-none motion-reduce:transform-none",
         tone === "warning" && "border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100",
         tone === "failed" && "border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200",
         tone === "passed" && "border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
@@ -77,11 +77,11 @@ export function RadiusDiff({
 }) {
   return (
     <div data-radius-diff="" className={cn("grid gap-2 sm:grid-cols-2", className)}>
-      <div className="min-w-0 rounded-md bg-muted/40 px-2.5 py-2">
+      <div className="min-w-0 rounded-md border border-transparent bg-muted/40 px-2.5 py-2 transition-[border-color,background-color,transform] duration-150 ease-out hover:border-border hover:bg-muted/65 motion-reduce:transition-none">
         <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{leftLabel}</p>
         <div className="mt-1 text-xs text-foreground [overflow-wrap:anywhere]">{left}</div>
       </div>
-      <div className="min-w-0 rounded-md bg-muted/40 px-2.5 py-2">
+      <div className="min-w-0 rounded-md border border-transparent bg-muted/40 px-2.5 py-2 transition-[border-color,background-color,transform] duration-150 ease-out hover:border-border hover:bg-muted/65 motion-reduce:transition-none">
         <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{rightLabel}</p>
         <div className="mt-1 text-xs text-foreground [overflow-wrap:anywhere]">{right}</div>
       </div>
@@ -109,12 +109,12 @@ export function IrreversibilityMeter({
       <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamped * 100)} aria-label={label}>
         <div
           className={cn(
-            "h-full rounded-full",
+            "h-full w-full origin-left rounded-full transition-[transform,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
             clamped < 0.34 && "bg-emerald-500",
             clamped >= 0.34 && clamped < 0.67 && "bg-amber-500",
             clamped >= 0.67 && "bg-red-500",
           )}
-          style={{ width: `${clamped * 100}%` }}
+          style={{ transform: `scaleX(${clamped})` }}
         />
       </div>
     </div>

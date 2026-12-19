@@ -117,12 +117,22 @@ export function ChangeReadout({
   const deltaText = signed(change.delta, magnitude(Math.abs(change.delta)))
 
   return (
-    <span data-slot="change-readout" data-direction={change.direction} data-tone={tone} data-ui-state={mapFieldState({ warning: tone === "bad", passed: tone === "good" || change.direction === "same" })} className={cn("inline-flex flex-wrap items-baseline gap-x-1.5 text-sm tabular-nums", className)} {...props}>
+    <span
+      data-slot="change-readout"
+      data-direction={change.direction}
+      data-tone={tone}
+      data-ui-state={mapFieldState({ warning: tone === "bad", passed: tone === "good" || change.direction === "same" })}
+      className={cn(
+        "group/readout inline-flex flex-wrap items-baseline gap-x-1.5 rounded-md px-1 -mx-1 py-0.5 text-sm tabular-nums transition-[background-color,box-shadow] duration-150 hover:bg-muted/60 motion-reduce:transition-none",
+        className,
+      )}
+      {...props}
+    >
       <span className="inline-flex items-baseline gap-x-1.5 whitespace-nowrap">
-        <span className="text-muted-foreground">{value(from)}</span>
-        <span aria-hidden className="text-muted-foreground">→</span>
+        <span className="text-muted-foreground transition-colors duration-150 group-hover/readout:text-foreground/80">{value(from)}</span>
+        <span aria-hidden className="inline-block text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.2,0.9,0.3,1)] group-hover/readout:translate-x-0.5 motion-reduce:transform-none">→</span>
         <span className="sr-only">{toLabel}</span>
-        <span className="font-medium">{value(to)}</span>
+        <span key={`${from}-${to}`} className="font-medium transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]">{value(to)}</span>
         <BlastRadiusChip tone={tone === "bad" ? "failed" : tone === "good" ? "passed" : "neutral"} label={change.direction === "same" ? noChangeText : deltaText} />
         <span aria-hidden className="text-muted-foreground">·</span>
       </span>
@@ -131,7 +141,13 @@ export function ChangeReadout({
       ) : (
         <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
           <span className={cn("inline-flex items-baseline gap-1 font-medium whitespace-nowrap", tones[tone])}>
-            <Icon aria-hidden className="size-3.5 self-center" />
+            <Icon
+              aria-hidden
+              className={cn(
+                "size-3.5 self-center transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transform-none",
+                change.direction === "up" ? "group-hover/readout:-translate-y-0.5 group-hover/readout:translate-x-0.5" : "group-hover/readout:translate-y-0.5 group-hover/readout:translate-x-0.5",
+              )}
+            />
             {kind === "percent" ? (
               <abbr title={pointsHint} className="no-underline">
                 {deltaText} {pointsLabel}

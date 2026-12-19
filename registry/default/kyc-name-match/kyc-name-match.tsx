@@ -167,12 +167,12 @@ export function KycNameMatch({ value, defaultValue, onValueChange, records, wrap
       </div>
 
       {docs.length > 0 && (
-        <ul className="divide-y rounded-lg border bg-card text-sm">
+        <ul className="divide-y overflow-hidden rounded-lg border bg-card text-sm shadow-[0_1px_2px_rgb(0_0_0/0.03)] transition-[border-color,box-shadow] duration-200 hover:border-foreground/20 motion-reduce:transition-none">
           {results.map(({ doc, cmp }) => {
             const show = typed ? cmp.level : "exact"
             const rowState = show === "exact" ? "passed" : show === "different" ? "failed" : "warning"
             return (
-              <li key={doc.id} data-match={typed ? show : undefined} className="space-y-1.5 p-3">
+              <li key={doc.id} data-match={typed ? show : undefined} className="space-y-1.5 p-3 transition-colors duration-150 hover:bg-muted/35 motion-reduce:transition-none">
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><IdCard aria-hidden className="size-3.5 shrink-0" />{doc.label}</span>
                   {typed && <BlastRadiusChip label={t.levels[show]} tone={rowState} />}
@@ -186,8 +186,8 @@ export function KycNameMatch({ value, defaultValue, onValueChange, records, wrap
                         <span
                           data-differs={differs || undefined}
                           className={cn(
-                            "inline-block rounded-md border border-transparent px-1.5 leading-6",
-                            differs ? (show === "different" ? "border-red-500/40 bg-red-500/10" : "border-amber-500/40 bg-amber-500/15") : "bg-muted/50",
+                            "inline-block rounded-md border border-transparent px-1.5 leading-6 transition-[transform,background-color,border-color] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:scale-[1.03] motion-reduce:transition-none motion-reduce:transform-none",
+                            differs ? (show === "different" ? "border-red-500/45 bg-red-500/12" : "border-amber-500/45 bg-amber-500/15") : "bg-muted/50",
                           )}
                         >
                           {word}
