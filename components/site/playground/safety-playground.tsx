@@ -30,6 +30,10 @@ export function SafetyPlayground() {
   const [secret, setSecret] = React.useState("")
   const [handle, setHandle] = React.useState("paypal-team")
   const record = () => setCaught((n) => n + 1)
+  const addExtraZero = () => {
+    setAmount(100000)
+    record()
+  }
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -51,6 +55,7 @@ export function SafetyPlayground() {
           >
             {caught}
           </m.span>
+          {" "}
           <span>mistakes caught</span>
         </output>
       </header>
@@ -62,7 +67,19 @@ export function SafetyPlayground() {
         >
           <div className="relative z-10 flex items-center justify-between gap-3">
             <h2 className="font-medium">Transfer Money</h2>
-            <button type="button" onClick={() => { setAmount(100000); record() }} className={chaos}>Add extra 0</button>
+            <button
+              type="button"
+              onClick={addExtraZero}
+              onKeyDown={(event) => {
+                if (event.key === " " || event.key === "Spacebar") {
+                  event.preventDefault()
+                  addExtraZero()
+                }
+              }}
+              className={chaos}
+            >
+              Add extra 0
+            </button>
           </div>
           <form className="relative z-10 mt-5 grid gap-3" onSubmit={(event) => event.preventDefault()}>
             <AmountInput label="Amount (₹)" value={amount} onValueChange={(value) => setAmount(value)} typical={10000} />

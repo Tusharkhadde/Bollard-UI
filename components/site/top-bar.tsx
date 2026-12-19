@@ -26,6 +26,8 @@ const navLink =
  */
 export function TopBar({ env, githubBadge }: { env?: string; githubBadge?: React.ReactNode }) {
   const [condensed, setCondensed] = React.useState(false)
+  const [progressReady, setProgressReady] = React.useState(false)
+  React.useEffect(() => setProgressReady(true), [])
   React.useEffect(() => {
     const update = () => setCondensed(window.scrollY > 24)
     update()
@@ -132,7 +134,7 @@ export function TopBar({ env, githubBadge }: { env?: string; githubBadge?: React
           <AccentMenu />
         </div>
       </div>
-      {!reduce && (
+      {progressReady && !reduce && (
         <m.div
           aria-hidden
           data-scroll-progress=""

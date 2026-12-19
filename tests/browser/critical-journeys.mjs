@@ -33,7 +33,7 @@ try {
   await page.getByText("1 mistakes caught").waitFor()
   await page.getByLabel("Amount (₹)").waitFor()
   assert.match(await page.getByLabel("Amount (₹)").inputValue(), /1,00,000/)
-  await page.getByText(/Extra zero\?/).waitFor()
+  await page.getByRole("heading", { name: "Transfer Money" }).locator("xpath=ancestor::section").getByText(/Extra zero\?/).waitFor()
   await page.goto(`${base}/components`)
   const packCheckbox = page.getByRole("checkbox", { name: "Add Amount Input to custom pack" }).first()
   await packCheckbox.focus()
