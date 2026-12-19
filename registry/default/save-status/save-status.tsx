@@ -3,17 +3,10 @@
 // Bollard UI — save-status · MIT licence · https://bollard-ui.vercel.app/components/save-status
 
 import * as React from "react"
-import { Check, CircleAlert, CloudOff, LoaderCircle, RotateCw } from "lucide-react"
+import { CircleAlert, CloudOff, RotateCw } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
-  fieldControlClass,
-  fieldFixClass,
-  mapFieldState,
-} from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type AutosaveStatus = "idle" | "saving" | "saved" | "offline" | "error"
 
@@ -182,18 +175,74 @@ export interface SaveStatusProps extends Omit<React.HTMLAttributes<HTMLDivElemen
   retryLabel?: string
 }
 
-const tone = {
-  idle: "text-muted-foreground",
-  saving: "text-muted-foreground",
-  saved: "text-muted-foreground",
-  offline: "text-amber-700 dark:text-amber-400",
-  error: "text-red-700 dark:text-red-400",
-} as const
+const SAVE_KEYFRAMES = `
+@keyframes bollard-save-check { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
+@keyframes bollard-save-slide { from { opacity: 0; transform: translate3d(0, 5px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes bollard-save-nudge { 0%, 100% { transform: translate3d(0, 0, 0); } 25% { transform: translate3d(-3px, 0, 0); } 55% { transform: translate3d(3px, 0, 0); } 80% { transform: translate3d(-1.5px, 0, 0); } }
+@keyframes bollard-save-bud { from { opacity: 0; transform: translate3d(-6px, 0, 0) scale(0.92); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes bollard-save-arc { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-save-check] { stroke-dasharray: 20; animation: bollard-save-check 280ms cubic-bezier(.16,1,.3,1) both; }
+  [data-save-slide] { animation: bollard-save-slide 180ms cubic-bezier(.16,1,.3,1) both; }
+  [data-save-nudge] { animation: bollard-save-nudge 280ms ease-out both; }
+  [data-save-bud] { animation: bollard-save-bud 220ms cubic-bezier(.34,1.56,.64,1) both; }
+  [data-save-arc] { transform-origin: center; animation: bollard-save-arc 750ms linear infinite; }
+}
+`
+
+const pillTone: Record<AutosaveStatus, string> = {
+  idle: "border-border/60 bg-muted/30 text-muted-foreground",
+  saving: "border-border bg-background/80 text-muted-foreground",
+  saved: "border-emerald-500/25 bg-emerald-500/[0.06] text-foreground/85 dark:border-emerald-400/25 dark:bg-emerald-400/[0.08]",
+  offline: "border-amber-500/30 bg-amber-500/[0.07] text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/[0.09] dark:text-amber-300",
+  error: "border-red-500/30 bg-red-500/[0.07] text-red-700 dark:border-red-400/30 dark:bg-red-400/[0.09] dark:text-red-300",
+}
+
+function StatusGlyph({ status }: { status: AutosaveStatus }) {
+  return (
+    <span aria-hidden className="inline-flex size-3.5 shrink-0 items-center justify-center">
+      {status === "idle" && (
+        <span className="size-1.5 rounded-full bg-muted-foreground/45" />
+      )}
+      {status === "saving" && (
+        <svg viewBox="0 0 14 14" fill="none" className="size-3.5" data-save-arc>
+          <circle cx="7" cy="7" r="5" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1.6" />
+          <path
+            d="M7 2a5 5 0 0 1 4.82 3.68"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </svg>
+      )}
+      {status === "saved" && (
+        <svg
+          key="saved-check"
+          viewBox="0 0 14 14"
+          fill="none"
+          className="size-3.5 text-emerald-600 dark:text-emerald-400"
+        >
+          <path
+            data-save-check
+            d="M2.75 7.25 5.6 10.1 11.25 4.25"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
+      {status === "offline" && <CloudOff className="size-3.5" strokeWidth={1.75} />}
+      {status === "error" && <CircleAlert className="size-3.5" strokeWidth={1.75} />}
+    </span>
+  )
+}
 
 /**
- * An honest autosave indicator. It ages its own "Saved · 2 min ago", tells
- * the truth when offline, and turns failures into a visible Retry instead of
- * a silent spinner, so nobody closes a tab believing work was saved.
+ * An honest autosave indicator. It ages its own "Saved · 2 min ago", pauses
+ * ticking while the tab is hidden, tells the truth when offline, and turns
+ * failures into a visible Retry instead of a silent spinner, so nobody closes
+ * a tab believing work was saved.
  */
 export function SaveStatus({
   status,
@@ -214,44 +263,58 @@ export function SaveStatus({
   React.useEffect(() => {
     setNow(Date.now())
     if (status !== "saved") return
-    const id = setInterval(() => setNow(Date.now()), 15_000)
-    return () => clearInterval(id)
+    let id: ReturnType<typeof setInterval> | undefined
+    const start = () => {
+      if (id !== undefined) return
+      id = setInterval(() => setNow(Date.now()), 15_000)
+    }
+    const stop = () => {
+      if (id === undefined) return
+      clearInterval(id)
+      id = undefined
+    }
+    const onVisibility = () => {
+      if (document.hidden) stop()
+      else {
+        setNow(Date.now())
+        start()
+      }
+    }
+    if (!document.hidden) start()
+    document.addEventListener("visibilitychange", onVisibility)
+    return () => {
+      stop()
+      document.removeEventListener("visibilitychange", onVisibility)
+    }
   }, [status, savedAt])
 
+  const age = status === "saved" && savedAt && now ? formatSavedAgo(savedAt, now) : undefined
   const text = {
     idle: idleLabel,
     saving: savingLabel,
-    saved: savedAt && now ? `${savedLabel} · ${formatSavedAgo(savedAt, now)}` : savedLabel,
+    saved: age ? `${savedLabel} · ${age}` : savedLabel,
     offline: offlineLabel,
     error: error ? `${errorLabel}: ${error}` : errorLabel,
   }[status]
-  const Icon = { idle: null, saving: LoaderCircle, saved: Check, offline: CloudOff, error: CircleAlert }[status]
   // Announce outcomes only: not every "Saving…" and not the ticking age.
   const announcement = status === "saved" ? savedLabel : status === "offline" ? offlineLabel : ""
 
-    const uiState = mapFieldState({ pending: status === "saving", failed: status === "error", warning: status === "offline", passed: status === "saved" })
-return (
+  const uiState = mapFieldState({
+    pending: status === "saving",
+    failed: status === "error",
+    warning: status === "offline",
+    passed: status === "saved",
+  })
+
+  return (
     <div
-      data-ui-state={uiState} data-slot="save-status"
+      data-ui-state={uiState}
+      data-slot="save-status"
       data-state={status}
-      className={cn("inline-flex min-w-0 flex-wrap items-center gap-2 text-sm", className)}
+      className={cn("inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5", className)}
       {...props}
     >
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
+      <style href="bollard-save-status" precedence="default">{SAVE_KEYFRAMES}</style>
       <span className="sr-only" aria-live="polite">
         {announcement}
       </span>
@@ -259,29 +322,37 @@ return (
         {status === "error" ? text : ""}
       </span>
       <span
+        data-save-nudge={status === "error" ? "" : undefined}
         aria-hidden={status === "error" || undefined}
         title={status === "saved" && savedAt && now ? new Date(savedAt).toLocaleString() : undefined}
-        className={cn("inline-flex min-w-0 items-start gap-1.5", tone[status])}
-      >
-        {Icon && (
-          <Icon
-            aria-hidden
-            className={cn(
-              "mt-0.5 size-4 shrink-0",
-              status === "saving" && "animate-spin",
-              status === "saved" && "text-emerald-600 dark:text-emerald-400"
-            )}
-          />
+        className={cn(
+          "inline-flex min-h-7 max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium leading-tight tabular-nums transition-[background-color,border-color,color] duration-200 motion-reduce:transition-none",
+          pillTone[status]
         )}
-        <span>{text}</span>
+      >
+        <StatusGlyph status={status} />
+        <span key={status} data-save-slide className="min-w-0 break-words">
+          {status === "saved" && age ? (
+            <>
+              <span>{savedLabel}</span>
+              <span className="text-muted-foreground font-normal"> · {age}</span>
+            </>
+          ) : (
+            text
+          )}
+        </span>
       </span>
       {status === "error" && onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border bg-background px-3 text-sm font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          data-save-bud
+          className="group/retry inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-foreground px-2.5 text-xs font-medium text-background outline-none transition-[transform,opacity,background-color] duration-150 hover:opacity-90 active:scale-[0.95] focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none"
         >
-          <RotateCw aria-hidden className="size-4" />
+          <RotateCw
+            aria-hidden
+            className="size-3 transition-transform duration-300 group-hover/retry:rotate-180 motion-reduce:transition-none"
+          />
           {retryLabel}
         </button>
       )}
