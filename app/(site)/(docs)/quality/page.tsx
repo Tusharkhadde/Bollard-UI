@@ -3,8 +3,9 @@ import Link from "next/link"
 
 import { DocPage, DocSection, Prose, inlineCode, proseLink } from "@/components/site/doc-page"
 import { catalog, readProps } from "@/lib/catalog"
+import { ESSENTIALS } from "@/lib/kits"
 import { readRepoFile } from "@/lib/markdown"
-import { links } from "@/lib/site"
+import { REPO_PUBLIC, REPO_URL, links } from "@/lib/site"
 
 const description = "What Bollard UI is built against, which checks run on every change, and what isn't verified yet. Only facts we can back up."
 
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
 const sections = [
   { id: "versions", label: "Built against" },
   { id: "checks", label: "Checks on every change" },
+  { id: "tiers", label: "Catalog tiers & primitives" },
   { id: "review", label: "Review" },
   { id: "docs", label: "Documentation coverage" },
   { id: "not-yet", label: "Not verified yet" },
@@ -60,6 +62,9 @@ export default function QualityPage() {
     { label: "Rules with a verified date and source", n: count((i) => i.rules?.verified) },
   ]
   const rulesUnverified = count((i) => i.rules && !i.rules.verified)
+  const rulesVerified = count((i) => i.rules?.verified)
+  const essentialCount = catalog.filter((item) => item.essential || ESSENTIALS.includes(item.name)).length
+  const zeroDepCount = catalog.filter((item) => item.dependencies.length === 0).length
 
   return (
     <DocPage
@@ -119,7 +124,17 @@ export default function QualityPage() {
                 </li>
                 <li>builds the docs site and runs browser journeys for a keyboard guard interaction, theme switch and narrow viewport.</li>
               </ol>
-              <p>The repository is private for now, so CI results aren&apos;t public.</p>
+              {REPO_PUBLIC ? (
+                <p>
+                  The repository is public under the MIT license, and CI runs are visible in{" "}
+                  <a className={proseLink} href={`${REPO_URL}/actions`}>
+                    GitHub Actions
+                  </a>
+                  .
+                </p>
+              ) : (
+                <p>The repository is private for now, so CI results aren&apos;t public.</p>
+              )}
               <p>
                 These are repository-level checks, not a claim that every component has its own passing test. The consumer smoke covers one generated component and its helper targets; the browser check covers a few critical journeys only. Documentation counts below describe what is written, not behavior coverage.
               </p>
@@ -127,6 +142,33 @@ export default function QualityPage() {
           ) : (
             <p>Each change is type-checked and the registry is rebuilt before release.</p>
           )}
+        </Prose>
+      </DocSection>
+
+      <DocSection id="tiers" title="Catalog tiers & primitives">
+        <Prose>
+          <p>
+            Every component in Bollard UI is 100% free and MIT licensed. Because maintaining {total} components equally takes time, we publish our current focus openly:
+          </p>
+          <ul>
+            <li>
+              <strong>Tier 1 — Essential guards ({essentialCount} components):</strong> prioritized for docs, integration guides (React Hook Form, TanStack Form, Zod), and browser smoke tests.
+            </li>
+            <li>
+              <strong>Tier 2 — Specialized catalog ({total - essentialCount} components):</strong> focused domain guards (India KYC/payments, DevTools, AI agent safety, scheduling) reviewed in batches.
+            </li>
+            <li>
+              <strong>Zero-dependency footprint:</strong> {zeroDepCount} of {total} components declare no extra runtime npm dependencies beyond React and Tailwind CSS v4.
+            </li>
+            <li>
+              <strong>Primitive compatibility:</strong> inline input and readout guards do not lock you into Radix UI or Base UI — they render standard accessible HTML elements and coexist with either foundation (including shadcn/ui v4 projects using <code className={inlineCode}>@base-ui/react</code>).
+            </li>
+            {rulesVerified > 0 || rulesUnverified > 0 ? (
+              <li>
+                <strong>Rule verification:</strong> {rulesVerified} rule-bearing {rulesVerified === 1 ? "component lists" : "components list"} a verified date and primary source; {rulesUnverified} still {rulesUnverified === 1 ? "marks its rules" : "mark their rules"} as unverified.
+              </li>
+            ) : null}
+          </ul>
         </Prose>
       </DocSection>
 

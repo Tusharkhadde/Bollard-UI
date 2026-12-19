@@ -34,6 +34,7 @@ export default function GuidesPage() {
         <h2 id="comparison-guides" className="text-xl font-semibold tracking-tight">How Bollard UI fits with other tools</h2>
         <ul className="grid gap-3 sm:grid-cols-2">
           {[
+            ["React Hook Form, TanStack Form & Zod recipes", "/guides/react-hook-form-tanstack-zod"],
             ["Bollard UI vs Zod validation", "/guides/bollard-ui-vs-zod-validation"],
             ["Bollard UI vs React Hook Form", "/guides/bollard-ui-vs-react-hook-form"],
             ["Bollard UI vs confirm dialogs", "/guides/bollard-ui-vs-confirm-dialogs"],

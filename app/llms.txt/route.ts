@@ -31,6 +31,11 @@ const STANDALONE_GUIDES = [
     install: "npx shadcn@latest add @bollard/agent-action-approve",
   },
   {
+    title: "Using Bollard UI with React Hook Form, TanStack Form & Zod",
+    path: "/guides/react-hook-form-tanstack-zod",
+    install: "npx shadcn@latest add @bollard/email-input @bollard/amount-input @bollard/safe-submit",
+  },
+  {
     title: "Bollard UI vs Zod Validation: Complementary Guardrails",
     path: "/guides/bollard-ui-vs-zod-validation",
     install: "npx shadcn@latest add @bollard/amount-input",

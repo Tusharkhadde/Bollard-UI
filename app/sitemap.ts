@@ -53,6 +53,7 @@ const SEO_GUIDES = [
   "react-email-typo-detection",
   "react-prevent-duplicate-form-submit",
   "human-in-the-loop-ai-agent-approvals",
+  "react-hook-form-tanstack-zod",
   "bollard-ui-vs-zod-validation",
   "bollard-ui-vs-react-hook-form",
   "bollard-ui-vs-confirm-dialogs",
