@@ -230,7 +230,7 @@ function UndoToastItem({ item, undoLabel, hotkey, failedText, dismissLabel }: It
         aria-keyshortcuts={hotkey ? "Control+Z Meta+Z" : undefined}
         aria-label={typeof item.message === "string" ? `${undoLabel}: ${item.message}` : undefined}
         onClick={() => settle(item.id, "undo")}
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-transparent px-3 font-medium outline-none transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:border-border hover:bg-accent active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:transform-none"
       >
         <Undo2 className="size-4" aria-hidden />
         {undoLabel}

@@ -283,17 +283,17 @@ export function DuplicatePaymentGuard({
           aria-busy={phase === "paying" || undefined}
           aria-describedby={[hintId, describedBy].filter(Boolean).join(" ")}
           className={cn(
-            "inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap shadow-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
+            "inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap shadow-xs outline-none transition-[background-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 motion-reduce:transition-none motion-reduce:transform-none",
             phase === "armed"
               ? "bg-amber-700 text-white hover:bg-amber-800 dark:bg-amber-400 dark:text-amber-950 dark:hover:bg-amber-300"
               : "bg-primary text-primary-foreground hover:bg-primary/90",
           )}
         >
-          {Icon && <Icon aria-hidden className={cn("size-4", phase === "paying" && "animate-spin")} />}
+          {Icon && <Icon aria-hidden className={cn("size-4", phase === "paying" && "animate-spin motion-reduce:animate-none")} />}
           <span className="truncate">{phase === "paying" ? t.paying : phase === "paid" ? t.paid : phase === "armed" ? t.payAgain(money(amount)) : t.pay(money(amount))}</span>
         </button>
         {phase === "armed" && (
-          <button type="button" onClick={disarm} className="inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium shadow-xs transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30">
+          <button type="button" onClick={disarm} className="inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium shadow-xs outline-none transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:bg-accent active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30 motion-reduce:transition-none motion-reduce:transform-none">
             {t.cancel}
           </button>
         )}
@@ -309,7 +309,7 @@ export function DuplicatePaymentGuard({
               <span className="py-1">{hint}</span>
               {canCheck && (
                 <button type="button" onClick={() => void check()} disabled={checking || waitMs > 0} className={cn(fixClass, "tabular-nums")}>
-                  {checking ? <LoaderCircle aria-hidden className="size-3 animate-spin" /> : <Search aria-hidden className="size-3" />}
+                  {checking ? <LoaderCircle aria-hidden className="size-3 animate-spin motion-reduce:animate-none" /> : <Search aria-hidden className="size-3" />}
                   {checking ? t.checking : waitMs > 0 ? t.checkIn(Math.ceil(waitMs / 1000)) : t.checkStatus}
                 </button>
               )}

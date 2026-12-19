@@ -21,7 +21,7 @@ interface ZoneContext {
 const DangerZoneContext = React.createContext<ZoneContext | null>(null)
 
 const button =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap outline-none transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:transform-none"
 
 export interface DangerZoneProps extends Omit<React.ComponentProps<"section">, "title"> {
   /** Heading of the section. */
@@ -270,7 +270,7 @@ export function DangerZoneAction({
             : "bg-destructive text-white shadow-xs hover:bg-destructive/90 dark:bg-destructive/60 dark:hover:bg-destructive/70",
         )}
       >
-        {pending ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : locked && <Lock aria-hidden className="size-3.5" />}
+        {pending ? <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : locked && <Lock aria-hidden className="size-3.5" />}
         {pending ? pendingLabel : actionLabel}
       </button>
     </li>

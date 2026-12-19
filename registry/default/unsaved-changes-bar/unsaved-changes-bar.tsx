@@ -75,7 +75,7 @@ export interface UnsavedChangesBarProps extends Omit<React.HTMLAttributes<HTMLDi
 }
 
 const button =
-  "inline-flex h-8 items-center gap-2 rounded-md px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+  "inline-flex h-8 items-center gap-2 rounded-md px-3 text-sm font-medium outline-none transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 motion-reduce:transition-none motion-reduce:transform-none"
 
 /**
  * Says exactly which fields are unsaved, so nobody leaves a page thinking
@@ -280,7 +280,7 @@ return (
               onClick={() => void save()}
               className={cn(button, "bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-70")}
             >
-              {saving && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
+              {saving && <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
               {saving ? savingLabel : saveLabel}
               {!saving && (
                 <kbd aria-hidden className="hidden rounded border border-primary-foreground/30 px-1 font-sans text-[10px] opacity-80 sm:inline">

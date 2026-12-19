@@ -203,7 +203,7 @@ export function UnambiguousDate({
                     setChoice(null)
                     onResolve?.(null)
                   }}
-                  className="rounded-sm underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="rounded-sm underline underline-offset-2 outline-none transition-[color,transform] duration-150 hover:text-foreground active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:transform-none"
                 >
                   {changeLabel}
                 </button>
@@ -214,7 +214,7 @@ export function UnambiguousDate({
       </span>
       <span aria-live="polite">
         {warn && alternative && reading && (
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-amber-500/30 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 transition-[background-color,border-color] duration-150 dark:bg-amber-950/60 dark:text-amber-200 motion-reduce:transition-none">
             <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
             <span>
               {alsoText.replace("{input}", parsed.input).replace("{date}", formatUnambiguous(alternative.date, locale))}
@@ -229,7 +229,7 @@ export function UnambiguousDate({
                   setChoice({ input: parsed.input, order: r.order })
                   onResolve?.(r)
                 }}
-                className="rounded border border-amber-300 bg-background px-1.5 py-0.5 font-medium text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-amber-800"
+                className="rounded border border-amber-300 bg-background px-1.5 py-0.5 font-medium text-foreground outline-none transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:border-amber-500 hover:bg-accent active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-amber-800 dark:hover:border-amber-600 motion-reduce:transition-none motion-reduce:transform-none"
               >
                 {formatUnambiguous(r.date, locale)} ({readingName[r.order]})
               </button>

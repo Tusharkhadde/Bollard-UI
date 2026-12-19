@@ -55,7 +55,7 @@ export interface McpToolReviewProps extends Omit<React.ComponentProps<"div">, "c
 
 const fill = (t: string, v: Record<string, string | number>) =>
   (t.includes("|") ? t.split("|")[Number(v.count) === 1 ? 0 : 1] : t).replace(/\{(\w+)\}/g, (k, key: string) => String(v[key] ?? k))
-const btn = "inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60"
+const btn = "inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium outline-none transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60 motion-reduce:transition-none motion-reduce:transform-none"
 const RANK = { danger: 0, warn: 1, ok: 2 }
 const RISK_TONE = { danger: "failed", warn: "warning", ok: "passed" } as const
 const KEYFRAMES =
@@ -208,7 +208,7 @@ export function McpToolReview({ server, approved, current, otherTools, onResolve
                       <BlastRadiusChip tone={RISK_TONE[r.risk]} label={m.risk[r.risk]} />
                     )}
                   </span>
-                  {!resolved && <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-180")} />}
+                  {!resolved && <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.2,0.9,0.3,1)] motion-reduce:transition-none", expanded && "rotate-180")} />}
                 </button>
                 {resolved && (
                   <button
@@ -287,7 +287,7 @@ export function McpToolReview({ server, approved, current, otherTools, onResolve
                           <>
                             {r.change === "changed" && (
                               <button type="button" data-primary disabled={!!pending} onClick={() => resolve([r.name], "keep")} className={cn(btn, "bg-primary text-primary-foreground hover:bg-primary/90")}>
-                                {pending === r.name && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
+                                {pending === r.name && <Loader2 aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />}
                                 {m.keep}
                               </button>
                             )}

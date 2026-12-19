@@ -129,7 +129,7 @@ export function TypeToConfirm({
       // Clicking the backdrop (the dialog element itself) closes it.
       onClick={(event) => event.target === event.currentTarget && !pending && setOpen(false)}
       className={cn(
-        "m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/50 backdrop:backdrop-blur-[2px]",
+        "m-auto w-[calc(100%-2rem)] max-w-md overflow-hidden rounded-xl border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/50 backdrop:backdrop-blur-[2px]",
         className,
       )}
       {...props}
@@ -172,7 +172,7 @@ export function TypeToConfirm({
             aria-invalid={mismatch || undefined}
             aria-describedby={`${id}-hint`}
             onChange={(event) => setTyped(event.target.value)}
-            className="mt-2 h-9 w-full rounded-md border bg-transparent px-3 font-mono text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:border-destructive dark:bg-input/30"
+            className="mt-2 h-9 w-full rounded-md border bg-transparent px-3 font-mono text-sm shadow-xs outline-none transition-[color,box-shadow,border-color] duration-150 hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/45 disabled:opacity-50 aria-invalid:border-destructive dark:bg-input/30 motion-reduce:transition-none"
           />
           <div id={`${id}-hint`} aria-live="polite" className="mt-1.5 min-h-4">
             {mismatch && (
@@ -196,7 +196,7 @@ export function TypeToConfirm({
             onClick={() => setOpen(false)}
             className={cn(
               button,
-              "border bg-background hover:bg-accent dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+              "border bg-background transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:bg-accent active:scale-[0.97] dark:border-input dark:bg-input/30 dark:hover:bg-input/50 motion-reduce:transition-none motion-reduce:transform-none",
             )}
           >
             {cancelLabel}
@@ -208,15 +208,19 @@ export function TypeToConfirm({
             aria-busy={pending || undefined}
             className={cn(
               button,
-              "bg-destructive text-white hover:bg-destructive/90 dark:bg-destructive/60 dark:hover:bg-destructive/70 aria-busy:cursor-progress",
-              !matches && "cursor-not-allowed opacity-50 hover:bg-destructive dark:hover:bg-destructive/60",
+              "bg-destructive text-white transition-[background-color,opacity,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:bg-destructive/90 active:scale-[0.97] dark:bg-destructive/60 dark:hover:bg-destructive/70 aria-busy:cursor-progress motion-reduce:transition-none motion-reduce:transform-none",
+              !matches && "cursor-not-allowed opacity-50 hover:bg-destructive active:scale-100 dark:hover:bg-destructive/60",
             )}
           >
-            {pending && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+            {pending && <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
             {pending ? pendingLabel : confirmLabel}
           </button>
         </div>
       </form>
+      <div
+        aria-hidden
+        className="h-1.5 w-full bg-[repeating-linear-gradient(-45deg,rgb(220_38_38/0.75)_0_8px,rgb(220_38_38/0.15)_8px_16px)] dark:bg-[repeating-linear-gradient(-45deg,rgb(248_113_113/0.65)_0_8px,rgb(248_113_113/0.12)_8px_16px)]"
+      />
     </dialog>
   )
 }

@@ -314,7 +314,7 @@ export function PhoneInput<C extends string = PhoneCountryCode>({
       <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
       <div className={groupClass} data-warning={warning ? "" : undefined} data-state={warning ? "warning" : undefined}>
         {/* The native select keeps mobile pickers and type-to-find; the visible face stays a compact "IN +91". */}
-        <div className="relative flex shrink-0 items-center gap-1 rounded-l-md border-r pr-1.5 pl-2.5 text-sm has-[select:focus-visible]:bg-accent">
+        <div className="relative flex shrink-0 items-center gap-1 rounded-l-md border-r pr-1.5 pl-2.5 text-sm transition-[background-color,color] duration-150 hover:bg-muted/60 active:bg-muted has-[select:focus-visible]:bg-accent motion-reduce:transition-none">
           <span aria-hidden className="font-medium">{result.country}</span>
           <span aria-hidden className="text-muted-foreground tabular-nums">+{current.dial}</span>
           <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
