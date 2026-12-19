@@ -4,6 +4,7 @@
 
 import * as React from "react"
 import NumberFlow from "@number-flow/react"
+import { ArrowRight, Check } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import {
@@ -80,62 +81,78 @@ export interface AmountWordsParts {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
-/** Right-aligned digits. Extra zeros (positive) are the last columns of the typed row. */
-function PlaceCompare({ typed, usual, extra }: { typed: number; usual: number; extra: number }) {
-  const left = String(typed).split("")
-  const right = String(usual).split("")
-  const width = Math.max(left.length, right.length)
-  const padEnd = (digits: string[]) => digits.concat(Array.from({ length: width - digits.length }, () => ""))
-  const typedCells = padEnd(left)
-  const usualCells = padEnd(right)
-  // Left-align so an extra or missing zero sits in the last columns, not a matching digit.
-  const mark =
-    extra > 0
-      ? (index: number) => index >= left.length - extra && typedCells[index] !== ""
-      : (index: number) => index >= right.length + extra && usualCells[index] !== ""
+const AMOUNT_KEYFRAMES = `
+@keyframes bollard-amt-fade { from { opacity: 0; transform: translate3d(0, 4px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes bollard-amt-slip { 0% { opacity: 0; transform: translate3d(0, 6px, 0) rotate(-3deg) scale(0.9); } 65% { opacity: 1; transform: translate3d(0, -1px, 0) rotate(2deg) scale(1.04); } 100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-amt-enter] { animation: bollard-amt-fade 220ms cubic-bezier(.16,1,.3,1) both; }
+  [data-amt-slip] { animation: bollard-amt-slip 340ms cubic-bezier(.16,1,.3,1) both; }
+}
+`
+
+/**
+ * Quiet inline digit strip — only highlights the extra or missing zero(s),
+ * no nested card boxes or stacked tables. Clicking the extra zero drops it.
+ */
+function SlipStrip({
+  typed,
+  usual,
+  extra,
+  onPopZero,
+}: {
+  typed: number
+  usual: number
+  extra: number
+  onPopZero?: () => void
+}) {
+  const digits = extra > 0 ? String(typed).split("") : String(usual).split("")
+  const cut = extra > 0 ? digits.length - extra : digits.length + extra
 
   return (
-    <>
-      <style>{`
-        @keyframes bollard-amount-digit-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes bollard-amount-zero-catch { 0% { opacity: 0; transform: translateY(8px) scale(.8); } 65% { opacity: 1; transform: translateY(-2px) scale(1.08); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
-        @media (prefers-reduced-motion: no-preference) {
-          [data-amount-digit] { animation: bollard-amount-digit-in 360ms cubic-bezier(.16,1,.3,1) both; }
-          [data-amount-extra-zero] { animation: bollard-amount-zero-catch 520ms cubic-bezier(.16,1,.3,1) both; }
-        }
-      `}</style>
-      <div className="grid gap-1 font-mono text-sm tabular-nums" aria-hidden>
-        {[
-          ["Typed", typedCells, true],
-          ["Usual", usualCells, false],
-        ].map(([label, cells, isTyped]) => (
-          <div key={label as string} className="grid grid-cols-[3.25rem_1fr] items-center gap-2">
-            <span className="font-sans text-[11px] text-muted-foreground">{label as string}</span>
-            <span className="flex gap-1">
-              {(cells as string[]).map((digit, index) => {
-                const extraZero = Boolean(digit === "0" && isTyped && mark(index))
-                return (
-                  <span
-                    key={`${label}-${index}`}
-                    data-amount-digit={digit !== "" ? "" : undefined}
-                    data-amount-extra-zero={extraZero ? "" : undefined}
-                    style={{ animationDelay: `${index * 42}ms` }}
-                    className={cn(
-                      "grid h-7 w-6 place-items-center rounded-sm",
-                      digit === "" && "text-transparent",
-                      digit !== "" && isTyped && mark(index) && "bg-amber-500/25 text-amber-950 dark:text-amber-100",
-                      digit !== "" && !isTyped && mark(index) && "bg-muted text-muted-foreground",
-                    )}
-                  >
-                    {digit || "0"}
-                  </span>
-                )
-              })}
+    <span className="inline-flex items-center gap-0.5 font-mono text-xs tabular-nums" aria-hidden>
+      {digits.map((d, i) => {
+        const flagged = i >= cut
+        if (flagged && extra > 0 && d === "0") {
+          return onPopZero ? (
+            <button
+              key={`${typed}-${i}`}
+              type="button"
+              tabIndex={-1}
+              onClick={onPopZero}
+              title="Click to remove extra zero"
+              data-amt-slip=""
+              className="inline-grid h-5 min-w-4.5 cursor-pointer place-items-center rounded bg-amber-500/20 px-0.5 font-semibold text-amber-900 underline decoration-amber-500/70 decoration-wavy underline-offset-2 transition-[transform,background-color,color] duration-150 hover:scale-110 hover:bg-amber-500/35 hover:line-through active:scale-95 dark:bg-amber-400/20 dark:text-amber-200 dark:decoration-amber-400/80 motion-reduce:transition-none motion-reduce:transform-none"
+            >
+              {d}
+            </button>
+          ) : (
+            <span
+              key={`${typed}-${i}`}
+              data-amt-slip=""
+              className="inline-grid h-5 min-w-4.5 place-items-center rounded bg-amber-500/20 px-0.5 font-semibold text-amber-900 underline decoration-amber-500/70 decoration-wavy underline-offset-2 dark:bg-amber-400/20 dark:text-amber-200"
+            >
+              {d}
             </span>
-          </div>
-        ))}
-      </div>
-    </>
+          )
+        }
+        if (flagged && extra < 0) {
+          return (
+            <span
+              key={`${usual}-${i}`}
+              data-amt-slip=""
+              className="inline-grid h-5 min-w-4.5 place-items-center rounded border border-dashed border-amber-500/50 px-0.5 text-amber-700/90 dark:border-amber-400/50 dark:text-amber-300/90"
+            >
+              {d}
+            </span>
+          )
+        }
+        return (
+          <span key={`${extra}-${i}`} className="inline-grid h-5 min-w-3 place-items-center text-foreground/75">
+            {d}
+          </span>
+        )
+      })}
+    </span>
   )
 }
 
@@ -266,7 +283,7 @@ export interface AmountInputProps
 }
 
 const fieldClass =
-  "flex h-9 w-full min-w-0 items-center rounded-lg border bg-transparent shadow-xs transition-[color,box-shadow,border-color] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-50 dark:bg-input/30 data-[state=warning]:border-amber-500/70 dark:data-[state=warning]:border-amber-400/70 data-warning:border-amber-500/70 dark:data-warning:border-amber-400/70"
+  "relative flex h-10 w-full min-w-0 items-center border-b border-border transition-colors duration-200 hover:border-foreground/30 has-disabled:cursor-not-allowed has-disabled:opacity-50"
 
 /**
  * A money field that makes an extra (or missing) zero hard to miss: live
@@ -314,6 +331,9 @@ export function AmountInput({
   const [lastValue, setLastValue] = React.useState(value)
   const [truncated, setTruncated] = React.useState<"digits" | "decimals" | null>(null)
   const [paste, setPaste] = React.useState<{ text: string; usual: string; swapped: string } | null>(null)
+  const [fixedFlash, setFixedFlash] = React.useState<{ saved: number } | null>(null)
+  const [settledRaw, setSettledRaw] = React.useState(() => toRaw(value ?? defaultValue))
+  const [focused, setFocused] = React.useState(false)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const autoId = React.useId()
   const inputId = id ?? autoId
@@ -321,6 +341,17 @@ export function AmountInput({
   const amount = decimal === "" ? null : Number(decimal)
 
   React.useImperativeHandle(ref, () => inputRef.current as HTMLInputElement)
+
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setSettledRaw(raw), 420)
+    return () => window.clearTimeout(timer)
+  }, [raw])
+
+  React.useEffect(() => {
+    if (!fixedFlash) return
+    const timer = window.setTimeout(() => setFixedFlash(null), 2600)
+    return () => window.clearTimeout(timer)
+  }, [fixedFlash])
 
   // "25000.00" and "25000" are the same amount; don't rewrite what the user typed.
   const same = (d: string) => (d.includes(".") ? d.replace(/\.?0+$/, "") : d)
@@ -358,6 +389,7 @@ export function AmountInput({
     const next = normalizeAmount(text, info.decimal, info.fraction, maxDigits)
     setTruncated(next.truncated)
     setPaste(null)
+    setFixedFlash(null)
     commit(next.raw)
     // Put the caret back after the same number of digits it followed before formatting.
     const significant = text.slice(0, caret).replace(new RegExp(`[^\\d${escape(info.decimal)}]`, "g"), "").length
@@ -393,7 +425,8 @@ export function AmountInput({
   }
 
   let warning: { text: string; fix?: string; zeros: number } | null = null
-  if (typical && typical > 0 && amount && amount > 0) {
+  const settled = settledRaw === raw || !focused
+  if (settled && typical && typical > 0 && amount && amount > 0) {
     const ratio = amount / typical
     const limit = Math.max(threshold, 1)
     const zeros = zerosOff(amount, typical)
@@ -411,16 +444,66 @@ export function AmountInput({
   }
 
   const hasNotice = Boolean(warning || truncated || paste)
-  const uiState = mapFieldState({ warning: Boolean(warning || paste) })
+  const uiState = mapFieldState({ warning: Boolean(warning || paste), passed: Boolean(fixedFlash && !warning && !paste) })
   const describedByIds = [spelled ? `${inputId}-words` : "", hasNotice ? `${inputId}-warning` : "", describedBy ?? ""].filter(Boolean).join(" ") || undefined
+
+  const ratioValue = warning && typical && typical > 0 && amount && amount > 0 ? amount / typical : null
+
+  const applyFix = () => {
+    if (warning?.fix === undefined || amount === null) return
+    const saved = amount - Number(warning.fix)
+    commit(warning.fix)
+    setSettledRaw(warning.fix)
+    setFixedFlash({ saved })
+    inputRef.current?.focus()
+  }
 
   return (
     <div data-slot="amount-input" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-2", className)}>
-      <label htmlFor={inputId} className="w-fit text-sm font-medium tracking-tight">
-        {label}
-      </label>
-      <div data-warning={warning || paste ? "" : undefined} data-state={uiState === "idle" ? undefined : uiState} className={fieldClass}>
-        <span aria-hidden className="pl-3 text-sm text-muted-foreground">
+      <style>{AMOUNT_KEYFRAMES}</style>
+
+      {/* Top row: matches sibling Bollard field labels (text-sm font-medium tracking-tight) */}
+      <div className="flex items-baseline justify-between gap-2">
+        <label htmlFor={inputId} className="w-fit text-sm font-medium tracking-tight">
+          {label}
+        </label>
+        {warning && ratioValue !== null ? (
+          <span
+            key={warning.zeros}
+            data-amt-enter=""
+            className="text-xs font-medium text-amber-700 tabular-nums dark:text-amber-400"
+          >
+            {ratioValue >= 1
+              ? `${info.ratio.format(ratioValue)}× usual`
+              : "Missing a zero?"}
+          </span>
+        ) : fixedFlash ? (
+          <span
+            data-amt-enter=""
+            className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 tabular-nums dark:text-emerald-400"
+          >
+            <Check aria-hidden className="size-3.5" />
+            {fixedFlash.saved > 0
+              ? `Saved ${info.money.format(Math.abs(fixedFlash.saved))}`
+              : `Added ${info.money.format(Math.abs(fixedFlash.saved))}`}
+          </span>
+        ) : null}
+      </div>
+
+      {/* Single open hairline input — font scale matches email-input / phone-input */}
+      <div
+        data-warning={warning || paste ? "" : undefined}
+        data-state={uiState === "idle" ? undefined : uiState}
+        className={fieldClass}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "pr-2 text-sm text-muted-foreground transition-colors duration-200",
+            warning && "text-amber-600 dark:text-amber-400",
+            fixedFlash && !warning && "text-emerald-600 dark:text-emerald-400",
+          )}
+        >
           {info.symbol}
         </span>
         <input
@@ -431,30 +514,49 @@ export function AmountInput({
           value={display(raw)}
           onChange={handleChange}
           onPaste={handlePaste}
+          onFocus={() => setFocused(true)}
           onBlur={(event) => {
+            setFocused(false)
+            setSettledRaw(raw)
             // "1250.5" reads as 1,250.50 once you leave, and a dangling "12." loses its dot.
             if (raw.includes(".")) setRaw(decimal)
             onBlur?.(event)
           }}
           aria-describedby={describedByIds}
-          className="h-full min-w-0 flex-1 bg-transparent px-2 text-base tabular-nums outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed md:text-sm"
+          className="h-full min-w-0 flex-1 bg-transparent text-base font-medium tabular-nums outline-none placeholder:font-normal placeholder:text-muted-foreground disabled:cursor-not-allowed md:text-sm"
           {...props}
         />
         {showCurrencyCode && (
-          <span aria-hidden className="pr-3 text-xs text-muted-foreground">
+          <span
+            aria-hidden
+            className="pl-2 text-xs text-muted-foreground"
+          >
             {currency}
           </span>
         )}
+        {/* Animated active bottom rule */}
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-x-0 -bottom-px h-[2px] origin-left transition-[transform,background-color] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+            warning
+              ? "scale-x-100 bg-amber-500 dark:bg-amber-400"
+              : fixedFlash
+                ? "scale-x-100 bg-emerald-500 dark:bg-emerald-400"
+                : focused
+                  ? "scale-x-100 bg-foreground"
+                  : "scale-x-0 bg-foreground",
+          )}
+        />
       </div>
       {name && <input type="hidden" name={name} value={padded(raw)} />}
-      <div className="min-h-7 space-y-1.5 text-xs">
+
+      {/* Quiet cheque readback — matches FieldNotice text-xs scale */}
+      <div className="min-h-6 space-y-2 text-xs">
         {spelled && (
           <p
             id={`${inputId}-words`}
-            className={cn(
-              "border-b border-dashed border-foreground/15 px-0.5 pb-1.5 pt-0.5 text-[13px] leading-snug text-foreground/80",
-              warning && "border-amber-500/40 text-foreground",
-            )}
+            className="text-xs leading-snug text-muted-foreground"
           >
             {readback && amount !== null && Number.isFinite(amount) && (
               <>
@@ -463,16 +565,24 @@ export function AmountInput({
                   value={amount}
                   locales={locale}
                   format={{ style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: amount % 1 ? info.fraction : 0, maximumFractionDigits: info.fraction }}
-                  className={cn("font-semibold text-foreground tabular-nums", warning && "text-amber-700 dark:text-amber-400")}
+                  className={cn(
+                    "mr-1 font-medium tabular-nums transition-colors duration-200",
+                    warning
+                      ? "text-amber-700 dark:text-amber-300"
+                      : fixedFlash
+                        ? "text-emerald-700 dark:text-emerald-300"
+                        : "text-foreground",
+                  )}
                 />
-                <span aria-hidden> · </span>
+                <span aria-hidden className="mr-1">·</span>
               </>
             )}
-            {spelled}
+            <span>{spelled}</span>
           </p>
         )}
-        <div id={`${inputId}-warning`} aria-live="polite" className="space-y-1.5">
-          {truncated && <p className="px-0.5 py-1 text-muted-foreground">{truncatedMessage(truncated, truncated === "digits" ? maxDigits : info.fraction)}</p>}
+
+        <div id={`${inputId}-warning`} aria-live="polite" className="space-y-2">
+          {truncated && <p className="text-muted-foreground">{truncatedMessage(truncated, truncated === "digits" ? maxDigits : info.fraction)}</p>}
           {paste && (
             <FieldNotice
               state="warning"
@@ -499,23 +609,26 @@ export function AmountInput({
             </FieldNotice>
           )}
           {warning && (
-            <div className="space-y-2">
+            <div data-amt-enter="" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-0.5">
               <p className="sr-only">{warning.text}</p>
               {warning.zeros !== 0 && amount !== null && typical ? (
-                <PlaceCompare typed={Math.round(Math.abs(amount))} usual={Math.round(Math.abs(typical))} extra={warning.zeros} />
+                <SlipStrip
+                  typed={Math.round(Math.abs(amount))}
+                  usual={Math.round(Math.abs(typical))}
+                  extra={warning.zeros}
+                  onPopZero={warning.fix !== undefined && warning.zeros > 0 ? applyFix : undefined}
+                />
               ) : (
-                <p className="text-amber-950 dark:text-amber-100">{warning.text}</p>
+                <span className="text-xs text-amber-800 dark:text-amber-300">{warning.text}</span>
               )}
               {warning.fix !== undefined && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (warning.fix !== undefined) commit(warning.fix)
-                    inputRef.current?.focus()
-                  }}
-                  className={fieldFixClass}
+                  onClick={applyFix}
+                  className="group/fix inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-foreground px-3 text-xs font-medium text-background outline-none transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:opacity-90 active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:transform-none"
                 >
-                  {fixLabel(formatRaw(warning.fix))}
+                  <span>{fixLabel(formatRaw(warning.fix))}</span>
+                  <ArrowRight aria-hidden className="size-3 transition-transform duration-150 group-hover/fix:translate-x-0.5 motion-reduce:transform-none" />
                 </button>
               )}
             </div>

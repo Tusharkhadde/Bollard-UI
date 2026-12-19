@@ -190,7 +190,7 @@ export function SafeSubmit({
           void run(form ? new FormData(form) : undefined)
         }}
         className={cn(
-          "inline-flex shrink-0 items-center justify-center rounded-md text-sm font-medium whitespace-nowrap shadow-xs outline-none transition-[color,background-color,box-shadow] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress",
+          "inline-flex shrink-0 items-center justify-center rounded-md text-sm font-medium whitespace-nowrap shadow-xs outline-none transition-[color,background-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress motion-reduce:transition-none motion-reduce:transform-none",
           variants[variant],
           sizes[size],
           className,
@@ -209,7 +209,7 @@ export function SafeSubmit({
               )}
             >
               {key === "idle" && children}
-              {key === "pending" && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
+              {key === "pending" && <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
               {key === "pending" && pendingLabel}
               {key === "success" && <Check aria-hidden className="size-4" />}
               {key === "success" && successLabel}

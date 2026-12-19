@@ -299,7 +299,7 @@ export function EmailInput({
             id={listId}
             role="listbox"
             aria-label={say.suggestionsLabel}
-            className="z-50 overflow-hidden rounded-xl border bg-popover p-1 text-sm text-popover-foreground shadow-md outline-none forced-colors:border-[ButtonBorder]"
+            className="z-50 overflow-hidden rounded-xl border bg-popover p-1 text-sm text-popover-foreground shadow-[0_12px_32px_-12px_rgb(0_0_0/0.25)] outline-none forced-colors:border-[ButtonBorder]"
           >
             {completions.map((domain, index) => (
               <li
@@ -310,7 +310,7 @@ export function EmailInput({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => complete(domain)}
                 onMouseEnter={() => setActive(index)}
-                className="cursor-default truncate rounded-md px-2 py-1.5 aria-selected:bg-accent"
+                className="cursor-default truncate rounded-md px-2 py-1.5 transition-[background-color,color,transform] duration-100 ease-out active:scale-[0.985] aria-selected:bg-accent motion-reduce:transition-none motion-reduce:transform-none"
               >
                 <span className="text-muted-foreground">{local}</span>
                 <span className="font-medium">{domain.slice(0, email.length - local.length)}</span>
@@ -345,7 +345,7 @@ export function EmailInput({
                     }}
                     aria-label={say.keepLabel}
                     title={say.keepLabel}
-                    className="grid size-7 place-items-center rounded-md outline-none transition-colors hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    className="grid size-7 place-items-center rounded-md outline-none transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:bg-amber-500/15 active:scale-[0.94] focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:transform-none"
                   >
                     <X aria-hidden className="size-3.5" />
                   </button>

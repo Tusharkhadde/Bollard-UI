@@ -138,7 +138,7 @@ export function SecretPasteGuard({
   }
 
   const button =
-    "inline-flex h-8 items-center rounded-md px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    "inline-flex h-8 items-center rounded-md px-3 text-sm font-medium outline-none transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:transform-none"
   const allHeuristic = matches.every((m) => m.heuristic)
 
   const uiState = mapFieldState({ warning: true })

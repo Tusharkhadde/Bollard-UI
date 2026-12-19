@@ -216,7 +216,7 @@ export function PasswordInput({
           onBlur={stopPeek}
           onContextMenu={(event) => event.preventDefault()}
           className={cn(
-            "absolute top-1/2 right-1 grid size-7 -translate-y-1/2 touch-none place-items-center rounded-md text-muted-foreground transition-colors select-none hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "absolute top-1/2 right-1 grid size-7 -translate-y-1/2 touch-none place-items-center rounded-md text-muted-foreground transition-[color,background-color,transform] duration-150 select-none hover:bg-accent hover:text-foreground active:scale-[0.92] disabled:pointer-events-none disabled:opacity-50 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:transform-none",
             peeking && "bg-accent text-foreground",
           )}
         >

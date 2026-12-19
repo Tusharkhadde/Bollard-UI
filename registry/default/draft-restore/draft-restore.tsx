@@ -86,7 +86,7 @@ export function timeAgo(ms: number) {
 const NONE: string[] = []
 
 const action =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap outline-none transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:transform-none"
 
 export interface DraftRestoreProps extends Omit<React.ComponentProps<"div">, "children"> {
   /** localStorage key, unique per record, e.g. `draft:invoice:1042`. */
@@ -248,7 +248,7 @@ return (
         <div className="ml-auto flex flex-wrap justify-end gap-2">
           <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)} className={cn(action, "px-2", conflicts ? "hover:bg-amber-500/15" : "hover:bg-accent")}>
             {previewLabel}
-            <ChevronDown aria-hidden className={cn("size-4 transition-transform", open && "rotate-180")} />
+            <ChevronDown aria-hidden className={cn("size-4 transition-transform duration-200 ease-[cubic-bezier(0.2,0.9,0.3,1)] motion-reduce:transition-none", open && "rotate-180")} />
           </button>
           <button type="button" onClick={discard} className={cn(action, conflicts ? "border border-amber-700/25 hover:bg-amber-500/15 dark:border-amber-300/25" : "border hover:bg-accent")}>
             {discardLabel}

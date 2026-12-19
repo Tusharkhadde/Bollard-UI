@@ -221,7 +221,7 @@ export function EnvironmentBadge({
       data-ui-state={uiState}
       data-env={environment}
       className={cn(
-        "flex min-h-11 w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-4 py-1.5 text-center text-sm",
+        "flex min-h-11 w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-4 py-1.5 text-center text-sm transition-[background-color,color,border-color] duration-200 motion-reduce:transition-none",
         tone,
         className,
       )}
@@ -329,7 +329,7 @@ export function useEnvironmentGuard({
             type="button"
             autoFocus
             onClick={() => setPending(null)}
-            className="h-9 rounded-md border px-4 text-sm font-medium hover:bg-accent outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="h-9 rounded-md border px-4 text-sm font-medium outline-none transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:bg-accent active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:transform-none"
           >
             {cancelLabel}
           </button>
@@ -339,7 +339,7 @@ export function useEnvironmentGuard({
               pending?.run()
               setPending(null)
             }}
-            className="h-9 rounded-md bg-destructive px-4 text-sm font-medium text-white hover:bg-destructive/90 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="h-9 rounded-md bg-destructive px-4 text-sm font-medium text-white outline-none transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:bg-destructive/90 active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:transform-none"
           >
             {confirmLabel.replace("{env}", envName)}
           </button>

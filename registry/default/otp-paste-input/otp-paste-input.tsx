@@ -140,20 +140,21 @@ export function OtpPasteInput({
       <label htmlFor={inputId} className="w-fit text-sm font-medium">
         {label}
       </label>
-      <div className="relative w-fit max-w-full">
+      <div className="group/otp relative w-fit max-w-full">
         <div aria-hidden className="flex gap-1.5 sm:gap-2">
           {Array.from({ length }, (_, i) => (
             <div
               key={i}
               className={cn(
-                "grid h-9 w-9 min-w-0 shrink place-items-center rounded-lg border bg-transparent font-mono text-base font-semibold tabular-nums shadow-xs transition-[color,box-shadow] sm:w-10 dark:bg-input/30",
-                warn && "border-amber-500/70 dark:border-amber-400/70",
-                complete && "border-emerald-500/55 dark:border-emerald-400/55",
-                focused && i === active && "border-ring ring-[3px] ring-ring/50",
+                "grid h-9 w-9 min-w-0 shrink place-items-center rounded-lg border bg-transparent font-mono text-base font-semibold tabular-nums shadow-xs transition-[color,box-shadow,border-color,transform] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] group-hover/otp:border-foreground/25 group-active/otp:scale-[0.96] sm:w-10 dark:bg-input/30 motion-reduce:transition-none motion-reduce:transform-none",
+                code[i] && "scale-[1.02] border-foreground/30",
+                warn && "border-amber-500/75 dark:border-amber-400/75",
+                complete && "border-emerald-500/60 dark:border-emerald-400/60",
+                focused && i === active && "border-ring ring-[3px] ring-ring/45",
                 disabled && "opacity-50"
               )}
             >
-              {code[i] ?? (focused && i === active ? <span className="h-4 w-px animate-pulse bg-foreground" /> : null)}
+              {code[i] ?? (focused && i === active ? <span className="h-4 w-px animate-pulse bg-foreground motion-reduce:animate-none" /> : null)}
             </div>
           ))}
         </div>
