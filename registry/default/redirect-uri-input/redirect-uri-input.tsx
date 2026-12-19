@@ -219,7 +219,10 @@ export function RedirectUriInput({
           )
         })}
         {matched && !shown.length && (
-          <p className="flex items-center gap-1.5 py-1 text-emerald-700 dark:text-emerald-400"><CircleCheck aria-hidden className="size-3.5" /> {t.matched}</p>
+          <p className="flex items-center gap-1.5 py-1 font-medium text-emerald-700 transition-opacity duration-150 dark:text-emerald-400">
+            <CircleCheck aria-hidden className="size-3.5 shrink-0" />
+            {t.matched}
+          </p>
         )}
         {!shown.length && !matched && <p className="py-1 text-muted-foreground">{t.help}</p>}
       </div>
@@ -229,9 +232,9 @@ export function RedirectUriInput({
 
 /** The differing characters; an empty difference renders as a caret so a missing "/" is still visible. */
 function Mark({ text, tone }: { text: string; tone: "red" | "emerald" }) {
-  if (!text) return <span aria-hidden className={cn("mx-px inline-block h-3.5 w-0.5 translate-y-0.5 rounded-full", tone === "red" ? "bg-red-500" : "bg-emerald-500")} />
+  if (!text) return <span aria-hidden className={cn("mx-px inline-block h-3.5 w-0.5 translate-y-0.5 animate-pulse rounded-full motion-reduce:animate-none", tone === "red" ? "bg-red-500" : "bg-emerald-500")} />
   return (
-    <mark className={cn("rounded-sm px-px", tone === "red" ? "bg-red-500/20 text-red-800 dark:text-red-200" : "bg-emerald-500/20 text-emerald-800 dark:text-emerald-200")}>
+    <mark className={cn("rounded-sm px-px transition-colors duration-150 hover:brightness-95 dark:hover:brightness-110", tone === "red" ? "bg-red-500/20 text-red-800 dark:text-red-200" : "bg-emerald-500/20 text-emerald-800 dark:text-emerald-200")}>
       {text}
     </mark>
   )

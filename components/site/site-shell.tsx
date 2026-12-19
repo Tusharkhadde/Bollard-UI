@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { usePathname } from "next/navigation"
-import { LazyMotion, MotionConfig, domAnimation } from "motion/react"
+import { AnimatePresence, LazyMotion, MotionConfig, domMax } from "motion/react"
 
 import { emptyFinder, finderFromSearch, finderToSearch, type FinderState } from "@/lib/finder"
 import searchIndex from "@/lib/search-index.json"
@@ -110,11 +110,15 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
 
   return (
     <SiteContext.Provider value={value}>
-      <LazyMotion features={domAnimation}>
-        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      <LazyMotion features={domMax}>
+        <MotionConfig reducedMotion="user">
+          {children}
+          <AnimatePresence>
+            {search.open && <CommandPalette key="cmd-palette" initialQuery={search.query} onClose={closeSearch} />}
+          </AnimatePresence>
+          <MobileDrawer open={drawer} onClose={closeDrawer} />
+        </MotionConfig>
       </LazyMotion>
-      {search.open && <CommandPalette initialQuery={search.query} onClose={closeSearch} />}
-      <MobileDrawer open={drawer} onClose={closeDrawer} />
     </SiteContext.Provider>
   )
 }

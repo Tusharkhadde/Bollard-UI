@@ -103,7 +103,11 @@ export function MiddleTruncate({ value, minTail, ellipsis = "…", className, on
         event.preventDefault()
         event.clipboardData.setData("text/plain", value)
       }}
-      className={cn("relative block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap", className)}
+      className={cn(
+        "relative block min-w-0 overflow-hidden rounded-sm text-ellipsis whitespace-nowrap transition-[color,background-color] duration-150 hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none",
+        display !== value && "cursor-help decoration-muted-foreground/40 decoration-dotted underline-offset-4 hover:underline",
+        className,
+      )}
       {...props}
     >
       {display === value ? (

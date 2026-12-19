@@ -2,7 +2,9 @@
 
 import * as React from "react"
 import { Monitor, Moon, Palette, Sun } from "lucide-react"
+import { AnimatePresence, m, useReducedMotion } from "motion/react"
 
+import { glideSpring, popSpring } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
 import { THEME_KEY } from "@/lib/theme-script"
@@ -93,10 +95,11 @@ const options = [
 
 export function ThemeToggle({ className }: { className?: string }) {
   const choice = useThemeChoice()
+  const reduce = useReducedMotion()
   const [mounted, setMounted] = React.useState(false)
   React.useEffect(() => setMounted(true), [])
   return (
-    <div role="radiogroup" aria-label="Theme" className={cn("inline-flex items-center rounded-lg border p-0.5", className)}>
+    <div role="radiogroup" aria-label="Theme" className={cn("inline-flex items-center rounded-lg border bg-surface/60 p-0.5", className)}>
       {options.map(({ value, label, icon: Icon }) => {
         const checked = mounted && choice === value
         return (
@@ -110,11 +113,19 @@ export function ThemeToggle({ className }: { className?: string }) {
             data-theme-option={value}
             onClick={() => setTheme(value)}
             className={cn(
-              "grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              checked && "bg-accent text-foreground shadow-xs",
+              "bollard-press relative grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              checked && "text-foreground",
             )}
           >
-            <Icon className="size-3.5" aria-hidden />
+            {checked && (
+              <m.span
+                layoutId={reduce ? undefined : "theme-toggle-pill"}
+                transition={glideSpring}
+                aria-hidden
+                className="absolute inset-0 rounded-md bg-background shadow-[var(--shadow-xs)] ring-1 ring-border/70"
+              />
+            )}
+            <Icon className="relative z-10 size-3.5" aria-hidden />
           </button>
         )
       })}
@@ -127,6 +138,7 @@ const accents: { value: AccentChoice; label: string }[] = [
 ]
 export function AccentMenu({ className }: { className?: string }) {
   const accent = useAccentChoice()
+  const reduce = useReducedMotion()
   const [open, setOpen] = React.useState(false)
   const menuRef = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
@@ -136,11 +148,32 @@ export function AccentMenu({ className }: { className?: string }) {
   }, [])
   return (
     <div ref={menuRef} className={cn("relative", className)}>
-      <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? "accent-menu" : undefined} aria-label="Choose accent colour" title="Choose accent colour" onClick={() => setOpen((value) => !value)} onKeyDown={(event) => event.key === "Escape" && setOpen(false)} className="grid size-8 place-items-center rounded-md border bg-background outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? "accent-menu" : undefined} aria-label="Choose accent colour" title="Choose accent colour" onClick={() => setOpen((value) => !value)} onKeyDown={(event) => event.key === "Escape" && setOpen(false)} className="bollard-press relative grid size-8 place-items-center rounded-md border bg-background outline-none hover:border-border-strong hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <Palette className="size-4" aria-hidden />
-        <span aria-hidden className={cn("absolute right-0.5 bottom-0.5 size-2 rounded-full ring-2 ring-background", accent === "amber" && "bg-amber-500", accent === "indigo" && "bg-indigo-500", accent === "emerald" && "bg-emerald-500", accent === "rose" && "bg-rose-500")} />
+        <span aria-hidden className={cn("absolute right-0.5 bottom-0.5 size-2 rounded-full ring-2 ring-background transition-colors duration-200", accent === "amber" && "bg-amber-500", accent === "indigo" && "bg-indigo-500", accent === "emerald" && "bg-emerald-500", accent === "rose" && "bg-rose-500")} />
       </button>
-      {open && <div id="accent-menu" role="menu" aria-label="Accent colour" onKeyDown={(event) => event.key === "Escape" && (setOpen(false), menuRef.current?.querySelector<HTMLButtonElement>("button[aria-haspopup=menu]")?.focus())} className="absolute top-full right-0 z-50 mt-2 grid min-w-36 gap-1 rounded-lg border bg-popover p-1 shadow-lg">{accents.map(({ value, label }) => <button key={value} type="button" role="menuitemradio" aria-checked={accent === value} onClick={() => { setAccent(value); setOpen(false) }} className={cn("flex h-8 items-center gap-2 rounded-md px-2 text-left text-xs outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50", accent === value && "bg-accent text-foreground")}><span aria-hidden className={cn("size-2 rounded-full", value === "amber" && "bg-amber-500", value === "indigo" && "bg-indigo-500", value === "emerald" && "bg-emerald-500", value === "rose" && "bg-rose-500")} />{label}</button>)}</div>}
+      <AnimatePresence>
+        {open && (
+          <m.div
+            id="accent-menu"
+            role="menu"
+            aria-label="Accent colour"
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.96 }}
+            transition={{ duration: 0.16, ease: [0.2, 0.9, 0.3, 1] }}
+            onKeyDown={(event) => event.key === "Escape" && (setOpen(false), menuRef.current?.querySelector<HTMLButtonElement>("button[aria-haspopup=menu]")?.focus())}
+            className="absolute top-full right-0 z-50 mt-2 grid min-w-36 origin-top-right gap-1 rounded-lg border bg-popover p-1 shadow-[var(--shadow-md)]"
+          >
+            {accents.map(({ value, label }) => (
+              <button key={value} type="button" role="menuitemradio" aria-checked={accent === value} onClick={() => { setAccent(value); setOpen(false) }} className={cn("bollard-press flex h-8 items-center gap-2 rounded-md px-2 text-left text-xs outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50", accent === value && "bg-accent font-medium text-foreground")}>
+                <span aria-hidden className={cn("size-2 rounded-full transition-transform duration-150", accent === value && "scale-125", value === "amber" && "bg-amber-500", value === "indigo" && "bg-indigo-500", value === "emerald" && "bg-emerald-500", value === "rose" && "bg-rose-500")} />
+                {label}
+              </button>
+            ))}
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
@@ -150,6 +183,7 @@ const nextChoice: Record<ThemeChoice, ThemeChoice> = { light: "dark", dark: "sys
 /** One icon button for tight spots (the top bar): cycles light → dark → system and says which one is on. */
 export function ThemeButton({ className }: { className?: string }) {
   const choice = useThemeChoice()
+  const reduce = useReducedMotion()
   const [mounted, setMounted] = React.useState(false)
   React.useEffect(() => {
     setMounted(true)
@@ -166,11 +200,22 @@ export function ThemeButton({ className }: { className?: string }) {
       title={`Theme: ${current.label}`}
       data-theme-button
       className={cn(
-        "grid size-8 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "bollard-press grid size-8 place-items-center overflow-hidden rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
         className,
       )}
     >
-      <Icon className="size-4" aria-hidden />
+      <AnimatePresence mode="wait" initial={false}>
+        <m.span
+          key={current.value}
+          initial={reduce ? { opacity: 0 } : { opacity: 0, rotate: -30, scale: 0.75 }}
+          animate={{ opacity: 1, rotate: 0, scale: 1 }}
+          exit={reduce ? { opacity: 0 } : { opacity: 0, rotate: 30, scale: 0.75 }}
+          transition={popSpring}
+          className="grid place-items-center"
+        >
+          <Icon className="size-4" aria-hidden />
+        </m.span>
+      </AnimatePresence>
     </button>
   )
 }

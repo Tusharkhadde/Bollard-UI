@@ -143,12 +143,23 @@ export function digitMoves(from: string, to: string): { digit: string; source: n
 /** The typed year struck through beside the corrected one, with the digits that moved highlighted. Purely visual. */
 function YearSwap({ from, to }: { from: string; to: string }) {
   return (
-    <span aria-hidden className="inline-flex items-center gap-1 font-mono tabular-nums">
+    <span aria-hidden className="group/year inline-flex items-center gap-1 rounded-md px-1 font-mono tabular-nums transition-colors duration-150 hover:bg-amber-500/10 motion-reduce:transition-none">
       <s className="text-muted-foreground decoration-amber-600/70">{from}</s>
-      <span className="text-muted-foreground">→</span>
+      <span className="inline-block text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/year:translate-x-0.5 motion-reduce:transform-none">→</span>
       <span className="inline-flex">
         {digitMoves(from, to).map(({ digit, source }, at) => (
-          <span key={at} className={cn(source !== at && "rounded-sm bg-amber-300/50 dark:bg-amber-400/25")}>
+          <span
+            key={at}
+            style={
+              source !== at
+                ? { transform: "translateY(0)", transitionDelay: `${at * 35}ms` }
+                : undefined
+            }
+            className={cn(
+              "inline-block transition-[transform,background-color] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transform-none",
+              source !== at && "rounded-sm bg-amber-300/55 px-px group-hover/year:-translate-y-0.5 dark:bg-amber-400/30",
+            )}
+          >
             {digit}
           </span>
         ))}

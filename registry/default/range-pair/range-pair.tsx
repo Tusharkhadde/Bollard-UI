@@ -220,8 +220,12 @@ export function RangePair({
       {label && <legend className="mb-1.5 text-sm font-medium">{label}</legend>}
       <div className="grid gap-3 @xs:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @xs:items-end">
         {end("from", fromLabel, fromRef)}
-        <span aria-hidden className="hidden h-9 items-center text-muted-foreground @xs:flex">
-          {check?.problem === "reversed" ? <ArrowLeftRight className="size-4 text-amber-600 dark:text-amber-400" /> : <ArrowRight className="size-4" />}
+        <span aria-hidden className="hidden h-9 items-center text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] @xs:flex motion-reduce:transform-none">
+          {check?.problem === "reversed" ? (
+            <ArrowLeftRight className="size-4 scale-110 text-amber-600 transition-transform duration-200 dark:text-amber-400" />
+          ) : (
+            <ArrowRight className="size-4 transition-transform duration-200" />
+          )}
         </span>
         {end("to", toLabel)}
       </div>
@@ -237,8 +241,8 @@ export function RangePair({
                   </button>
                 )}
                 {check?.problem === "reversed" && (
-                  <button type="button" onClick={() => apply({ from: range.to, to: range.from })} className={fixClass}>
-                    <ArrowLeftRight aria-hidden className="size-3.5" />
+                  <button type="button" onClick={() => apply({ from: range.to, to: range.from })} className={cn(fixClass, "group/swap")}>
+                    <ArrowLeftRight aria-hidden className="size-3.5 transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/swap:rotate-180 motion-reduce:transform-none" />
                     {swapLabel}
                   </button>
                 )}
