@@ -262,6 +262,7 @@ export function DuplicatePaymentGuard({
   return (
     <div data-slot="duplicate-payment-guard" data-ui-state={uiState} data-state={phase} data-repeat={match?.kind} className={cn("grid w-full gap-1.5", className)} {...props}>
       <div data-slot="duplicate-payment-guard-radius" className="grid gap-1.5">
+        <style>{`@keyframes bollard-notice-enter{from{opacity:0;transform:translate3d(0,4px,0)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){[data-slot=duplicate-payment-guard] *{animation:none!important}}`}</style>
         <ConsequenceSentence state="warning">This looks like a payment you already sent.</ConsequenceSentence>
       </div>
       <div className="flex gap-2">
@@ -295,7 +296,7 @@ export function DuplicatePaymentGuard({
 
       <div id={hintId} className="text-xs empty:hidden">
         {match && phase !== "paying" && phase !== "paid" && (
-          <p className={cn("flex gap-1.5", tone)}>
+          <p className={cn("flex gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/8 px-2 py-1.5 motion-safe:animate-[bollard-notice-enter_200ms_cubic-bezier(0.16,1,0.3,1)_both]", tone)}>
             <span className="flex h-6 shrink-0 items-center">
               {match.kind === "pending" ? <Hourglass aria-hidden className="size-3.5" /> : match.kind === "recent" ? <Repeat aria-hidden className="size-3.5" /> : <CircleCheck aria-hidden className="size-3.5" />}
             </span>

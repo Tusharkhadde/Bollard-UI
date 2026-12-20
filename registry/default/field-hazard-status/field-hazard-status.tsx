@@ -31,10 +31,31 @@ const hazardMotionStyle = `
 @keyframes bollard-rail-draw { from { transform: scaleY(0); opacity: 0.35; } to { transform: scaleY(1); opacity: 1; } }
 @keyframes bollard-notice-enter { from { opacity: 0; transform: translate3d(0, 4px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 @keyframes bollard-icon-pop { 0% { opacity: 0.4; transform: scale(0.76); } 65% { opacity: 1; transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes bollard-stripe-rise { from { transform: scaleX(0); opacity: 0.4; } to { transform: scaleX(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  [data-correction-rail], [data-hazard-status], [data-field-notice], [data-hazard-icon] { animation: none !important; }
+  [data-correction-rail], [data-hazard-status], [data-field-notice], [data-hazard-icon], [data-hazard-stripe] { animation: none !important; }
 }
 `
+
+function HazardStripe({ state }: { state: FieldValidationState }) {
+  if (state !== "failed" && state !== "warning") return null
+  return (
+    <span
+      aria-hidden
+      data-hazard-stripe={state}
+      style={{
+        transformOrigin: "left center",
+        animation: "bollard-stripe-rise 280ms cubic-bezier(0.16, 1, 0.3, 1) both",
+      }}
+      className={cn(
+        "pointer-events-none absolute inset-x-0 top-0 h-1 origin-left",
+        state === "failed"
+          ? "bg-[repeating-linear-gradient(135deg,#111_0_6px,#ef4444_6px_12px)]"
+          : "bg-[repeating-linear-gradient(135deg,#111_0_6px,#f59e0b_6px_12px)]",
+      )}
+    />
+  )
+}
 
 let hazardStylesInjected = false
 function HazardMotionStyles() {
@@ -94,14 +115,15 @@ export function FieldHazardStatus({
       tabIndex={summaryRef ? -1 : undefined}
       style={{ animation: "bollard-notice-enter 200ms cubic-bezier(0.16, 1, 0.3, 1) both" }}
       className={cn(
-        "relative flex items-stretch gap-3 rounded-lg bg-muted/40 px-3 py-2.5 outline-none transition-[background-color,box-shadow] duration-200 focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
-        state === "warning" && "bg-amber-500/[0.06] dark:bg-amber-400/[0.07]",
-        state === "failed" && "bg-red-500/[0.06] dark:bg-red-400/[0.07]",
+        "relative flex items-stretch gap-3 overflow-hidden rounded-lg bg-muted/40 px-3 py-2.5 pt-3.5 outline-none transition-[background-color,box-shadow,transform] duration-200 focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none",
+        state === "warning" && "bg-amber-500/[0.06] shadow-[0_8px_24px_-16px_rgb(245_158_11/0.55)] dark:bg-amber-400/[0.07]",
+        state === "failed" && "bg-red-500/[0.06] shadow-[0_8px_24px_-16px_rgb(239_68_68/0.5)] dark:bg-red-400/[0.07]",
         state === "passed" && "bg-emerald-500/[0.06] dark:bg-emerald-400/[0.07]",
         className,
       )}
     >
       <HazardMotionStyles />
+      <HazardStripe state={state} />
       <CorrectionRail key={`rail-${state}`} state={state} />
       <Icon
         key={`icon-${state}`}
@@ -159,7 +181,7 @@ export function FieldNotice({
       data-field-notice={state}
       style={{ animation: "bollard-notice-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both" }}
       className={cn(
-        "flex items-start gap-2.5 py-1 text-xs transition-colors duration-200 motion-reduce:transition-none",
+        "relative flex items-start gap-2.5 overflow-hidden rounded-md py-1.5 pl-1 text-xs transition-[color,background-color,transform] duration-200 motion-reduce:transition-none",
         state === "failed" && "text-red-800 dark:text-red-200",
         state === "warning" && "text-amber-950 dark:text-amber-100",
         state === "passed" && "text-emerald-800 dark:text-emerald-300",
@@ -167,6 +189,7 @@ export function FieldNotice({
       )}
     >
       <HazardMotionStyles />
+      <HazardStripe state={state} />
       <CorrectionRail key={`rail-${state}`} state={state} />
       <span
         key={`icon-${state}`}

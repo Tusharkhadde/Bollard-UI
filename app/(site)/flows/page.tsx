@@ -9,13 +9,13 @@ import { absoluteUrl, SAME_AS_PROFILES, SITE_NAME, SITE_URL } from "@/lib/site"
 
 export const metadata: Metadata = {
   title: "Application Flows & Mistake Prevention",
-  description: "Browse 341 React guardrail components grouped by flow: checkout, sign-up, danger zone, settings, dev tools, India, scheduling, and forms.",
+  description: "Browse 348 React guardrail components grouped by flow: checkout, sign-up, danger zone, settings, dev tools, India, scheduling, and forms.",
   alternates: { canonical: "/flows" },
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
     title: `Application Flows & Mistake Prevention | ${SITE_NAME}`,
-    description: "Browse 341 React guardrail components grouped by flow: checkout, sign-up, danger zone, settings, dev tools, India, scheduling, and forms.",
+    description: "Browse 348 React guardrail components grouped by flow: checkout, sign-up, danger zone, settings, dev tools, India, scheduling, and forms.",
     url: absoluteUrl("/flows"),
   },
 }

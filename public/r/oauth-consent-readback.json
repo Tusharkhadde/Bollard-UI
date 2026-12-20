@@ -1,0 +1,79 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "oauth-consent-readback",
+  "title": "OAuth Consent Readback",
+  "description": "Consent card that names the signed-in account, lets optional scopes be dropped, shows the redirect host, warns on localhost returns, and flags a new client or extra scopes.",
+  "dependencies": [
+    "lucide-react",
+    "motion"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
+  "files": [
+    {
+      "path": "registry/default/oauth-consent-readback/oauth-consent-readback.tsx",
+      "content": "\"use client\"\r\n\r\n// Bollard UI — oauth-consent-readback · MIT licence · https://bollard-ui.vercel.app/components/oauth-consent-readback\r\n\r\nimport * as React from \"react\"\r\nimport { ArrowUpRight, ShieldAlert } from \"lucide-react\"\r\nimport { motion, useReducedMotion } from \"motion/react\"\r\n\r\nimport { cn } from \"@/lib/utils\"\r\nimport { ConsequenceSentence } from \"@/components/ui/field-hazard-status\"\r\n\r\nimport { reviewConsent, type ConsentRequest, type ConsentScope } from \"./review-consent\"\r\n\r\nexport { isLocalRedirect, redirectHost, reviewConsent, type ConsentRequest, type ConsentReview, type ConsentScope } from \"./review-consent\"\r\n\r\nexport const OAUTH_CONSENT_MESSAGES = {\r\n  title: \"Review what this app can do\",\r\n  account: \"Signed in as\",\r\n  returns: \"After Allow, the code goes to\",\r\n  local: \"This returns to an app on this computer. Approve only if you just started that app.\",\r\n  expanded: \"This asks for more access than you granted before.\",\r\n  client: \"This is a different client from the one you approved earlier.\",\r\n  allow: \"Allow selected\",\r\n  deny: \"Deny\",\r\n  allowed: \"Allowed the selected scopes.\",\r\n  denied: \"Denied. Nothing was shared.\",\r\n}\r\n\r\ntype Messages = typeof OAUTH_CONSENT_MESSAGES\r\n\r\nexport interface OauthConsentReadbackProps extends Omit<React.ComponentProps<\"div\">, \"children\" | \"onChange\">, ConsentRequest {\r\n  onAllow?: (scopes: string[]) => void | Promise<void>\r\n  onDeny?: () => void | Promise<void>\r\n  messages?: Partial<Messages>\r\n}\r\n\r\n/** Consent card that names the account, the app, every scope, and the redirect host. */\r\nexport function OauthConsentReadback({\r\n  appName,\r\n  account,\r\n  redirectUri,\r\n  scopes,\r\n  previouslyGranted,\r\n  clientId,\r\n  previousClientId,\r\n  onAllow,\r\n  onDeny,\r\n  messages,\r\n  className,\r\n  ...props\r\n}: OauthConsentReadbackProps) {\r\n  const copy = { ...OAUTH_CONSENT_MESSAGES, ...messages }\r\n  const reduce = useReducedMotion()\r\n  const review = React.useMemo(\r\n    () => reviewConsent({ appName, account, redirectUri, scopes, previouslyGranted, clientId, previousClientId }),\r\n    [appName, account, redirectUri, scopes, previouslyGranted, clientId, previousClientId],\r\n  )\r\n  const [picked, setPicked] = React.useState(() => new Set(scopes.filter((s) => s.required || s.risk !== \"high\").map((s) => s.id)))\r\n  const [done, setDone] = React.useState<string | null>(null)\r\n  const caught = review.expanded || review.clientChanged || review.risky.length > 0 || review.localRedirect\r\n\r\n  const toggle = (scope: ConsentScope) => {\r\n    if (scope.required) return\r\n    setPicked((prev) => {\r\n      const next = new Set(prev)\r\n      if (next.has(scope.id)) next.delete(scope.id)\r\n      else next.add(scope.id)\r\n      return next\r\n    })\r\n  }\r\n\r\n  return (\r\n    <div data-slot=\"oauth-consent-readback\" className={cn(\"w-full min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm\", className)} {...props}>\r\n      <motion.div\r\n        aria-hidden\r\n        initial={false}\r\n        animate={{ scaleY: caught ? 1 : 0.2, opacity: caught ? 1 : 0.4 }}\r\n        transition={reduce ? { duration: 0.15 } : { type: \"spring\", stiffness: 400, damping: 28 }}\r\n        className=\"h-1.5 origin-top bg-[repeating-linear-gradient(135deg,#111_0_7px,#f59e0b_7px_14px)]\"\r\n      />\r\n      <div className=\"grid gap-3 p-4\">\r\n        <div className=\"flex flex-wrap items-start justify-between gap-2\">\r\n          <div>\r\n            <p className=\"text-[11px] font-medium text-muted-foreground\">{appName}</p>\r\n            <h3 className=\"mt-1 text-sm font-semibold\">{copy.title}</h3>\r\n          </div>\r\n          <span className={cn(\"inline-flex h-6 shrink-0 items-center rounded-md border px-2 text-[11px] font-medium\", caught ? \"border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100\" : \"border-border bg-muted/50 text-muted-foreground\")}>\r\n            {picked.size} of {scopes.length} scopes\r\n          </span>\r\n        </div>\r\n        <p className=\"text-sm\">\r\n          {copy.account} <span className=\"font-medium\">{account}</span>\r\n        </p>\r\n        <ConsequenceSentence>\r\n          {copy.returns} <span className=\"font-mono text-foreground\">{review.host}</span>\r\n        </ConsequenceSentence>\r\n        {review.localRedirect ? <p className=\"text-sm text-amber-800 dark:text-amber-300\">{copy.local}</p> : null}\r\n        {review.expanded ? <p className=\"text-sm text-amber-800 dark:text-amber-300\">{copy.expanded}</p> : null}\r\n        {review.clientChanged ? <p className=\"flex gap-2 text-sm text-amber-800 dark:text-amber-300\"><ShieldAlert className=\"mt-0.5 size-3.5\" aria-hidden />{copy.client}</p> : null}\r\n        <ul className=\"grid gap-1.5\">\r\n          {scopes.map((scope, i) => {\r\n            const on = picked.has(scope.id)\r\n            return (\r\n              <motion.li\r\n                key={scope.id}\r\n                initial={reduce ? false : { opacity: 0, y: 8 }}\r\n                animate={{ opacity: 1, y: 0 }}\r\n                transition={{ delay: reduce ? 0 : i * 0.04 }}\r\n              >\r\n                <label className={cn(\"flex cursor-pointer items-start gap-2 rounded-lg border p-2.5\", on ? \"bg-muted/40\" : \"opacity-70\")}>\r\n                  <input\r\n                    type=\"checkbox\"\r\n                    className=\"mt-1\"\r\n                    checked={on}\r\n                    disabled={scope.required}\r\n                    onChange={() => toggle(scope)}\r\n                  />\r\n                  <span>\r\n                    <span className=\"text-sm font-medium\">{scope.label}</span>\r\n                    {scope.required ? <span className=\"ml-2 text-[11px] text-muted-foreground\">Required</span> : null}\r\n                    {scope.description ? <span className=\"mt-0.5 block text-xs text-muted-foreground\">{scope.description}</span> : null}\r\n                  </span>\r\n                </label>\r\n              </motion.li>\r\n            )\r\n          })}\r\n        </ul>\r\n        <p className=\"flex min-w-0 items-start gap-1.5 break-all font-mono text-xs text-muted-foreground\">\r\n          <ArrowUpRight className=\"mt-0.5 size-3.5 shrink-0\" aria-hidden />\r\n          {redirectUri}\r\n        </p>\r\n        <div className=\"flex flex-wrap gap-2\">\r\n          <button\r\n            type=\"button\"\r\n            onClick={() => {\r\n              void onAllow?.([...picked])\r\n              setDone(copy.allowed)\r\n            }}\r\n            className=\"inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50\"\r\n          >\r\n            {copy.allow}\r\n          </button>\r\n          <button\r\n            type=\"button\"\r\n            onClick={() => {\r\n              void onDeny?.()\r\n              setDone(copy.denied)\r\n            }}\r\n            className=\"inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50\"\r\n          >\r\n            {copy.deny}\r\n          </button>\r\n        </div>\r\n        <p className=\"sr-only\" aria-live=\"polite\">{done ?? copy.title}</p>\r\n        {done ? <p className=\"text-xs text-muted-foreground\">{done}</p> : null}\r\n      </div>\r\n    </div>\r\n  )\r\n}\r\n",
+      "type": "registry:ui",
+      "target": "@ui/oauth-consent-readback.tsx"
+    },
+    {
+      "path": "registry/default/oauth-consent-readback/review-consent.ts",
+      "content": "// Bollard UI — oauth-consent-readback · MIT licence · https://bollard-ui.vercel.app/components/oauth-consent-readback\r\n\r\nexport interface ConsentScope {\r\n  id: string\r\n  label: string\r\n  description?: string\r\n  required?: boolean\r\n  risk?: \"low\" | \"medium\" | \"high\"\r\n}\r\n\r\nexport interface ConsentRequest {\r\n  appName: string\r\n  account: string\r\n  redirectUri: string\r\n  scopes: ConsentScope[]\r\n  previouslyGranted?: string[]\r\n  clientId?: string\r\n  previousClientId?: string\r\n}\r\n\r\nexport interface ConsentReview {\r\n  host: string\r\n  localRedirect: boolean\r\n  newScopes: ConsentScope[]\r\n  expanded: boolean\r\n  clientChanged: boolean\r\n  risky: ConsentScope[]\r\n}\r\n\r\nexport function redirectHost(uri: string) {\r\n  try {\r\n    return new URL(uri).host || uri\r\n  } catch {\r\n    return uri\r\n  }\r\n}\r\n\r\nexport function isLocalRedirect(uri: string) {\r\n  try {\r\n    const url = new URL(uri)\r\n    const customScheme = url.protocol !== \"http:\" && url.protocol !== \"https:\"\r\n    return url.hostname === \"localhost\" || url.hostname === \"127.0.0.1\" || url.hostname === \"[::1]\" || customScheme\r\n  } catch {\r\n    return /^(localhost|127\\.0\\.0\\.1)/i.test(uri)\r\n  }\r\n}\r\n\r\n/** Reads an OAuth / MCP consent request back as account, app, scopes and return host. */\r\nexport function reviewConsent(request: ConsentRequest): ConsentReview {\r\n  const previous = new Set(request.previouslyGranted ?? [])\r\n  const newScopes = request.scopes.filter((scope) => !previous.has(scope.id))\r\n  return {\r\n    host: redirectHost(request.redirectUri),\r\n    localRedirect: isLocalRedirect(request.redirectUri),\r\n    newScopes,\r\n    expanded: previous.size > 0 && newScopes.length > 0,\r\n    clientChanged: Boolean(request.previousClientId && request.clientId && request.previousClientId !== request.clientId),\r\n    risky: request.scopes.filter((scope) => scope.risk === \"high\" || /delete|write|admin|pay/i.test(scope.id + scope.label)),\r\n  }\r\n}\r\n",
+      "type": "registry:ui",
+      "target": "@components/oauth-consent-readback/review-consent.ts"
+    }
+  ],
+  "meta": {
+    "stops": "App granted more access than intended",
+    "mistakes": [
+      "oauth consent phishing",
+      "mcp oauth takeover",
+      "approved the wrong redirect"
+    ],
+    "aliases": [
+      "oauth",
+      "consent",
+      "scopes",
+      "mcp",
+      "redirect uri"
+    ],
+    "flows": [
+      "signup-login",
+      "devtools"
+    ],
+    "fields": [
+      "text"
+    ],
+    "summary": "Shows which account, app, scopes and return host an OAuth or MCP grant would use.",
+    "server": "Bind consent to client_id, redirect URI and scopes; never reuse approval across clients.",
+    "catches": [
+      "A grant that returns to an unexpected host",
+      "A different client reusing an earlier approval",
+      "New scopes beyond the previous grant",
+      "High-risk write or payment scopes left ticked by default"
+    ],
+    "limits": [
+      "Does not issue tokens; the authorization server must honour the selected scopes",
+      "Redirect URI matching still belongs on the server",
+      "Local redirects are a caution, not proof of an attack"
+    ],
+    "a11y": [
+      "Each scope is a labelled checkbox",
+      "Required scopes stay checked and disabled",
+      "Deny is as reachable as Allow",
+      "Animations are skipped under reduced motion"
+    ],
+    "usage": "import { OAUTH_CONSENT_MESSAGES } from \"@/components/ui/oauth-consent-readback\"",
+    "runtimeDependencies": [
+      "lucide-react",
+      "motion"
+    ],
+    "zeroRuntimeDependencies": false
+  },
+  "docs": "https://bollard-ui.vercel.app/components/oauth-consent-readback",
+  "categories": [
+    "Agent / Human-in-the-loop"
+  ],
+  "type": "registry:ui"
+}

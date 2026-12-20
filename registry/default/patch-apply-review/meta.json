@@ -1,0 +1,30 @@
+{
+  "title": "Patch Apply Review",
+  "summary": "Holds a coding-agent patch when it touches secrets, production, workflows or lockfiles.",
+  "description": "Reviews files a coding agent wants to apply, flags secrets, production env files, workflow edits, lockfile rewrites and pipe-to-shell install scripts, and keeps Apply locked until each finding is acknowledged.",
+  "catches": [
+    "A secret added in the patch",
+    "Edits to production or .env files",
+    "GitHub Actions workflow changes",
+    "Lockfile rewrites and install scripts that pipe to a shell"
+  ],
+  "limits": [
+    "Does not apply the patch; the host does that after onApply",
+    "Secret detection is pattern-based",
+    "A clean review is not a security audit of the diff"
+  ],
+  "a11y": [
+    "Each finding is a labelled checkbox",
+    "Apply stays disabled until findings are acknowledged",
+    "Risk is named in text",
+    "Animations are skipped under reduced motion"
+  ],
+  "server": "Apply patches in a sandbox and re-scan the committed diff in CI.",
+  "dependencies": ["lucide-react", "motion"],
+  "registryDependencies": ["https://bollard-ui.vercel.app/r/field-hazard-status.json"],
+  "stops": "Agent patch wrote a secret or prod change",
+  "mistakes": ["ai agent applied a bad patch", "secret in generated diff", "workflow changed by agent"],
+  "aliases": ["diff", "patch", "coding agent", "apply", "lockfile"],
+  "flows": ["devtools"],
+  "fields": ["code"]
+}
