@@ -6,7 +6,7 @@ import * as React from "react"
 import { Check, LoaderCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const KEYFRAMES =
   "@keyframes cui-hold-to-confirm-shake{0%,100%{transform:none}25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}}"
@@ -299,7 +299,7 @@ export function HoldToConfirm({
           ))}
         </span>
       </button>
-      <BlastRadiusChip tone={variant === "destructive" || hinting ? "failed" : phase === "confirmed" ? "passed" : "warning"} label={radius} />
+      <span className={cn("text-xs", variant === "destructive" || hinting ? "text-red-700 dark:text-red-400" : phase === "confirmed" ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>{radius}</span>
       {/* Outside the button, so the hint describes it instead of joining its name, and the status is announced. */}
       <span id={hintId} className="sr-only">
         {holdHint}

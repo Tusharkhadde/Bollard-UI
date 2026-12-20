@@ -6,7 +6,7 @@ import * as React from "react"
 import { Check, Download, EyeOff, HardDrive, ShieldOff } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, IrreversibilityMeter, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, IrreversibilityMeter, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { probeStorage, type StorageReport, type StorageRisk } from "./storage-probe"
 
 export * from "./storage-probe"
@@ -164,14 +164,6 @@ export function PrivateModeNotice({
             {text}
           </p>
         )}
-        {atRisk && (
-          <div data-slot="private-mode-notice-radius" className="mt-1.5 flex flex-wrap gap-1">
-            <BlastRadiusChip tone="neutral" label="People · you" />
-            <BlastRadiusChip label="Money · unsaved work" />
-            <BlastRadiusChip tone={risk === "private" || risk === "blocked" ? "failed" : "warning"} label={`Env · ${risk}`} />
-            <BlastRadiusChip label="Time · gone when this window closes" />
-          </div>
-        )}
       </div>
     )
   }
@@ -204,12 +196,6 @@ export function PrivateModeNotice({
               <div className="min-w-0 flex-1 py-0.5">
                 <p className="font-medium">{message}</p>
                 <div data-slot="private-mode-notice-radius" className="mt-1.5 grid gap-1.5">
-                  <div className="flex flex-wrap gap-1.5">
-                    <BlastRadiusChip tone="neutral" label="People · you" />
-                    <BlastRadiusChip tone={hasUnsavedWork ? "failed" : "neutral"} label={hasUnsavedWork ? "Money · unsaved work" : "Money · nothing waiting"} />
-                    <BlastRadiusChip tone={risk === "private" || risk === "blocked" ? "failed" : "warning"} label={`Env · ${risk}`} />
-                    <BlastRadiusChip label="Time · lost on close" />
-                  </div>
                   {(risk === "private" || risk === "blocked") && <IrreversibilityMeter value={hasUnsavedWork ? 0.95 : 0.6} label="Closing throws this window's work away" />}
                   <ConsequenceSentence state={risk === "full" ? "warning" : "failed"}>{message}</ConsequenceSentence>
                 </div>

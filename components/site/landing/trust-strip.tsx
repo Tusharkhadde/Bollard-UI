@@ -62,7 +62,7 @@ export async function TrustStrip({ total }: { total: number }) {
       </ul>
       <div aria-label="Supported frameworks" className="overflow-hidden border-t py-3">
         <div className="flex w-max animate-[marquee_24s_linear_infinite] gap-8 px-4 font-mono text-[11px] tracking-wide text-muted-foreground motion-reduce:animate-none">
-          {Array.from({ length: 2 }, (_, copy) => <span key={copy} aria-hidden={copy === 1} className="flex gap-8"><span>MIT LICENSE</span><span>SHADCN REGISTRY</span><span>341 GUARD COMPONENTS</span><span>NEXT.JS</span><span>VITE</span><span>REMIX</span></span>)}
+          {Array.from({ length: 2 }, (_, copy) => <span key={copy} aria-hidden={copy === 1} className="flex gap-8"><span>MIT LICENSE</span><span>SHADCN REGISTRY</span><span>{total} GUARD COMPONENTS</span><span>NEXT.JS</span><span>VITE</span><span>REMIX</span></span>)}
         </div>
       </div>
     </section>

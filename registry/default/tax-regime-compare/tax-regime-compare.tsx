@@ -6,7 +6,7 @@ import * as React from "react"
 import { ExternalLink, IndianRupee, Scale } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { FieldNotice, RadiusDiff, fieldControlClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { FieldNotice, fieldControlClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { compareRegimes, HRA_FIFTY_PERCENT_CITIES, type DeductionKey, type Regime, type TaxComparison, type TaxInput, type TaxIssue, type TaxOptions } from "./tax"
 
 export { compareRegimes, HRA_FIFTY_PERCENT_CITIES, LIMITS, regimeTax, type AgeBand, type DeductionKey, type Regime, type RegimeTax, type TaxComparison, type TaxInput, type TaxIssue, type TaxOptions } from "./tax"
@@ -106,7 +106,7 @@ export function TaxRegimeCompare({ value, defaultValue, onValueChange, onCompare
     requestAnimationFrame(() => (rootRef.current?.querySelector<HTMLElement>("[data-fix]") ?? rootRef.current?.querySelector<HTMLElement>("input[type=radio]:checked") ?? rootRef.current?.querySelector<HTMLElement>("input"))?.focus())
   const fix = (label: string, patch: Partial<TaxInput>) => (
     <button key={label} type="button" data-fix onClick={() => { setDrafts({}); commit(patch); refocus() }}
-      className="inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 transition-colors outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200">
+      className="inline-flex h-8 items-center rounded-md border border-amber-500/40 px-2.5 font-medium text-amber-900 transition-colors outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200">
       {label}
     </button>
   )
@@ -169,11 +169,38 @@ export function TaxRegimeCompare({ value, defaultValue, onValueChange, onCompare
 
   return (
     <section ref={rootRef} aria-labelledby={`${id}-h`} data-slot="tax-regime-compare" data-state={result.issues.length ? "warning" : "ok"} data-ui-state={mapFieldState({ warning: result.issues.length > 0, passed: num(input.salary) > 0 && result.issues.length === 0 })}
-      className={cn("@container grid w-full max-w-md min-w-0 gap-3 rounded-lg border bg-card p-4 text-sm text-card-foreground shadow-xs", className)} {...props}>
+      className={cn("@container grid w-full max-w-lg min-w-0 gap-4 rounded-xl border bg-card p-4 text-sm text-card-foreground sm:p-5", className)} {...props}>
       <h3 id={`${id}-h`} className="flex items-center gap-2 font-medium">
         <Scale aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0">{t.heading}</span>
       </h3>
+
+      {num(input.salary) > 0 && (
+        <div className="grid gap-3">
+          <p className="text-2xl font-semibold tracking-tight tabular-nums">
+            {result.winner === "tie" ? t.tie : `${regimeName(result.winner)} · ${fill(t.wins, { amount: rupees(result.saving) })}`}
+          </p>
+          <div className="grid grid-cols-2 gap-2">{card("old")}{card("new")}</div>
+          <p className="flex gap-1.5 text-xs text-muted-foreground">
+            <IndianRupee aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0">{breakEvenLine}</span>
+          </p>
+          {result.issues.length > 0 && (
+            <ul className="grid gap-2">
+              {result.issues.map((issue, i) => {
+                const [text, fixes] = render(issue)
+                return (
+                  <li key={`${issue.kind}-${i}`}>
+                    <FieldNotice state="warning" action={fixes.length > 0 ? <span className="flex flex-wrap gap-2">{fixes}</span> : undefined}>
+                      {text}
+                    </FieldNotice>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="grid min-w-0 grid-cols-2 gap-3">
         {amount("salary", t.salary)}
@@ -200,42 +227,12 @@ export function TaxRegimeCompare({ value, defaultValue, onValueChange, onCompare
       <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <legend className="mb-1.5 text-xs font-medium">{t.choice}</legend>
         {(["new", "old"] as const).map((r) => (
-          <label key={r} className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border px-3 text-xs font-medium has-[:checked]:bg-accent has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50">
-            <input type="radio" name={`${id}-regime`} value={r} checked={input.regime === r} onChange={() => commit({ regime: r })} className="size-3.5 accent-primary outline-none" />
+          <label key={r} className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-xs font-medium has-[:checked]:bg-accent has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50">
+            <input type="radio" name={`${id}-regime`} value={r} checked={input.regime === r} onChange={() => commit({ regime: r })} className="size-4 accent-primary outline-none" />
             {regimeName(r)}
           </label>
         ))}
       </fieldset>
-
-      {num(input.salary) > 0 && (
-        <div className="grid gap-3">
-          <RadiusDiff
-            leftLabel={regimeName("old")}
-            rightLabel={regimeName("new")}
-            left={<span className="font-mono tabular-nums">{rupees(result.old.total)}</span>}
-            right={<span className="font-mono tabular-nums">{rupees(result.new.total)}</span>}
-          />
-          <div className="grid grid-cols-2 gap-2">{card("old")}{card("new")}</div>
-          <p className="flex gap-1.5 text-xs text-muted-foreground">
-            <IndianRupee aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-            <span className="min-w-0">{breakEvenLine}</span>
-          </p>
-          {result.issues.length > 0 && (
-            <ul className="grid gap-2">
-              {result.issues.map((issue, i) => {
-                const [text, fixes] = render(issue)
-                return (
-                  <li key={`${issue.kind}-${i}`}>
-                    <FieldNotice state="warning" action={fixes.length > 0 ? <span className="flex flex-wrap gap-2">{fixes}</span> : undefined}>
-                      {text}
-                    </FieldNotice>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-      )}
 
       <p className="border-t pt-3 text-xs text-muted-foreground">
         {t.note}{" "}

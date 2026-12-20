@@ -6,7 +6,7 @@ import * as React from "react"
 import { Contact, Eye, FileText, Globe, LoaderCircle, Pencil, Repeat, Send, ShieldAlert, Undo2, UserPlus, Users, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   analyzeExposure,
   DEFAULT_SENSITIVE_TERMS,
@@ -261,12 +261,6 @@ export function CalendarExternalGuestGuard({
       {...props}
     >
       <div data-slot="calendar-external-guest-guard-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · guests outside your org" />
-          <BlastRadiusChip tone="neutral" label="Money · no charge on the invite" />
-          <BlastRadiusChip tone="warning" label="Env · this calendar" />
-          <BlastRadiusChip tone="warning" label="Time · the meeting time" />
-        </div>
         <ConsequenceSentence state="warning">External guests can see the event details.</ConsequenceSentence>
       </div>
       <h3 id={`${id}-title`} className="flex items-center gap-2 font-medium">

@@ -6,7 +6,7 @@ import * as React from "react"
 import { BadgeCheck, CircleAlert, LoaderCircle, RotateCw, TriangleAlert, UserPlus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { comparePayeeNames, type PayeeVerdict } from "./payee-match"
 
 export { comparePayeeNames, nameTokens, type PayeeVerdict } from "./payee-match"
@@ -200,12 +200,6 @@ export function PayeeCheck({
   return (
     <div data-slot="payee-check" data-ui-state={uiState} className={cn("grid w-full max-w-sm gap-3", className)} {...props}>
       <div data-slot="payee-check-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the payee" />
-          <BlastRadiusChip tone="neutral" label="Money · the amount" />
-          <BlastRadiusChip tone="warning" label="Env · this payment" />
-          <BlastRadiusChip tone="warning" label="Time · once it leaves" />
-        </div>
         <ConsequenceSentence state="warning">Paying the wrong person is hard to reverse.</ConsequenceSentence>
       </div>
       <style>{`@keyframes cui-payee-check-reveal{from{opacity:0;transform:translateY(-4px)}}`}</style>

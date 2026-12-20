@@ -7,7 +7,7 @@ import { TZDate, tzOffset } from "@date-fns/tz"
 import { addDays, format, startOfDay } from "date-fns"
 import { CalendarClock, Clock, Moon } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Weekends that aren't Saturday–Sunday, by IANA zone (0 = Sunday). Everything else defaults to [6, 0]. */
 const WEEKENDS: Record<string, number[]> = {
@@ -204,12 +204,6 @@ export function SendTimeCheck({
   return (
     <div data-slot="send-time-check" data-ui-state={uiState} data-state={check?.reason ?? "ok"} className={cn("grid gap-1.5", className)} {...props}>
       <div data-slot="send-time-check-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the recipient" />
-          <BlastRadiusChip tone="neutral" label="Money · no charge" />
-          <BlastRadiusChip tone="warning" label="Env · their local time" />
-          <BlastRadiusChip tone="warning" label="Time · when the message arrives" />
-        </div>
         <ConsequenceSentence state="warning">It may land outside their working hours.</ConsequenceSentence>
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}

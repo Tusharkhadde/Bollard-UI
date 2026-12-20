@@ -6,7 +6,7 @@ import * as React from "react"
 import { Feather, Signal, SignalLow, Wifi } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
 const action =
@@ -212,18 +212,14 @@ export function DataCostNotice({
           <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", tone.icon, waiting && "motion-safe:animate-pulse")} />
           <div className="min-w-0 flex-1" role="status">
             <p className="font-medium">{waiting ? fill(waitingText, values) : fill(title, values)}</p>
-            <div data-slot="data-cost-notice-radius" className="mt-1.5 grid gap-1.5">
-              <div className="flex flex-wrap gap-1.5">
-                <BlastRadiusChip tone="neutral" label="People · you" />
-                <BlastRadiusChip tone={reason === "cellular" ? "warning" : "neutral"} label={`Money · ${formatBytes(bytes)} on this plan`} />
-                <BlastRadiusChip tone={reason === "cellular" ? "warning" : "neutral"} label={`Env · ${reason}`} />
-                <BlastRadiusChip label={`Time · ${time || "unmeasured"}`} />
+            {!waiting && (
+              <div data-slot="data-cost-notice-radius" className="mt-1.5 grid gap-1.5">
+                <ConsequenceSentence>{fill(detailText, values)}{time ? `, ${fill(timeText, values)}` : ""}</ConsequenceSentence>
+                {lighter && (
+                  <RadiusDiff leftLabel="Full" rightLabel="Lighter" left={`${formatBytes(bytes)}${time ? ` · ${time}` : ""}`} right={`${formatBytes(lighter.bytes)}${lighterTime ? ` · ${lighterTime}` : ""}`} />
+                )}
               </div>
-              {!waiting && <ConsequenceSentence>{fill(detailText, values)}{time ? `, ${fill(timeText, values)}` : ""}</ConsequenceSentence>}
-              {lighter && !waiting && (
-                <RadiusDiff leftLabel="Full" rightLabel="Lighter" left={`${formatBytes(bytes)}${time ? ` · ${time}` : ""}`} right={`${formatBytes(lighter.bytes)}${lighterTime ? ` · ${lighterTime}` : ""}`} />
-              )}
-            </div>
+            )}
             {!waiting && (
               <p ref={detailRef} className="sr-only">
                 {fill(detailText, values)}

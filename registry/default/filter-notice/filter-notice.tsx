@@ -6,7 +6,7 @@ import * as React from "react"
 import { ListFilter, SearchX, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -139,12 +139,6 @@ export function FilterNotice({
         <button type="button" onClick={onClearAll} className={cn(action, shown === 0 ? tone.solid : tone.outline)}>
           {clearAllLabel}
         </button>
-      </div>
-      <div data-slot="filter-notice-radius" className="flex flex-wrap gap-1.5 px-3 pb-2">
-        <BlastRadiusChip tone={hiddenSelected > 0 ? "failed" : "neutral"} label={hiddenSelected > 0 ? `People · ${hiddenSelected} selected hidden` : "People · you, reading this list"} />
-        <BlastRadiusChip tone="neutral" label="Money · bulk actions skip hidden rows" />
-        <BlastRadiusChip tone="neutral" label="Env · this list" />
-        <BlastRadiusChip tone={shown === 0 ? "failed" : "warning"} label={`Time · ${filters.length} ${filters.length === 1 ? "filter" : "filters"} still on`} />
       </div>
       <ul className="flex flex-wrap gap-1.5 px-3 pb-2" aria-label="Filters">
         {filters.map((filter) => {

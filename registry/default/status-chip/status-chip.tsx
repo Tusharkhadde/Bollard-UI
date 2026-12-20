@@ -145,7 +145,7 @@ export function StatusChip<K extends string = DefaultStatus>({
         }}
         className={cn(
           "inline-flex shrink-0 cursor-help items-center gap-1 rounded-full border font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-          size === "sm" ? "h-5 px-1.5 text-[11px] [&_svg]:size-3" : "h-6 px-2 text-xs [&_svg]:size-3.5",
+          size === "sm" ? "h-6 px-2 text-xs [&_svg]:size-3.5" : "h-7 px-2.5 text-xs [&_svg]:size-3.5",
           STATUS_TONES[def.tone].className,
           className,
         )}

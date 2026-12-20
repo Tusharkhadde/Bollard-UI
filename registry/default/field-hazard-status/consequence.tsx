@@ -22,7 +22,7 @@ export function BlastRadiusChip({
     <span
       data-blast-radius={tone}
       className={cn(
-        "inline-flex max-w-full items-center truncate rounded-md border px-2 py-0.5 text-[11px] font-medium transition-[transform,background-color,border-color,color] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:scale-[1.03] motion-reduce:transition-none motion-reduce:transform-none",
+        "inline-flex max-w-full items-center truncate rounded-md border px-2 py-0.5 text-[11px] font-medium transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] motion-reduce:transition-none",
         tone === "warning" && "border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100",
         tone === "failed" && "border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200",
         tone === "passed" && "border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",

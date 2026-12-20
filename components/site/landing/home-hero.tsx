@@ -33,7 +33,7 @@ export function HomeHero({ total }: { total: number }) {
               Catch the mistake before your users make it.
             </h1>
             <p className="mt-5 max-w-[34rem] text-base leading-relaxed text-pretty text-muted-foreground sm:text-lg">
-              341 open-source MIT shadcn guards catch the extra zero, email typo, or risky agent action while there&apos;s still time to fix it.
+              {total} open-source MIT shadcn guards catch the extra zero, email typo, or risky agent action while there&apos;s still time to fix it.
             </p>
             <div className="mt-7 flex w-full flex-wrap items-center gap-3">
               <MagneticCta className={cn(buttonOutline, "h-11 bg-background/70 px-5 backdrop-blur")} />

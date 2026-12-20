@@ -213,7 +213,7 @@ export function ClickShield({ duration = 500, enabled, onBlockedClick, className
             aria-hidden
             data-shield-chrome=""
             data-shield-pill=""
-            className="pointer-events-none absolute -top-7 left-1/2 z-20 -translate-x-1/2 rounded-full border border-amber-500/35 bg-popover/95 px-2 py-0.5 text-[10px] font-medium whitespace-nowrap text-amber-800 shadow-[0_2px_8px_rgb(0_0_0/0.12)] backdrop-blur-xs dark:border-amber-400/35 dark:text-amber-300"
+            className="pointer-events-none absolute -top-8 left-1/2 z-20 -translate-x-1/2 rounded-full border border-amber-500/35 bg-popover/95 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-amber-800 shadow-[0_2px_8px_rgb(0_0_0/0.12)] backdrop-blur-xs dark:border-amber-400/35 dark:text-amber-300"
           >
             {REASON_LABEL[reason]}
           </span>

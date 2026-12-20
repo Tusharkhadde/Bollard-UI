@@ -2,7 +2,7 @@ import { catalog, categories, type CatalogEntry } from "./catalog"
 import { FLOWS } from "./kits"
 import { installCommand } from "./install"
 
-export const CANONICAL_TOTAL_COMPONENTS = 341
+export const CANONICAL_TOTAL_COMPONENTS = 342
 export const CANONICAL_TOTAL_CATEGORIES = 11
 export const CANONICAL_TOTAL_FLOWS = 9
 export const CANONICAL_VERSION = "0.1.0"

@@ -3,7 +3,7 @@
 // Bollard UI — field-hazard-status · MIT licence · https://bollard-ui.vercel.app/components/field-hazard-status
 
 import * as React from "react"
-import { CircleCheck, Loader2, ShieldAlert, TriangleAlert } from "lucide-react"
+import { CircleCheck, CircleDashed, Loader2, ShieldAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -25,7 +25,7 @@ export const fieldControlClass =
 
 /** One-tap Fix / Use / Trim control next to a finding. */
 export const fieldFixClass =
-  "inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-amber-500/45 bg-background/85 px-2 text-[11px] font-medium text-amber-950 shadow-[0_1px_2px_rgb(0_0_0/0.05)] outline-none transition-[transform,background-color,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:-translate-y-[0.5px] hover:border-amber-500/70 hover:bg-amber-500/12 active:translate-y-0 active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 dark:text-amber-100 motion-reduce:transition-none motion-reduce:transform-none"
+  "inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-amber-500/45 bg-background/85 px-2.5 text-xs font-medium text-amber-950 shadow-[0_1px_2px_rgb(0_0_0/0.05)] outline-none transition-[transform,background-color,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.2,0.9,0.3,1)] hover:border-amber-500/70 hover:bg-amber-500/12 active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 dark:text-amber-100 motion-reduce:transition-none motion-reduce:transform-none"
 
 const hazardMotionStyle = `
 @keyframes bollard-rail-draw { from { transform: scaleY(0); opacity: 0.35; } to { transform: scaleY(1); opacity: 1; } }
@@ -85,7 +85,7 @@ export function FieldHazardStatus({
   children?: React.ReactNode
 }) {
   const Icon =
-    state === "checking" ? Loader2 : state === "passed" ? CircleCheck : state === "warning" ? TriangleAlert : ShieldAlert
+    state === "checking" ? Loader2 : state === "passed" ? CircleCheck : state === "warning" ? TriangleAlert : state === "idle" ? CircleDashed : ShieldAlert
 
   return (
     <div
@@ -102,9 +102,9 @@ export function FieldHazardStatus({
       )}
     >
       <HazardMotionStyles />
-      <CorrectionRail key={state} state={state} />
+      <CorrectionRail key={`rail-${state}`} state={state} />
       <Icon
-        key={state}
+        key={`icon-${state}`}
         aria-hidden
         data-hazard-icon=""
         style={state === "checking" ? undefined : { animation: "bollard-icon-pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both" }}
@@ -167,9 +167,9 @@ export function FieldNotice({
       )}
     >
       <HazardMotionStyles />
-      <CorrectionRail key={state} state={state} />
+      <CorrectionRail key={`rail-${state}`} state={state} />
       <span
-        key={state}
+        key={`icon-${state}`}
         aria-hidden
         data-hazard-icon=""
         style={{ animation: "bollard-icon-pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1) both" }}

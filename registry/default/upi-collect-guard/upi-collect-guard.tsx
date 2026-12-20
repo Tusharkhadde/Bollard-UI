@@ -6,7 +6,7 @@ import * as React from "react"
 import { ArrowUpRight, Loader2, OctagonX, ShieldAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { detectCollectRisks, type CollectRequest, type CollectRisk } from "./collect"
 
 export { detectCollectRisks, looksPersonal, type CollectRequest, type CollectRisk } from "./collect"
@@ -173,12 +173,6 @@ export function UpiCollectGuard({
   return (
     <div data-slot="upi-collect-guard" data-ui-state={uiState} data-state={declined ? "declined" : intent === "receiving" ? "stopped" : risks.length ? "warning" : "ok"} className={cn("w-full max-w-md space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
       <div data-slot="upi-collect-guard-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the person requesting the money" />
-          <BlastRadiusChip tone="neutral" label="Money · the collect amount" />
-          <BlastRadiusChip tone="warning" label="Env · UPI" />
-          <BlastRadiusChip tone="warning" label="Time · until you approve or it expires" />
-        </div>
         <ConsequenceSentence state="warning">Approving a collect sends money to that requester.</ConsequenceSentence>
       </div>
       <div className="rounded-md border border-red-500/30 bg-red-500/5 p-3">

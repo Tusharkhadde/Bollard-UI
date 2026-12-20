@@ -6,7 +6,7 @@ import * as React from "react"
 import { Check, Copy, ReceiptIndianRupee, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { computeTds, NEW_ACT_FROM, parseAmount, type TdsInvoice, type TdsIssue, type TdsKind, type TdsPayer } from "./tds"
 
 export { baseRate, computeTds, NEW_ACT_FROM, parseAmount, sectionFor, type TdsInvoice, type TdsIssue, type TdsKind, type TdsPayer, type TdsResult } from "./tds"
@@ -222,12 +222,6 @@ export function TdsInvoiceTotal({
   return (
     <div ref={rootRef} data-slot="tds-invoice-total" data-ui-state={uiState} data-state={r.issues.length ? "warning" : "ok"} className={cn("w-full max-w-md space-y-3 text-sm", className)} {...props}>
       <div data-slot="tds-invoice-total-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the vendor and you" />
-          <BlastRadiusChip tone="neutral" label="Money · TDS versus the invoice" />
-          <BlastRadiusChip tone="warning" label="Env · this invoice" />
-          <BlastRadiusChip tone="warning" label="Time · this payment" />
-        </div>
         <ConsequenceSentence state="warning">The amount that leaves the account is not the printed total.</ConsequenceSentence>
       </div>
       {amountField("fee", t.fee)}

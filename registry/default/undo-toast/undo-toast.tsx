@@ -7,7 +7,7 @@ import NumberFlow from "@number-flow/react"
 import { CircleAlert, Undo2, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const KEYFRAMES =
   "@keyframes cui-undo-toast-in{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}" +
@@ -180,7 +180,6 @@ function UndoToastItem({ item, undoLabel, hotkey, failedText, dismissLabel }: It
         <span className="min-w-0 flex-1 space-y-1">
           <span className="block truncate text-muted-foreground line-through">{item.message}</span>
           <FieldNotice state="failed">{item.failedMessage ?? failedText}</FieldNotice>
-          <BlastRadiusChip tone="failed" label={typeof item.message === "string" ? item.message : "Change put back"} />
         </span>
         <button
           type="button"
@@ -223,7 +222,7 @@ function UndoToastItem({ item, undoLabel, hotkey, failedText, dismissLabel }: It
       </span>
       <span className="min-w-0 flex-1 space-y-1">
         <ConsequenceSentence state="warning" className="truncate">{item.message}</ConsequenceSentence>
-        <BlastRadiusChip tone="warning" label={`${Math.ceil(remaining / 1000)}s to take this back`} />
+        <span className="block text-xs tabular-nums text-muted-foreground">{Math.ceil(remaining / 1000)}s to take this back</span>
       </span>
       <button
         type="button"

@@ -6,7 +6,7 @@ import * as React from "react"
 import { Info, Wallet } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { FieldNotice, RadiusDiff, fieldControlClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { FieldNotice, fieldControlClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Annual amounts carved out of the headline CTC. Fixed pay is whatever is left. */
 export interface CtcParts {
@@ -245,8 +245,19 @@ export function CtcBreakdownInput({
   }
 
   return (
-    <fieldset data-slot="ctc-breakdown-input" data-ui-state={mapFieldState({ failed: over || flags.some((f) => f.tone === "red"), warning: flags.some((f) => f.tone === "amber"), passed: r.ctc > 0 && !over && !flags.some((f) => f.tone === "red" || f.tone === "amber") })} className={cn("grid w-full min-w-0 max-w-sm gap-3 rounded-xl border bg-card p-4 text-card-foreground", className)} {...props}>
+    <fieldset data-slot="ctc-breakdown-input" data-ui-state={mapFieldState({ failed: over || flags.some((f) => f.tone === "red"), warning: flags.some((f) => f.tone === "amber"), passed: r.ctc > 0 && !over && !flags.some((f) => f.tone === "red" || f.tone === "amber") })} className={cn("grid w-full min-w-0 max-w-md gap-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5", className)} {...props}>
       <legend className="sr-only">{t.legend}</legend>
+      {r.ctc > 0 && !over && (
+        <div id={`${id}-result`} className="grid gap-1">
+          <p className="text-xs text-muted-foreground">{t.inHand}</p>
+          <p className="flex items-baseline gap-1.5 text-2xl font-semibold tracking-tight tabular-nums">
+            <Wallet aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+            {rupees(r.monthly)}
+            <span className="text-sm font-medium text-muted-foreground">{t.perMonth}</span>
+          </p>
+          {!flags.some((f) => f.tone === "red") && <p className="text-xs text-muted-foreground">{t.ratio(Math.round(r.ratio * 100), lakh(r.ctc))}</p>}
+        </div>
+      )}
       {row("ctc", t.ctc)}
       {r.ctc > 0 && (
         <div aria-hidden className="flex h-2 overflow-hidden rounded-full bg-muted">
@@ -263,7 +274,7 @@ export function CtcBreakdownInput({
             t.parts[key],
             (key === "gratuity" || key === "pf") && r.ctc > 0 && est[key] > 0 && parts[key] !== est[key] ? (
               <div className="flex justify-end">
-                <button type="button" onClick={() => set(key, toText(est[key]), true)} className="inline-flex h-6 items-center rounded-md border px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-input">
+                <button type="button" onClick={() => set(key, toText(est[key]), true)} className="inline-flex h-8 items-center rounded-md border px-2.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-input">
                   {t.estimate(lakh(est[key]))}
                 </button>
               </div>
@@ -279,17 +290,11 @@ export function CtcBreakdownInput({
         </div>
       </div>
 
-      <div id={`${id}-result`} className="grid gap-2 border-t pt-3 text-xs">
+      <div id={r.ctc > 0 && !over ? undefined : `${id}-result`} className="grid gap-2 border-t pt-3 text-xs">
         {over ? (
           <FieldNotice state="failed">{t.over(lakh(-r.fixed))}</FieldNotice>
         ) : r.ctc > 0 ? (
           <>
-            <RadiusDiff
-              leftLabel={t.ctc}
-              rightLabel={t.inHand}
-              left={<span className="font-mono tabular-nums">{lakh(r.ctc)}</span>}
-              right={<span className="inline-flex items-center gap-1 font-mono tabular-nums"><Wallet aria-hidden className="size-3.5" />{rupees(r.monthly)} {t.perMonth}</span>}
-            />
             {flags.map((f) => (
               f.tone === "muted" ? (
                 <p key={f.text} className="flex gap-1.5 text-muted-foreground">
@@ -300,7 +305,6 @@ export function CtcBreakdownInput({
                 <FieldNotice key={f.text} state={f.tone === "red" ? "failed" : "warning"}>{f.text}</FieldNotice>
               )
             ))}
-            {!flags.some((f) => f.tone === "red") && <p className="text-muted-foreground">{t.ratio(Math.round(r.ratio * 100), lakh(r.ctc))}</p>}
           </>
         ) : null}
         <details className="group text-muted-foreground">

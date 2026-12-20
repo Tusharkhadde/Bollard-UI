@@ -7,7 +7,6 @@ import { CalendarClock, Download, ExternalLink, Loader2, Trash2, Users } from "l
 
 import { cn } from "@/lib/utils"
 import {
-  BlastRadiusChip,
   ConsequenceBoard,
   FieldNotice,
   IrreversibilityMeter,
@@ -259,17 +258,17 @@ export function AccountDeletionReadback({
   const loss = !days ? 1 : scheduled ? 0.35 : 0.5
 
   return (
-    <section ref={rootRef} data-slot="account-deletion-readback" data-state={blockers.length ? "blocked" : "ready"} aria-labelledby={`${id}-h`} className={cn("w-full max-w-md space-y-4 rounded-lg border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+    <section ref={rootRef} data-slot="account-deletion-readback" data-state={blockers.length ? "blocked" : "ready"} aria-labelledby={`${id}-h`}       className={cn("w-full max-w-md space-y-4 rounded-xl border bg-card p-4 text-sm text-card-foreground sm:p-5", className)} {...props}>
       <div className="space-y-1.5">
         <div>
           <h3 id={`${id}-h`} className="font-semibold">{t.heading}</h3>
           <p className="text-xs break-all text-muted-foreground">{fill(t.account, { email })}</p>
         </div>
-        <div className="flex flex-wrap gap-1">
-          {orphans.length > 0 && <BlastRadiusChip tone={orphanTeams === "delete" ? "failed" : "warning"} label={fill(t.chipOrphans, { count: orphans.length })} />}
-          {stillBilling > 0 && <BlastRadiusChip tone={storeOpen.length ? "failed" : "warning"} label={fill(t.chipBilling, { count: stillBilling })} />}
-          <BlastRadiusChip tone={days ? "neutral" : "failed"} label={days ? fill(t.chipRestore, { days }) : t.chipImmediate} />
-        </div>
+        <ul className="grid gap-0.5 text-xs">
+          {orphans.length > 0 && <li className={orphanTeams === "delete" ? "text-red-700 dark:text-red-400" : "text-amber-800 dark:text-amber-300"}>{fill(t.chipOrphans, { count: orphans.length })}</li>}
+          {stillBilling > 0 && <li className={storeOpen.length ? "text-red-700 dark:text-red-400" : "text-amber-800 dark:text-amber-300"}>{fill(t.chipBilling, { count: stillBilling })}</li>}
+          <li className={days ? "text-muted-foreground" : "text-red-700 dark:text-red-400"}>{days ? fill(t.chipRestore, { days }) : t.chipImmediate}</li>
+        </ul>
       </div>
       {(items.length > 0 || safeSubs.length > 0) && (
         <ConsequenceBoard
@@ -409,7 +408,7 @@ export function AccountDeletionReadback({
       </div>
       {onExport && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <button type="button" onClick={runExport} disabled={exportState === "pending"} className="inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60">
+          <button type="button" onClick={runExport} disabled={exportState === "pending"} className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60">
             {exportState === "pending" ? <Loader2 aria-hidden className="size-3.5 animate-spin" /> : <Download aria-hidden className="size-3.5" />}
             {exportState === "pending" ? t.exporting : t.export}
           </button>

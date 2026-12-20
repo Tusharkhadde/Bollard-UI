@@ -6,7 +6,7 @@ import * as React from "react"
 import { Hourglass, LoaderCircle, TrafficCone } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { jitterAfter, readRateLimit, type RateLimitInfo, type RateLimitResponse } from "./rate-limit"
 
 export * from "./rate-limit"
@@ -271,17 +271,11 @@ export function RetryAfter({
           ))}
         </span>
       </button>
-      <div data-slot="retry-after-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label={`People · ${values.noun ?? noun}`} />
-          <BlastRadiusChip tone={waiting ? "warning" : "neutral"} label="Money · this send stays queued" />
-          <BlastRadiusChip tone="neutral" label="Env · this client" />
-          <BlastRadiusChip tone={waiting || exhausted ? "warning" : "passed"} label={waiting ? `Time · ${values.time}` : exhausted ? "Time · still limited" : "Time · ready"} />
-        </div>
-        {(waiting || exhausted) && (
+      {(waiting || exhausted) && (
+        <div data-slot="retry-after-radius" className="grid gap-1.5">
           <ConsequenceSentence state={exhausted ? "failed" : "warning"}>{waiting ? fill(info?.status === 503 ? busyText : tooManyText, values) : exhaustedText}</ConsequenceSentence>
-        )}
-      </div>
+        </div>
+      )}
 
       {lockout && (waiting || exhausted || !auto) && (
         <div

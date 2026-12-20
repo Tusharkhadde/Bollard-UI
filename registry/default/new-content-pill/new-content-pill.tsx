@@ -6,7 +6,7 @@ import * as React from "react"
 import { ArrowUp } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /**
  * Splits a newest-first list into items still held back above the reader and
@@ -199,14 +199,6 @@ export function NewContentPill<T>({
             <ArrowUp aria-hidden className="size-4" />
             {pillText.current}
           </button>
-          {count > 0 && (
-            <span data-slot="new-content-pill-radius" className="pointer-events-none mt-1 flex max-w-full flex-wrap justify-center gap-1">
-              <BlastRadiusChip tone="neutral" label={`People · ${count} new`} />
-              <BlastRadiusChip tone="neutral" label="Money · none" />
-              <BlastRadiusChip tone="neutral" label="Env · this feed" />
-              <BlastRadiusChip label="Time · held until you look" />
-            </span>
-          )}
         </div>
       </div>
       <span role="status" className="sr-only">

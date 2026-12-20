@@ -6,7 +6,7 @@ import * as React from "react"
 import { ArrowRight, CalendarClock, Check, LoaderCircle, TriangleAlert, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface PlanInfo {
   name: string
@@ -202,12 +202,6 @@ export function PlanChangeReadback({
   return (
     <section data-slot="plan-change-readback" data-ui-state={uiState} aria-labelledby={`${id}-title`} className={cn("w-full min-w-0 max-w-sm space-y-4 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
       <div data-slot="plan-change-readback-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · this account" />
-          <BlastRadiusChip tone="neutral" label="Money · the new price" />
-          <BlastRadiusChip tone="warning" label="Env · the plan" />
-          <BlastRadiusChip tone="warning" label="Time · the next bill" />
-        </div>
         <ConsequenceSentence state="warning">Changing plan changes what they pay and when.</ConsequenceSentence>
       </div>
       <style>{"@keyframes cui-plan-change-readback-flash{from{background-color:color-mix(in oklab,var(--color-amber-400) 45%,transparent)}}"}</style>

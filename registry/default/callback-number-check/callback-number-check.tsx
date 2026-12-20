@@ -6,7 +6,7 @@ import * as React from "react"
 import type { CountryCode } from "libphonenumber-js/max"
 import { Ban, Globe, Phone, PhoneMissed, ShieldAlert, TriangleAlert } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkCallback, countryName, type CallbackFindingKind } from "./callback"
 
 export { checkCallback, countryName } from "./callback"
@@ -150,12 +150,6 @@ export function CallbackNumberCheck({
       {...props}
     >
       <div data-slot="callback-number-check-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the person you call back" />
-          <BlastRadiusChip tone="neutral" label="Money · a scam callback" />
-          <BlastRadiusChip tone="warning" label="Env · this phone call" />
-          <BlastRadiusChip tone="warning" label="Time · before you dial" />
-        </div>
         <ConsequenceSentence state="warning">Calling the wrong number can move money or a code.</ConsequenceSentence>
       </div>
       <div className="flex min-w-0 items-start gap-3">

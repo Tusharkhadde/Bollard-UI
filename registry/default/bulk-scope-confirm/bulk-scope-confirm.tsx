@@ -6,7 +6,7 @@ import * as React from "react"
 import { LoaderCircle, RotateCw, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, FieldNotice, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, FieldNotice, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type BulkScope = "page" | "all"
 
@@ -174,7 +174,7 @@ export function BulkScopeConfirm({
         <ConsequenceSentence state={drifted ? "failed" : "warning"} className="text-base font-medium text-balance">
           {describeScope(action, details, noun, locale)}.
         </ConsequenceSentence>
-        <BlastRadiusChip tone={drifted ? "failed" : "warning"} label={`${number.format(details.count)} ${details.count === 1 ? noun[0] : noun[1]}`} />
+        <p className="text-xs tabular-nums text-muted-foreground">{number.format(details.count)} {details.count === 1 ? noun[0] : noun[1]}</p>
       </div>
 
       {!!details.breakdown?.length && (
@@ -185,7 +185,7 @@ export function BulkScopeConfirm({
             return (
               <li key={item.label} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1">
                 <span className={cn(flagged && "font-medium")}>
-                  {flagged ? <BlastRadiusChip tone="warning" label={`${number.format(item.count)} ${item.label}`} /> : `${number.format(item.count)} ${item.label}`}
+                  {flagged ? <span className="text-amber-800 dark:text-amber-300">{number.format(item.count)} {item.label}</span> : `${number.format(item.count)} ${item.label}`}
                 </span>
                 <span className="text-xs tabular-nums text-muted-foreground">
                   {share > 0 && share < 1 ? "<1" : Math.round(share)}%

@@ -6,7 +6,7 @@ import * as React from "react"
 import { CircleCheck, CreditCard, Loader2, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { readPayment, toDayNumber, type CardBillOptions, type CardStatement, type PaymentReadback } from "./card-bill"
 
 export { payoffAtMinimum, readPayment, toDayNumber, type CardBillOptions, type CardStatement, type PaymentKind, type PaymentReadback } from "./card-bill"
@@ -203,12 +203,6 @@ export function CardBillPay({
   return (
     <div ref={rootRef} data-slot="card-bill-pay" data-ui-state={uiState} data-state={read.kind} className={cn("w-full max-w-md space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
       <div data-slot="card-bill-pay-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the cardholder" />
-          <BlastRadiusChip tone="neutral" label="Money · this card bill" />
-          <BlastRadiusChip tone="warning" label="Env · the card account" />
-          <BlastRadiusChip tone="warning" label="Time · the due date" />
-        </div>
         <ConsequenceSentence state="warning">Paying the wrong amount or date costs interest or a missed bill.</ConsequenceSentence>
       </div>
       <dl className="flex flex-wrap gap-x-6 gap-y-2 rounded-md border p-3">

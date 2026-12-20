@@ -7,7 +7,7 @@ import { ArrowLeftRight, LoaderCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { orgHue } from "@/registry/default/acting-as-banner/acting-as-banner"
-import { BlastRadiusChip, ConsequenceSentence, IrreversibilityMeter, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, IrreversibilityMeter, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface GuardAccount {
   id: string
@@ -179,12 +179,6 @@ export function AccountSwitchGuard({
         )}
       </div>
       <div data-slot="account-switch-guard-radius" className="grid gap-1.5 border-t px-3 pt-2">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone={mismatch ? "failed" : "neutral"} label={`People · ${values.account}${values.other ? `, not ${values.other}` : ""}`} />
-          <BlastRadiusChip tone="neutral" label="Money · charged to this account" />
-          <BlastRadiusChip tone={mismatch ? "warning" : "passed"} label={`Env · page ${values.account}`} />
-          <BlastRadiusChip tone="neutral" label={mismatch ? "Time · switched in another tab" : "Time · this tab"} />
-        </div>
         <ConsequenceSentence state={mismatch || actionFailed ? "failed" : "passed"}>
           {fill(identityText, values)}{values.other ? `, ${fill(notText, values)}` : ""}
         </ConsequenceSentence>

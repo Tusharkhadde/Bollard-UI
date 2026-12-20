@@ -6,7 +6,7 @@ import * as React from "react"
 import { Clock, LoaderCircle, Undo2, UserCog } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -185,12 +185,6 @@ export function ActingAsBanner({
             </p>
           )}
           <div data-slot="acting-as-banner-radius" className="mt-1.5 grid gap-1">
-            <div className="flex flex-wrap gap-1.5">
-              <BlastRadiusChip tone="warning" label={`People · ${subject.name}${actor ? `, signed in as ${actor}` : ""}`} />
-              <BlastRadiusChip tone="neutral" label="Money · their account, not yours" />
-              <BlastRadiusChip tone="neutral" label={`Env · ${org ?? "this workspace"}`} />
-              <BlastRadiusChip tone={minutes === 0 ? "failed" : "neutral"} label={minutes === undefined ? "Time · session open" : minutes > 0 ? `Time · ${minutes} min left` : "Time · expired"} />
-            </div>
             <ConsequenceSentence state={minutes === 0 || failed ? "failed" : "warning"}>
               Actions here apply to {subject.name}{org ? ` in ${org}` : ""}.
             </ConsequenceSentence>

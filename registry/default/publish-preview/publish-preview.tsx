@@ -6,7 +6,7 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, Info, Loader2, Package, RefreshCw, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { exclusionSnippet, formatBytes, parsePackJsonAll, reviewPack, type PackageJson, type PackIssue, type PackIssueKind, type PackReviewOptions, type PackResult } from "./pack-review"
 
 export { entryPoints, exclusionSnippet, formatBytes, nextFreeVersion, parsePackJson, parsePackJsonAll, parseSemver, reviewPack, type PackageJson, type PackFile, type PackIssue, type PackIssueKind, type PackResult, type PackReviewOptions } from "./pack-review"
@@ -173,12 +173,6 @@ export function PublishPreview({ pack, pkg, packageName, published, hasNpmignore
   return (
     <div data-slot="publish-preview" data-ui-state={uiState} data-state={blockers.length ? "blocked" : "ready"} className={cn("w-full max-w-lg min-w-0 overflow-hidden rounded-xl border bg-background text-sm", className)} {...props}>
       <div data-slot="publish-preview-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the public audience" />
-          <BlastRadiusChip tone="neutral" label="Money · no charge" />
-          <BlastRadiusChip tone="warning" label="Env · the published page" />
-          <BlastRadiusChip tone="warning" label="Time · as soon as it goes live" />
-        </div>
         <ConsequenceSentence state="warning">Publishing shows this version to everyone who can open it.</ConsequenceSentence>
       </div>
       <div className="grid gap-0.5 border-b px-4 py-3">

@@ -6,7 +6,7 @@ import * as React from "react"
 import { CalendarClock, CircleCheck, LoaderCircle, MoonStar } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { analyzeSeries, isValidZone, zoneCity, type DstAttendee, type DstSeries, type ShiftRun } from "./dst"
 
 export { analyzeSeries, isValidZone, offsetAt, parseWall, wallParts, zoneCity, zonedToInstant, type AttendeeShift, type ClockChange, type DstAttendee, type DstRepeat, type DstSeries, type SeriesAnalysis, type ShiftRun } from "./dst"
@@ -161,17 +161,11 @@ export function DstShiftNotice({ series, attendees, value, defaultValue, onValue
           </p>
         </div>
       </div>
-      <div data-slot="dst-shift-notice-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone={moved.length ? "warning" : "passed"} label={`People · ${analysis.affectedPeople} of ${total}`} />
-          <BlastRadiusChip tone="neutral" label="Money · no charge" />
-          <BlastRadiusChip tone="neutral" label={`Env · ${place(anchor)}`} />
-          <BlastRadiusChip tone={afterHours ? "failed" : moved.length ? "warning" : "neutral"} label={`Time · next ${analysis.instants.length} meetings`} />
-        </div>
-        {moved.length > 0 && (
+      {moved.length > 0 && (
+        <div data-slot="dst-shift-notice-radius" className="grid gap-1.5">
           <ConsequenceSentence state={afterHours ? "failed" : "warning"}>{fill(t.summary, { people: analysis.affectedPeople, total, count: analysis.instants.length })}</ConsequenceSentence>
-        )}
-      </div>
+        </div>
+      )}
 
       {moved.length > 0 && (
         <ul className="grid gap-2">

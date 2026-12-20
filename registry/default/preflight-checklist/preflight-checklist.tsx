@@ -237,7 +237,7 @@ return (
                   key={check.id}
                   type="button"
                   onClick={() => focusCheck(check)}
-                  className="inline-flex h-6 max-w-full items-center gap-1 rounded-md border bg-background px-2 text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="inline-flex h-8 max-w-full items-center gap-1 rounded-md border bg-background px-2.5 text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                   <CircleDashed aria-hidden className="size-3 shrink-0" />
                   <span className="truncate">{check.label}</span>
