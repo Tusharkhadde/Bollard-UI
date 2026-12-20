@@ -6,10 +6,7 @@ import * as React from "react"
 import { Eraser, Plus, TriangleAlert, Undo2, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -214,21 +211,6 @@ export function RepeatRows({
     const uiState = mapFieldState({ warning: dupes.size > 0, passed: rows.length > 0 && dupes.size === 0 })
 return (
     <fieldset ref={root} data-ui-state={uiState} data-slot="repeat-rows" className={cn("grid w-full max-w-md min-w-0 gap-2", className)} {...props}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       <legend className="mb-1.5 text-sm font-medium">{label}</legend>
       <div aria-hidden className="flex gap-2 pr-11 text-xs text-muted-foreground">
         {fields.map((f) => (

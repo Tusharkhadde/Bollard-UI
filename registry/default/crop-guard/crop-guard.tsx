@@ -6,10 +6,7 @@ import * as React from "react"
 import { ScanFace, Scissors, Smartphone, Type } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -220,21 +217,6 @@ export function CropGuard({
     const uiState = mapFieldState({ pending: false, failed: false, warning: (Array.isArray(flagged) ? flagged.length > 0 : typeof flagged === "number" ? flagged > 0 : !!flagged), passed: false })
 return (
     <div data-ui-state={uiState} data-slot="crop-guard" className={cn("grid w-full max-w-md gap-3", className)} {...props}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       <div
         role="radiogroup"
         aria-label={shapesLabel}

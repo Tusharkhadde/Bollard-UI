@@ -6,10 +6,7 @@ import * as React from "react"
 import { ChevronDown, History } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -222,21 +219,6 @@ return (
       )}
       {...props}
     >
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5">
         <div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
           <History aria-hidden className={cn("mt-0.5 size-4 shrink-0", conflicts ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")} />

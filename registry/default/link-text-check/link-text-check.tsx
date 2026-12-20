@@ -6,10 +6,7 @@ import * as React from "react"
 import { CircleCheck, Link2, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -138,21 +135,6 @@ export function LinkTextCheck({
     const uiState = mapFieldState({ pending: false, failed: false, warning: (Array.isArray(flagged) ? flagged.length > 0 : typeof flagged === "number" ? flagged > 0 : !!flagged), passed: false })
 return (
     <section data-ui-state={uiState} data-slot="link-text-check" data-state={flagged.length ? "issues" : "ok"} aria-label={title} className={cn("w-full max-w-md rounded-lg border p-3 text-sm", className)} {...props}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 font-medium">
           <Link2 aria-hidden className="size-4 text-muted-foreground" />

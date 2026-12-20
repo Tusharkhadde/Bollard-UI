@@ -4,10 +4,10 @@
 @custom-variant dark (&:is(.dark *):not(:is(.light *)));
 
 /*
- * Site tokens (v6). Zinc neutrals, hairline borders, one accent: hazard amber.
+ * Site tokens (v6). Zinc neutrals, hairline borders, configurable brand accent (default: indigo; presets: amber, indigo, emerald, rose).
  * The standard shadcn names stay, so every registry component follows the theme.
  * Extra site-only tokens:
- *   --brand / --brand-foreground  amber #f59e0b and the ink that sits on it
+ *   --brand / --brand-foreground  active accent and its WCAG-paired ink
  *   --surface                     the faint panel tone for framed areas (code, previews, bento stages)
  *   --border-strong               a slightly firmer hairline for hovered / framed edges
  *   --grid-line                   the line colour for the masked background grids
@@ -38,7 +38,7 @@
   --input: oklch(0.9 0.004 286.32);
   --ring: oklch(0.585 0.2 277);
   --brand: oklch(0.585 0.2 277);
-  --brand-foreground: oklch(0.141 0.005 285.823);
+  --brand-foreground: oklch(0.985 0 0);
   --surface: oklch(0.985 0.001 286.375);
   --grid-line: oklch(0.141 0.005 285.823 / 6%);
   /* Motion & tactile instrument tokens */
@@ -83,7 +83,7 @@
   --input: oklch(1 0 0 / 13%);
   --ring: oklch(0.585 0.2 277);
   --brand: oklch(0.585 0.2 277);
-  --brand-foreground: oklch(0.141 0.005 285.823);
+  --brand-foreground: oklch(0.985 0 0);
   --surface: oklch(0.16 0.005 285.9);
   --grid-line: oklch(1 0 0 / 5%);
   /* Instrument shadows (dark) */
@@ -120,6 +120,7 @@
   --input: oklch(0.9 0.004 286.32);
   --ring: oklch(0.585 0.2 277);
   --brand: oklch(0.585 0.2 277);
+  --brand-foreground: oklch(0.985 0 0);
   --surface: oklch(0.985 0.001 286.375);
   --grid-line: oklch(0.141 0.005 285.823 / 6%);
   /* Motion & tactile instrument tokens */
@@ -143,10 +144,10 @@
   --spotlight-color: color-mix(in oklch, var(--brand) 12%, transparent);
 }
 
-:root[data-accent="amber"] { --brand: oklch(0.769 0.188 70); --ring: oklch(0.769 0.188 70); }
-:root[data-accent="indigo"] { --brand: oklch(0.585 0.2 277); --ring: oklch(0.585 0.2 277); }
-:root[data-accent="emerald"] { --brand: oklch(0.696 0.17 162); --ring: oklch(0.596 0.14 162); }
-:root[data-accent="rose"] { --brand: oklch(0.645 0.22 15); --ring: oklch(0.645 0.22 15); }
+:root[data-accent="amber"] { --brand: oklch(0.769 0.188 70); --brand-foreground: oklch(0.141 0.005 285.823); --ring: oklch(0.769 0.188 70); }
+:root[data-accent="indigo"] { --brand: oklch(0.585 0.2 277); --brand-foreground: oklch(0.985 0 0); --ring: oklch(0.585 0.2 277); }
+:root[data-accent="emerald"] { --brand: oklch(0.696 0.17 162); --brand-foreground: oklch(0.141 0.005 285.823); --ring: oklch(0.596 0.14 162); }
+:root[data-accent="rose"] { --brand: oklch(0.645 0.22 15); --brand-foreground: oklch(0.985 0 0); --ring: oklch(0.645 0.22 15); }
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);

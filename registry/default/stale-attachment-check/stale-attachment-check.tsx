@@ -6,10 +6,7 @@ import * as React from "react"
 import { CircleCheck, FileClock, FileText, Loader2, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -202,21 +199,6 @@ export function StaleAttachmentCheck({
     const uiState = mapFieldState({ pending: (Array.isArray(pending) ? pending.length > 0 : typeof pending === "number" ? pending > 0 : !!pending), failed: false, warning: (Array.isArray(flagged) ? flagged.length > 0 : typeof flagged === "number" ? flagged > 0 : !!flagged), passed: false })
 return (
     <div ref={rootRef} tabIndex={-1} data-ui-state={uiState} data-slot="stale-attachment-check" data-state={flagged ? "issues" : "ok"} className={cn("w-full max-w-md space-y-3 text-sm outline-none", className)} {...props}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h3 className="font-medium">{t.heading}</h3>
         <p aria-live="polite" className={cn("flex items-center gap-1.5 text-xs", flagged ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400")}>

@@ -3,24 +3,17 @@
 // Bollard UI — event-overlap · MIT licence · https://bollard-ui.vercel.app/components/event-overlap
 
 import * as React from "react"
-import { CalendarCheck2, CalendarClock, CalendarOff, Car, Coffee, Globe, Undo2 } from "lucide-react"
+import { CalendarCheck2, Globe, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
-  fieldControlClass,
-  fieldFixClass,
-  mapFieldState,
-} from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { findConflicts, MIN, ms, nearestFreeSlot, wallTime, type ConflictKind, type DraftEvent, type CalendarEvent, type OverlapOptions } from "./overlap"
 
 export { findConflicts, nearestFreeSlot, wallTime, type CalendarEvent, type Conflict, type ConflictKind, type DraftEvent, type OverlapOptions } from "./overlap"
 
 const clock = (ts: number, timeZone: string | undefined, locale: string, hour12: boolean) =>
   new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", hour12, timeZone }).format(ts).toUpperCase()
-/** "IST", "PDT", "BST" where a real abbreviation exists, otherwise "GMT+4". */
+
 const zoneName = (ts: number, timeZone: string) => {
   const names = ["en-US", "en-IN", "en-GB"].map((l) => new Intl.DateTimeFormat(l, { timeZone, timeZoneName: "short" }).formatToParts(ts).find((p) => p.type === "timeZoneName")?.value ?? "")
   return names.find((n) => !/^(GMT|UTC)/.test(n)) ?? names[0]
@@ -34,10 +27,14 @@ const REASONS: Record<ConflictKind, string> = {
   "all-day": "You're marked busy all day",
   free: "Shown as free, so it isn't a clash",
 }
-const ICONS: Record<ConflictKind, React.ComponentType<{ className?: string }>> = {
-  overlap: CalendarClock, travel: Car, "no-buffer": Coffee, "all-day": CalendarOff, free: CalendarCheck2,
+
+const DOT_TONE: Record<ConflictKind, string> = {
+  overlap: "bg-red-500 dark:bg-red-400",
+  "all-day": "bg-red-500 dark:bg-red-400",
+  travel: "bg-amber-500 dark:bg-amber-400",
+  "no-buffer": "bg-amber-500 dark:bg-amber-400",
+  free: "bg-emerald-500 dark:bg-emerald-400",
 }
-const fixClass = fieldFixClass
 
 export interface EventOverlapProps extends OverlapOptions, Omit<React.ComponentProps<"div">, "children"> {
   /** The event being created or moved. */
@@ -79,15 +76,15 @@ export const EVENT_OVERLAP_LABELS = {
   events: (count: number) => (count === 1 ? "1 event" : `${count} events`),
   allDay: "All day",
   nearest: "Nearest free slot",
-  /** Fills `{gap}` in the no-buffer reason. */
   gap: (minutes: number) => (minutes ? `Only ${minutes} min break` : "Back-to-back, no break"),
 }
 
 /**
  * Stops a calendar event being dropped onto a clash. As you create or move it, it lists what it runs
  * into: overlaps, a back-to-back with no break, too little time to travel from the last place, a
- * busy all-day event like leave, and other-zone events read in their own time too. A strip draws the
- * clash, and the nearest slot that keeps your buffer and travel time is one tap away, with Undo.
+ * busy all-day event like leave, and other-zone events read in their own time too. A hairline rail
+ * draws the clash cleanly without obscuring event titles, and the nearest slot that keeps your
+ * buffer and travel time is one tap away, with Undo.
  */
 export function EventOverlap({
   draft,
@@ -113,22 +110,27 @@ export function EventOverlap({
   ...props
 }: EventOverlapProps) {
   const [previous, setPrevious] = React.useState<{ start: Date; end: Date }>()
+  const [hoveredId, setHoveredId] = React.useState<string | null>(null)
   const [viewerZone, setViewerZone] = React.useState(timeZone)
   const t = { ...EVENT_OVERLAP_LABELS, ...labels }
   React.useEffect(() => setViewerZone(timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone), [timeZone])
+
   const options = { buffer, travelMinutes, timeZone }
   const conflicts = findConflicts(draft, events, options)
   const clashes = conflicts.filter((c) => c.kind !== "free")
   const s = ms(draft.start)
   const e = ms(draft.end)
   const slot = clashes.length ? nearestFreeSlot(draft, events, { ...options, workHours, step, now: now === undefined ? undefined : ms(now) }) : null
-  // The strip shows clashes plus nearby events for context, so a move can be followed.
   const near = events.filter((ev) => !ev.allDay && ms(ev.end) > s - 90 * MIN && ms(ev.start) < e + 90 * MIN)
   const timed = near.map((event) => conflicts.find((c) => c.event.id === event.id) ?? { event, kind: undefined, needed: undefined })
-  const from = Math.min(s, ...near.map((ev) => ms(ev.start))) - 30 * MIN
-  const to = Math.max(e, ...near.map((ev) => ms(ev.end))) + 30 * MIN
-  const pos = (a: number, b: number) => ({ left: `${((Math.max(a, from) - from) / (to - from)) * 100}%`, width: `${((Math.min(b, to) - Math.max(a, from)) / (to - from)) * 100}%` })
-  // Events that overlap each other get their own lane, so bars never sit on top of one another.
+  const from = Math.min(s, ...near.map((ev) => ms(ev.start))) - 25 * MIN
+  const to = Math.max(e, ...near.map((ev) => ms(ev.end))) + 25 * MIN
+  const pos = (a: number, b: number) => ({
+    left: `${((Math.max(a, from) - from) / (to - from)) * 100}%`,
+    width: `${Math.max(2, ((Math.min(b, to) - Math.max(a, from)) / (to - from)) * 100)}%`,
+  })
+
+  // Events that overlap each other get separate lanes so bars never collide.
   const lanes: number[] = []
   const laneOf = new Map<string, number>()
   for (const { event } of [...timed].sort((x, y) => ms(x.event.start) - ms(y.event.start))) {
@@ -138,139 +140,203 @@ export function EventOverlap({
     laneOf.set(event.id, lane)
   }
   const hours: number[] = []
-  for (let h = Math.ceil(from / 3_600_000) * 3_600_000; h < to; h += 3_600_000) if (h - from > (to - from) * 0.05 && to - h > (to - from) * 0.05) hours.push(h)
+  for (let h = Math.ceil(from / 3_600_000) * 3_600_000; h < to; h += 3_600_000) {
+    if (h - from > (to - from) * 0.05 && to - h > (to - from) * 0.05) hours.push(h)
+  }
   const range = (a: number, b: number, tz?: string) => `${clock(a, tz, locale, hour12)}–${clock(b, tz, locale, hour12)}`
-
   const move = () => {
     if (!slot) return
     setPrevious({ start: new Date(s), end: new Date(e) })
     onMove?.(slot.start, slot.end)
   }
 
-    const uiState = mapFieldState({ pending: false, failed: false, warning: (Array.isArray(clashes) ? clashes.length > 0 : typeof clashes === "number" ? clashes > 0 : !!clashes), passed: false })
-return (
-    <div data-ui-state={uiState} data-slot="event-overlap" data-state={clashes.length ? "conflict" : "clear"} className={cn("grid w-full max-w-md gap-2 text-sm", className)} {...props}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
+  const uiState = mapFieldState({ warning: clashes.length > 0, passed: clashes.length === 0 })
+  const laneCount = Math.max(1, lanes.length)
+  const railHeight = laneCount * 24 + 34
+
+  return (
+    <div
+      data-ui-state={uiState}
+      data-slot="event-overlap"
+      data-state={clashes.length ? "conflict" : "clear"}
+      className={cn("w-full max-w-md overflow-hidden rounded-xl border border-border/80 bg-card/55 text-xs text-card-foreground", className)}
+      {...props}
+    >
+      {/* Clean summary header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+        <span aria-live="polite" className="inline-flex items-center gap-2 font-medium tracking-tight">
+          {clashes.length ? (
+            <>
+              <span aria-hidden className="size-1.5 rounded-full bg-red-500 dark:bg-red-400" />
+              <span className="text-foreground">{fill(conflictText, { count: t.events(clashes.length) })}</span>
+            </>
+          ) : (
+            <>
+              <CalendarCheck2 aria-hidden className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-emerald-700 dark:text-emerald-400">{clearText}</span>
+            </>
+          )}
         </span>
-      ) : null}
-      <div aria-hidden>
-        <div className="relative overflow-hidden rounded-md border bg-muted/40" style={{ height: Math.max(1, lanes.length) * 20 + 10 }}>
-          {hours.map((h) => (
-            <div key={h} className="absolute inset-y-0 border-l border-dashed border-foreground/10" style={{ left: pos(h, h).left }} />
-          ))}
-          {timed.map(({ event, kind, needed }) => (
-            <React.Fragment key={event.id}>
-              {needed && kind !== "overlap" && kind !== "free" && (
-                <div
-                  className="absolute inset-y-0 bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(245_158_11/0.35)_4px_6px)]"
-                  style={ms(event.end) <= s ? pos(ms(event.end), ms(event.end) + needed * MIN) : pos(ms(event.start) - needed * MIN, ms(event.start))}
-                />
-              )}
-              <div
-                className={cn("absolute flex items-center truncate rounded-sm px-1 text-[10px]", event.busy === false ? "border border-dashed bg-background text-muted-foreground" : "bg-foreground/15 text-foreground/80")}
-                style={{ ...pos(ms(event.start), ms(event.end)), top: (laneOf.get(event.id) ?? 0) * 20 + 4, height: 18 }}
-              >
-                {event.title}
-              </div>
-            </React.Fragment>
-          ))}
-          <div
-            className={cn(
-              "absolute inset-y-0.5 rounded-sm border-2 transition-[left,width,background-color,border-color] duration-300 ease-out motion-reduce:transition-none",
-              clashes.length ? "border-red-500 bg-red-500/15" : "border-emerald-500 bg-emerald-500/15",
-            )}
-            style={pos(s, e)}
-          />
-        </div>
-        <div className="relative h-4 text-[10px] text-muted-foreground tabular-nums">
-          {hours.map((h) => (
-            <span key={h} className="absolute -translate-x-1/2 pt-0.5" style={{ left: pos(h, h).left }}>
-              {new Intl.DateTimeFormat(locale, { hour: "numeric", hour12, timeZone }).format(h).replace(/\s/g, "").toUpperCase()}
-            </span>
-          ))}
-        </div>
+        <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{range(s, e, timeZone)}</span>
       </div>
 
-      <div aria-live="polite" className="grid gap-1.5">
-        {clashes.length ? (
-          <p className="flex items-center gap-1.5 font-medium text-amber-800 dark:text-amber-300">
-            <CalendarClock aria-hidden className="size-4 shrink-0" />
-            {fill(conflictText, { count: t.events(clashes.length) })}
-          </p>
-        ) : (
-          <p className="flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
-            <CalendarCheck2 aria-hidden className="size-4 shrink-0" />
-            <span className="flex-1">{clearText}</span>
-            {previous && (
-              <button type="button" onClick={() => (onMove?.(previous.start, previous.end), setPrevious(undefined))} className={cn(fixClass, "border-border text-foreground dark:text-foreground")}>
-                <Undo2 aria-hidden className="size-3.5" />
-                {undoLabel}
-              </button>
-            )}
-          </p>
-        )}
-
-        {draft.timeZone && viewerZone && draft.timeZone !== viewerZone && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Globe aria-hidden className="size-3.5 shrink-0" />
-            {fill(localTimeText, { time: range(s, e, draft.timeZone), zone: zoneName(s, draft.timeZone) })}
-          </p>
-        )}
-
-        {conflicts.length > 0 && (
-          <ul className="grid divide-y rounded-md border">
-            {conflicts.map(({ event, kind, minutes, needed, route }) => {
-              const Icon = ICONS[kind]
-              const other = event.timeZone && viewerZone && event.timeZone !== viewerZone ? event.timeZone : undefined
+      {/* Hairline Conflict Rail (dedicated draft lane prevents zebra stripes from ever obscuring titles) */}
+      <div aria-hidden className="overflow-x-auto border-t border-border/60 px-3 pt-2.5 pb-2">
+        <div className="min-w-[320px]">
+          <div className="relative h-4 text-[10px] font-medium tabular-nums text-muted-foreground">
+            {hours.map((h) => (
+              <span key={h} className="absolute -translate-x-1/2" style={{ left: pos(h, h).left }}>
+                {new Intl.DateTimeFormat(locale, { hour: "numeric", hour12, timeZone }).format(h).replace(/\s/g, "").toUpperCase()}
+              </span>
+            ))}
+          </div>
+          <div className="relative mt-1 overflow-hidden rounded-lg bg-muted/20" style={{ height: railHeight }}>
+            {/* Subtle vertical hour hairlines */}
+            {hours.map((h) => (
+              <div key={h} className="absolute inset-y-0 border-l border-dashed border-foreground/[0.08]" style={{ left: pos(h, h).left }} />
+            ))}
+            {/* Translucent proposed window band behind lanes */}
+            <div
+              style={pos(s, e)}
+              className={cn(
+                "pointer-events-none absolute inset-y-0 border-x transition-[left,width,background-color,border-color] duration-300 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none",
+                clashes.length ? "border-red-500/50 bg-red-500/[0.08]" : "border-emerald-500/50 bg-emerald-500/[0.08]",
+              )}
+            />
+            {/* Existing events in upper lanes */}
+            {timed.map(({ event, kind, needed }) => {
+              const active = hoveredId === event.id
+              const dim = hoveredId !== null && !active
               return (
-                <li key={event.id} className={cn("flex gap-2 px-3 py-2", kind === "free" && "text-muted-foreground")}>
-                  <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", kind === "overlap" || kind === "all-day" ? "text-red-600 dark:text-red-400" : kind === "free" ? "" : "text-amber-600 dark:text-amber-400")} />
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap justify-between gap-x-2">
-                      <span className="truncate font-medium">{event.title}</span>
-                      <span className="text-xs tabular-nums text-muted-foreground">{event.allDay ? t.allDay : range(ms(event.start), ms(event.end), timeZone)}</span>
-                    </p>
-                    <p className="text-xs">{fill(reasons?.[kind] ?? REASONS[kind], { minutes, needed: needed ?? 0, route: route?.join(" → ") ?? "", gap: t.gap(minutes) })}</p>
-                    {other && !event.allDay && (
-                      <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                        <Globe aria-hidden className="size-3 shrink-0" />
-                        {range(ms(event.start), ms(event.end), other)} {zoneName(ms(event.start), other)}
-                      </p>
+                <React.Fragment key={event.id}>
+                  <div
+                    title={`${event.title} · ${range(ms(event.start), ms(event.end), timeZone)}`}
+                    className={cn(
+                      "absolute flex items-center truncate rounded-md px-1.5 text-[10px] font-medium transition-opacity duration-150 motion-reduce:transition-none",
+                      event.busy === false
+                        ? "border border-dashed border-border bg-background/70 text-muted-foreground"
+                        : "border border-foreground/10 bg-muted/90 text-foreground/90",
+                      active && "ring-1 ring-foreground/45",
+                      dim && "opacity-35",
                     )}
+                    style={{ ...pos(ms(event.start), ms(event.end)), top: (laneOf.get(event.id) ?? 0) * 24 + 4, height: 20 }}
+                  >
+                    <span className="truncate">{event.title}</span>
                   </div>
-                </li>
+                  {needed && kind !== "overlap" && kind !== "free" && (
+                    <div
+                      className={cn(
+                        "pointer-events-none absolute bottom-1.5 h-5 rounded-md border border-dashed border-amber-500/65 bg-amber-500/[0.1] transition-opacity duration-150",
+                        dim && "opacity-30",
+                      )}
+                      style={ms(event.end) <= s ? pos(ms(event.end), ms(event.end) + needed * MIN) : pos(ms(event.start) - needed * MIN, ms(event.start))}
+                    />
+                  )}
+                </React.Fragment>
               )
             })}
-          </ul>
-        )}
-
-        {clashes.length > 0 &&
-          (slot ? (
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-700 dark:text-amber-400">
-              <span>{t.nearest}</span>
-              <button type="button" onClick={move} className={fixClass}>
-                {fill(moveLabel, { time: range(slot.start.getTime(), slot.end.getTime(), timeZone) })}
-              </button>
-              {wallTime(slot.start.getTime(), timeZone).date !== wallTime(s, timeZone).date && (
-                <span>{new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", timeZone }).format(slot.start)}</span>
+            {/* Dedicated bottom lane for the proposed draft pill */}
+            <div
+              style={{ ...pos(s, e), bottom: 6, height: 20 }}
+              className={cn(
+                "absolute flex items-center justify-center truncate rounded-md border px-1.5 text-[10px] font-medium transition-[left,width,background-color,border-color,color] duration-300 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none",
+                clashes.length
+                  ? "border-red-500/80 bg-red-500/18 text-red-700 dark:text-red-200"
+                  : "border-emerald-500/80 bg-emerald-500/18 text-emerald-700 dark:text-emerald-200",
               )}
-            </p>
-          ) : (
-            <p className="text-xs text-muted-foreground">{noSlotText}</p>
-          ))}
+            >
+              Proposed
+            </div>
+          </div>
+        </div>
       </div>
+
+      {/* Foreign timezone context note */}
+      {draft.timeZone && viewerZone && draft.timeZone !== viewerZone && (
+        <p className="flex items-center gap-1.5 border-t border-border/50 px-3.5 py-2 text-[11px] text-muted-foreground">
+          <Globe aria-hidden className="size-3 shrink-0" />
+          {fill(localTimeText, { time: range(s, e, draft.timeZone), zone: zoneName(s, draft.timeZone) })}
+        </p>
+      )}
+
+      {/* Dot-led conflict list (hover/focus spotlights event lane on rail) */}
+      {conflicts.length > 0 && (
+        <ul className="divide-y divide-border/50 border-t border-border/60">
+          {conflicts.map(({ event, kind, minutes, needed, route }) => {
+            const other = event.timeZone && viewerZone && event.timeZone !== viewerZone ? event.timeZone : undefined
+            return (
+              <li
+                key={event.id}
+                onMouseEnter={() => setHoveredId(event.id)}
+                onMouseLeave={() => setHoveredId(null)}
+                className={cn(
+                  "flex items-start gap-2.5 px-3.5 py-2.5 transition-colors duration-150 hover:bg-muted/25 motion-reduce:transition-none",
+                  kind === "free" && "text-muted-foreground",
+                )}
+              >
+                <span aria-hidden className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", DOT_TONE[kind])} />
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-baseline justify-between gap-x-2">
+                    <span className={cn("truncate font-medium", kind === "free" ? "text-muted-foreground" : "text-foreground")}>{event.title}</span>
+                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                      {event.allDay ? t.allDay : range(ms(event.start), ms(event.end), timeZone)}
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    {fill(reasons?.[kind] ?? REASONS[kind], { minutes, needed: needed ?? 0, route: route?.join(" → ") ?? "", gap: t.gap(minutes) })}
+                    {other && !event.allDay && (
+                      <span className="ml-1.5 inline-flex items-center gap-1 opacity-80">
+                        · {range(ms(event.start), ms(event.end), other)} {zoneName(ms(event.start), other)}
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {/* Footer action pill (Move / Undo) */}
+      {(clashes.length > 0 || previous) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-muted/15 px-3.5 py-2.5">
+          {clashes.length > 0 ? (
+            slot ? (
+              <>
+                <span className="text-[11px] text-muted-foreground">
+                  {t.nearest}
+                  {wallTime(slot.start.getTime(), timeZone).date !== wallTime(s, timeZone).date && (
+                    <span className="ml-1">
+                      · {new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", timeZone }).format(slot.start)}
+                    </span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={move}
+                  className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3 text-xs font-medium text-background outline-none transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:transform-none"
+                >
+                  {fill(moveLabel, { time: range(slot.start.getTime(), slot.end.getTime(), timeZone) })}
+                </button>
+              </>
+            ) : (
+              <p className="text-[11px] text-muted-foreground">{noSlotText}</p>
+            )
+          ) : (
+            <span className="text-[11px] text-muted-foreground">Moved to open slot</span>
+          )}
+          {previous && clashes.length === 0 && (
+            <button
+              type="button"
+              onClick={() => (onMove?.(previous.start, previous.end), setPrevious(undefined))}
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border/80 bg-background px-2.5 text-xs font-medium text-foreground outline-none transition-[background-color,transform] duration-150 hover:bg-accent active:scale-[0.95] focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none motion-reduce:transform-none"
+            >
+              <Undo2 aria-hidden className="size-3" />
+              {undoLabel}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

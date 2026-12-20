@@ -6,10 +6,7 @@ import * as React from "react"
 import { ArrowDown, Check, Hash, LoaderCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -209,21 +206,6 @@ export function TermsChanges({
     const uiState = mapFieldState({ warning: !!left && status !== "accepted", passed: status === "accepted" })
 return (
     <section data-ui-state={uiState} data-slot="terms-changes" data-state={status === "accepted" ? "accepted" : left ? "reviewing" : "ready"} aria-labelledby={headingId} className={cn("grid gap-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       <div className="grid gap-1">
         <h2 id={headingId} className="text-base font-semibold">{fill(headingText, values)}</h2>
         <p className="text-muted-foreground">{fill(introText, values)}</p>

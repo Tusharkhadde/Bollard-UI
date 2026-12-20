@@ -6,10 +6,7 @@ import * as React from "react"
 import { ClipboardPaste, Lock, TriangleAlert, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -217,21 +214,6 @@ export function FormulaOverwriteGuard({ value, defaultValue = [], onValueChange,
     const uiState = mapFieldState({ pending: (Array.isArray(pending) ? pending.length > 0 : typeof pending === "number" ? pending > 0 : !!pending), failed: false, warning: false, passed: false })
 return (
     <div ref={rootRef} onKeyDown={(e) => { if (e.key === "Escape" && pending) { e.preventDefault(); setPending(null); focusCell(active.row, active.col) } }} data-ui-state={uiState} data-slot="formula-overwrite-guard" data-state={pending ? "review" : "idle"} className={cn("grid w-full max-w-md min-w-0 gap-2 text-sm", className)} {...props}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium">{t.label}</span>
         <button type="button" onClick={pasteFromButton} className={cn(small, "h-7 border text-xs hover:bg-accent")}>

@@ -6,14 +6,7 @@ import * as React from "react"
 import { Hash, History, LoaderCircle, RotateCcw } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
-  fieldControlClass,
-  fieldFixClass,
-  mapFieldState,
-} from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { diffWords, summarizeDiff } from "@/registry/default/text-diff/text-diff"
 
 export interface Version {
@@ -28,10 +21,19 @@ export interface Version {
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (m, k: string) => String(values[k] ?? m))
 const words = (n: number) => `${n} ${n === 1 ? "word" : "words"}`
-const button =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
-const thumb =
-  "[&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-background [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:shadow-sm [&::-webkit-slider-thumb]:transition-shadow focus-visible:[&::-webkit-slider-thumb]:ring-[3px] focus-visible:[&::-webkit-slider-thumb]:ring-ring/50 [&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-background [&::-moz-range-thumb]:bg-primary"
+
+const pillBtn =
+  "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium whitespace-nowrap outline-none transition-[background-color,border-color,color,opacity,transform] duration-150 active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none motion-reduce:transform-none"
+
+const VER_KEYFRAMES = `
+@keyframes bollard-ver-in { from { opacity: 0.35; transform: translate3d(0, 2px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-ver-in] { animation: bollard-ver-in 180ms cubic-bezier(.16,1,.3,1) both; }
+}
+`
+
+const thumbClass =
+  "[&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-background [&::-webkit-slider-thumb]:bg-foreground [&::-webkit-slider-thumb]:shadow-sm [&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:duration-150 hover:[&::-webkit-slider-thumb]:scale-115 active:[&::-webkit-slider-thumb]:scale-125 focus-visible:[&::-webkit-slider-thumb]:ring-[3px] focus-visible:[&::-webkit-slider-thumb]:ring-ring/50 [&::-moz-range-thumb]:size-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-background [&::-moz-range-thumb]:bg-foreground"
 
 export interface VersionScrubberProps extends Omit<React.ComponentProps<"div">, "children"> {
   /** Saved versions, oldest first. */
@@ -80,7 +82,7 @@ const defaultFormat = (date: Date) =>
 /**
  * Scrub through saved versions without losing your place: the preview shows
  * what restoring would change compared with the current text, the current
- * version is pinned on the timeline, and Restore needs a second, deliberate
+ * version is pinned directly on the axis, and Restore needs a second, deliberate
  * step that says how many words come back and go away, and which numbers change.
  */
 export function VersionScrubber({
@@ -125,7 +127,6 @@ export function VersionScrubber({
     setStatus("idle")
   }
 
-  // A restore (or anyone else) changed which version is current: jump to it.
   const lastCurrent = React.useRef(currentId)
   React.useEffect(() => {
     if (lastCurrent.current !== currentId && currentId) select(currentId)
@@ -144,7 +145,13 @@ export function VersionScrubber({
 
   const nameOf = (v: Version, i: number) => v.label ?? `v${i + 1}`
   const when = (v: Version) => (mounted ? formatTime(new Date(v.savedAt)) : "")
-  const values = { numbers: summary.numbers.map((n) => `${n.from} → ${n.to}`).join(", "), name: nameOf(selected, index), when: when(selected), removed: words(summary.removed), added: words(summary.added) }
+  const values = {
+    numbers: summary.numbers.map((n) => `${n.from} → ${n.to}`).join(", "),
+    name: nameOf(selected, index),
+    when: when(selected),
+    removed: words(summary.removed),
+    added: words(summary.added),
+  }
   const position = (i: number) => `calc(${versions.length > 1 ? i / (versions.length - 1) : 0} * (100% - 1rem) + 0.5rem)`
 
   const restore = async () => {
@@ -158,47 +165,72 @@ export function VersionScrubber({
     }
   }
 
-    const uiState = mapFieldState({ pending: status === "pending", failed: status === "error" })
-return (
-    <div data-ui-state={uiState} data-slot="version-scrubber" className={cn("w-full max-w-xl rounded-lg border bg-card text-sm text-card-foreground", className)} {...props}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
+  const uiState = mapFieldState({ pending: status === "pending", failed: status === "error", passed: isCurrent })
+
+  return (
+    <div
+      data-ui-state={uiState}
+      data-slot="version-scrubber"
+      className={cn("w-full max-w-xl overflow-hidden rounded-xl border border-border/80 bg-card/55 text-xs text-card-foreground", className)}
+      {...props}
+    >
+      <style href="bollard-version-scrubber" precedence="default">{VER_KEYFRAMES}</style>
+
+      {/* Clean header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+        <span id={`${id}-heading`} className="inline-flex items-center gap-1.5 text-sm font-medium tracking-tight text-foreground">
+          <History aria-hidden className="size-3.5 text-muted-foreground" />
+          {heading}
         </span>
-      ) : null}
-      <style>{"@keyframes cui-version-scrubber-in{from{opacity:.35}}@keyframes cui-version-scrubber-mark{from{box-shadow:0 0 0 3px rgb(245 158 11/.45)}}"}</style>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2.5">
-        <History aria-hidden className="size-4 text-muted-foreground" />
-        <h3 id={`${id}-heading`} className="flex-1 font-medium">{heading}</h3>
-        <span className="text-xs text-muted-foreground tabular-nums">{index + 1} / {versions.length}</span>
+        <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{index + 1} / {versions.length}</span>
       </div>
 
-      <div className="px-4 pt-3">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p aria-live="polite" className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-medium">{nameOf(selected, index)}</span>
-            <span className="text-muted-foreground">{[selected.author, when(selected)].filter(Boolean).join(" · ")}</span>
+      {/* Single-axis unified detent scrubber */}
+      <div className="space-y-2 border-t border-border/60 px-3.5 pt-3 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p aria-live="polite" className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="text-xs font-medium text-foreground">{nameOf(selected, index)}</span>
+            <span className="text-[11px] text-muted-foreground">{[selected.author, when(selected)].filter(Boolean).join(" · ")}</span>
             {isCurrent && (
-              <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">{currentLabel}</span>
+              <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                {currentLabel}
+              </span>
             )}
           </p>
           {!isCurrent && (
-            <button type="button" onClick={() => select(current.id)} className={cn(button, "-my-1 -mr-2 ml-auto h-7 px-2 text-xs hover:bg-accent")}>
+            <button
+              type="button"
+              onClick={() => select(current.id)}
+              className="rounded-full px-2 py-0.5 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
               {backLabel}
             </button>
           )}
         </div>
-        <div className="relative mt-3 pb-5">
+
+        <div className="relative flex h-6 items-center">
+          {/* Hairline track */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-2 h-[2px] rounded-full bg-border" />
+          {/* Milestone dots centered directly ON the track axis */}
+          {versions.map((v, i) => (
+            <button
+              key={v.id}
+              type="button"
+              tabIndex={-1}
+              aria-hidden
+              title={nameOf(v, i)}
+              onClick={() => select(v.id)}
+              style={{ left: position(i) }}
+              className={cn(
+                "absolute top-1/2 z-10 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors duration-150",
+                i === currentIndex
+                  ? "size-2.5 bg-emerald-500 ring-2 ring-emerald-500/25"
+                  : i === index
+                    ? "bg-foreground"
+                    : "bg-muted-foreground/45 hover:bg-foreground/70",
+              )}
+            />
+          ))}
           <input
             type="range"
             min={0}
@@ -208,36 +240,26 @@ return (
             aria-labelledby={`${id}-heading`}
             aria-valuetext={`${nameOf(selected, index)}${isCurrent ? `, ${currentLabel}` : ""}, ${index + 1} of ${versions.length}${selected.author ? `, by ${selected.author}` : ""}`}
             className={cn(
-              "relative z-10 block h-4 w-full cursor-pointer appearance-none bg-transparent outline-none [&::-moz-range-track]:h-1 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-muted [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-muted [&::-webkit-slider-thumb]:-mt-1.5",
-              thumb,
+              "relative z-20 block h-6 w-full cursor-pointer appearance-none bg-transparent outline-none [&::-moz-range-track]:bg-transparent [&::-webkit-slider-runnable-track]:bg-transparent",
+              thumbClass,
             )}
           />
-          {versions.map((v, i) => (
-            <button
-              key={v.id}
-              type="button"
-              tabIndex={-1}
-              aria-hidden
-              onClick={() => select(v.id)}
-              style={{ left: position(i) }}
-              className={cn(
-                "absolute top-5 size-2 -translate-x-1/2 rounded-full transition-colors",
-                i === currentIndex ? "size-2.5 bg-emerald-500 ring-2 ring-emerald-500/25" : i === index ? "bg-primary" : "bg-muted-foreground/40 hover:bg-muted-foreground",
-              )}
-            />
-          ))}
           <span
             aria-hidden
             style={{ left: position(currentIndex) }}
-            className={cn("absolute top-8 text-[10px] font-medium text-emerald-700 dark:text-emerald-400", currentIndex === versions.length - 1 ? "-translate-x-full" : currentIndex === 0 ? "" : "-translate-x-1/2")}
+            className={cn(
+              "absolute -bottom-3 text-[10px] font-medium text-emerald-700 dark:text-emerald-400",
+              currentIndex === versions.length - 1 ? "-translate-x-full" : currentIndex === 0 ? "" : "-translate-x-1/2",
+            )}
           >
             {currentLabel}
           </span>
         </div>
       </div>
 
-      <div className="mx-4 mt-3 rounded-md border bg-background">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-1.5 text-xs font-medium">
+      {/* Hairline diff readout (clean spacing prevents word collisions like 1430 / deliverypurchase!) */}
+      <div className="border-t border-border/60">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-muted/20 px-3.5 py-1.5 text-[11px] font-medium tabular-nums">
           {isCurrent || identical ? (
             <span className="text-muted-foreground">{isCurrent ? isCurrentText : identicalText}</span>
           ) : (
@@ -245,8 +267,8 @@ return (
               <span className="text-emerald-700 dark:text-emerald-400">+{summary.added} back</span>
               <span className="text-red-700 dark:text-red-400">−{summary.removed} removed</span>
               {summary.numbers.length > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
-                  <Hash aria-hidden className="size-3" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] text-amber-800 dark:text-amber-300">
+                  <Hash aria-hidden className="size-2.5" />
                   <span className="font-mono">{summary.numbers.map((n) => `${n.from} → ${n.to}`).join(", ")}</span>
                 </span>
               )}
@@ -255,50 +277,85 @@ return (
         </div>
         <p
           key={selected.id}
-          className="max-h-56 overflow-auto px-3 py-2.5 leading-relaxed break-words whitespace-pre-wrap motion-safe:animate-[cui-version-scrubber-in_200ms_ease-out]"
+          data-ver-in=""
+          className="max-h-56 overflow-auto px-3.5 py-3 text-xs leading-relaxed break-words whitespace-pre-wrap text-foreground/95"
         >
-          {parts.map((part, i) =>
-            part.type === "equal" ? (
-              <span key={i}>{part.value}</span>
-            ) : part.type === "insert" ? (
-              <ins key={i} className="rounded-sm bg-emerald-500/15 text-emerald-800 no-underline motion-safe:animate-[cui-version-scrubber-mark_400ms_ease-out] dark:text-emerald-300">
-                <span className="sr-only">comes back: </span>{part.value}
-              </ins>
-            ) : (
-              <del key={i} className="rounded-sm bg-red-500/15 text-red-800 decoration-red-500/60 motion-safe:animate-[cui-version-scrubber-mark_400ms_ease-out] dark:text-red-300">
-                <span className="sr-only">removed: </span>{part.value}
-              </del>
-            ),
-          )}
+          {parts.map((part, i) => {
+            const prev = parts[i - 1]
+            const needsGap = prev && prev.type !== "equal" && part.type !== "equal" && !/^\s/.test(part.value) && !/\s$/.test(prev.value)
+            if (part.type === "equal") return <span key={i}>{part.value}</span>
+            if (part.type === "insert") {
+              return (
+                <React.Fragment key={i}>
+                  {needsGap && " "}
+                  <ins className="rounded-[3px] bg-emerald-500/15 px-0.5 text-emerald-800 no-underline dark:text-emerald-300">
+                    <span className="sr-only">comes back: </span>
+                    {part.value}
+                  </ins>
+                </React.Fragment>
+              )
+            }
+            return (
+              <React.Fragment key={i}>
+                {needsGap && " "}
+                <del className="rounded-[3px] bg-red-500/12 px-0.5 text-red-700 decoration-red-500/60 dark:text-red-300">
+                  <span className="sr-only">removed: </span>
+                  {part.value}
+                </del>
+              </React.Fragment>
+            )
+          })}
         </p>
       </div>
 
-      <div className="p-4" onKeyDown={(e) => e.key === "Escape" && confirming && status !== "pending" && setConfirming(false)}>
+      {/* Footer action + smooth confirm drawer */}
+      <div
+        className="border-t border-border/60 bg-muted/15 px-3.5 py-2.5"
+        onKeyDown={(e) => e.key === "Escape" && confirming && status !== "pending" && setConfirming(false)}
+      >
         {confirming ? (
-          <div role="group" aria-label={fill(confirmText, values)} className="grid gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-amber-950 dark:text-amber-50">
-            <p>
+          <div role="group" aria-label={fill(confirmText, values)} className="grid gap-2.5">
+            <p className="border-l-2 border-l-amber-500/75 pl-2.5 text-xs leading-snug text-amber-900 dark:text-amber-100">
               <span className="font-medium">
                 {fill(confirmText, values)}
                 {summary.numbers.length > 0 && ` ${fill(numbersText, values)}`}
               </span>{" "}
-              <span className="text-amber-900/75 dark:text-amber-100/75">{keptText}</span>
+              <span className="text-muted-foreground">{keptText}</span>
             </p>
-            {status === "error" && <p role="alert" className="text-red-700 dark:text-red-400">{errorText}</p>}
-            <div className="flex flex-wrap justify-end gap-2">
-              <button ref={cancelRef} type="button" disabled={status === "pending"} onClick={() => setConfirming(false)} className={cn(button, "border border-amber-700/25 hover:bg-amber-500/15 dark:border-amber-300/25")}>
+            {status === "error" && <p role="alert" className="text-xs text-red-700 dark:text-red-400">{errorText}</p>}
+            <div className="flex flex-wrap justify-end gap-1.5">
+              <button
+                ref={cancelRef}
+                type="button"
+                disabled={status === "pending"}
+                onClick={() => setConfirming(false)}
+                className={cn(pillBtn, "border border-border/80 bg-background text-foreground hover:bg-accent")}
+              >
                 {cancelLabel}
               </button>
-              <button type="button" disabled={status === "pending"} onClick={restore} className={cn(button, "bg-amber-700 text-white hover:bg-amber-800 dark:bg-amber-400 dark:text-amber-950 dark:hover:bg-amber-300")}>
-                {status === "pending" ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <RotateCcw aria-hidden className="size-4" />}
+              <button
+                type="button"
+                disabled={status === "pending"}
+                onClick={restore}
+                className={cn(pillBtn, "bg-amber-600 text-white hover:bg-amber-700 dark:bg-amber-400 dark:text-amber-950 dark:hover:bg-amber-300")}
+              >
+                {status === "pending" ? <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" /> : <RotateCcw aria-hidden className="size-3" />}
                 {fill(confirmLabel, values)}
               </button>
             </div>
           </div>
         ) : (
-          <button type="button" disabled={isCurrent || identical} onClick={() => setConfirming(true)} className={cn(button, "h-9 px-4 w-full border bg-background shadow-xs hover:bg-accent dark:border-input dark:bg-input/30 dark:hover:bg-input/50")}>
-            <RotateCcw aria-hidden className="size-4" />
-            {restoreLabel}
-          </button>
+          <div className="flex items-center justify-end">
+            <button
+              type="button"
+              disabled={isCurrent || identical}
+              onClick={() => setConfirming(true)}
+              className={cn(pillBtn, "h-8 bg-foreground px-4 text-background hover:opacity-90")}
+            >
+              <RotateCcw aria-hidden className="size-3" />
+              {restoreLabel}
+            </button>
+          </div>
         )}
       </div>
     </div>

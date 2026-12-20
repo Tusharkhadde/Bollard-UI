@@ -6,10 +6,7 @@ import * as React from "react"
 import { ArrowLeftRight, CalendarDays, CircleAlert, CircleCheck } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -186,21 +183,6 @@ return (
       {...props}
       aria-describedby={cn(props["aria-describedby"], `${id}-summary`) || undefined}
     >
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       {issues.filter((i) => i.type === "missing").map((i) => i.type === "missing" && warn(<>
         <span className="py-1">{fill(t.missing, { field: label(i.field) })}</span>
         {i.suggest !== undefined && (

@@ -6,14 +6,7 @@ import * as React from "react"
 import { Cake, CircleAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
-  fieldControlClass,
-  fieldFixClass,
-  mapFieldState,
-} from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface DobParts {
   day: string
@@ -150,9 +143,15 @@ export interface DobInputProps extends Omit<React.ComponentProps<"fieldset">, "d
   messages?: Partial<DobMessages>
 }
 
-const boxClass =
-  "h-9 rounded-md border bg-transparent px-3 text-base tabular-nums shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 aria-invalid:border-destructive data-warning:border-amber-500 dark:data-warning:border-amber-400"
-const fixClass = fieldFixClass
+const DOB_KEYFRAMES = `
+@keyframes bollard-dob-pop { from { opacity: 0.3; transform: translate3d(0, 3px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-dob-pop] { animation: bollard-dob-pop 200ms cubic-bezier(.16,1,.3,1) both; }
+}
+`
+
+const pillFixClass =
+  "inline-flex h-7 shrink-0 items-center rounded-full border border-amber-500/45 bg-amber-500/[0.08] px-2.5 text-xs font-medium text-amber-900 outline-none transition-[background-color,border-color,transform] duration-150 hover:border-amber-500/70 hover:bg-amber-500/15 active:scale-[0.95] focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-amber-400/40 dark:bg-amber-400/[0.1] dark:text-amber-200 motion-reduce:transition-none motion-reduce:transform-none"
 
 /**
  * A three-box date-of-birth field that reads the date and age back ("Born
@@ -182,6 +181,7 @@ export function DobInput({
   const [touched, setTouched] = React.useState(!!(value ?? defaultValue))
   const [settled, setSettled] = React.useState(parts)
   const [ambiguous, setAmbiguous] = React.useState(false)
+  const [activePart, setActivePart] = React.useState<Part | null>(null)
   const [localToday, setLocalToday] = React.useState<Date>()
   const refs = React.useRef<Partial<Record<Part, HTMLInputElement | null>>>({})
   const id = React.useId()
@@ -194,13 +194,11 @@ export function DobInput({
     setLocalToday(utc(now.getFullYear(), now.getMonth() + 1, now.getDate()))
   }, [todayProp])
 
-  // Follow a controlled value that changed from outside.
   React.useEffect(() => {
     if (value !== undefined && value && value !== toIso(parts)) setParts(fromIso(value))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value])
 
-  // Wait for a pause before judging, so "19" on the way to "1990" isn't flagged.
   React.useEffect(() => {
     const timer = setTimeout(() => setSettled(parts), 700)
     return () => clearTimeout(timer)
@@ -225,11 +223,9 @@ export function DobInput({
   const move = (part: Part, step: 1 | -1) => refs.current[sequence[sequence.indexOf(part) + step]]?.focus()
 
   const handleChange = (part: Part, raw: string) => {
-    if (/\D$/.test(raw)) return parts[part] ? move(part, 1) : undefined // typing "/" or "." jumps to the next box
+    if (/\D$/.test(raw)) return parts[part] ? move(part, 1) : undefined
     const digits = raw.replace(/\D/g, "").slice(0, part === "year" ? 4 : 2)
     commit({ ...parts, [part]: digits })
-    // Jump on a lone 4–9 (no day or month starts that way). A lone 2 or 3 waits, so a day typed into
-    // the month box stays "23" and gets caught as a swap instead of splitting into month 2 and year 3….
     const full = part === "year" ? digits.length === 4 : digits.length === 2 || Number(digits) > 3
     if (full && part !== sequence[2]) move(part, 1)
   }
@@ -255,91 +251,107 @@ export function DobInput({
     : ""
   const readback = check?.date && check.age !== undefined && check.age >= 0 ? messages.readback(fmt(check.date), check.age) : ""
   const statusId = `${id}-status`
+  const uiState = mapFieldState({ failed: issue?.severity === "error", warning: issue?.severity === "warning", passed: !!check?.date && !issue })
 
-    const uiState = mapFieldState({ failed: issue?.kind === "not-real", warning: !!issue, passed: !!check?.date && !issue })
-return (
+  return (
     <fieldset
-      data-ui-state={uiState} data-slot="dob-input"
+      data-ui-state={uiState}
+      data-slot="dob-input"
       aria-describedby={statusId}
-      className={cn("grid w-full max-w-sm min-w-0 gap-1.5", className)}
+      className={cn("grid w-full max-w-sm min-w-0 gap-2", className)}
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return
+        setActivePart(null)
         setTouched(true)
         setSettled(parts)
       }}
       {...props}
     >
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
-      <style>{"@keyframes cui-dob-input-pop{from{opacity:.35;transform:translateY(2px)}to{opacity:1;transform:none}}"}</style>
-      <legend className="mb-1.5 text-sm font-medium">{label}</legend>
-      {hint && <p className="-mt-1 text-xs text-muted-foreground">{hint}</p>}
-      <div className="flex gap-2">
-        {sequence.map((part) => (
-          <label key={part} className={cn("grid gap-1 text-xs text-muted-foreground", part === "year" ? "w-20" : "w-14")}>
-            {partLabels[part]}
-            <input
-              ref={(el) => {
-                refs.current[part] = el
-              }}
-              inputMode="numeric"
-              autoComplete={AUTOCOMPLETE[part]}
-              value={parts[part]}
-              placeholder={part === "year" ? "YYYY" : part === "day" ? "DD" : "MM"}
-              onChange={(event) => handleChange(part, event.target.value)}
-              onKeyDown={(event) => event.key === "Backspace" && !parts[part] && move(part, -1)}
-              onPaste={handlePaste}
-              aria-invalid={issue?.severity === "error" && (issue.kind !== "missing" || !parts[part]) ? true : undefined}
-              data-warning={issue?.severity === "warning" ? "" : undefined}
-              className={cn(boxClass, "w-full text-foreground placeholder:text-muted-foreground/60")}
-            />
-          </label>
-        ))}
+      <style href="bollard-dob-input" precedence="default">{DOB_KEYFRAMES}</style>
+
+      <div className="space-y-0.5">
+        <legend className="text-sm font-medium tracking-tight text-foreground">{label}</legend>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       </div>
-      <div id={statusId} aria-live="polite" className="min-h-6 text-xs">
+
+      {/* Unified open hairline segmented date line (DD / MM / YYYY) */}
+      <div className="flex items-end gap-2">
+        {sequence.map((part, i) => {
+          const isError = issue?.severity === "error" && (issue.kind !== "missing" || !parts[part])
+          const isWarn = issue?.severity === "warning"
+          const isActive = activePart === part
+          return (
+            <React.Fragment key={part}>
+              {i > 0 && (
+                <span aria-hidden className="pb-2 font-mono text-sm text-muted-foreground/45 select-none">
+                  /
+                </span>
+              )}
+              <label className={cn("grid gap-1 text-[11px] font-medium transition-colors duration-150 motion-reduce:transition-none", isActive ? "text-foreground" : "text-muted-foreground", part === "year" ? "w-16" : "w-12")}>
+                <span>{partLabels[part]}</span>
+                <input
+                  ref={(el) => {
+                    refs.current[part] = el
+                  }}
+                  inputMode="numeric"
+                  autoComplete={AUTOCOMPLETE[part]}
+                  value={parts[part]}
+                  placeholder={part === "year" ? "YYYY" : part === "day" ? "DD" : "MM"}
+                  onFocus={() => setActivePart(part)}
+                  onChange={(event) => handleChange(part, event.target.value)}
+                  onKeyDown={(event) => event.key === "Backspace" && !parts[part] && move(part, -1)}
+                  onPaste={handlePaste}
+                  aria-invalid={isError ? true : undefined}
+                  data-warning={isWarn ? "" : undefined}
+                  className={cn(
+                    "min-h-10 sm:min-h-9 w-full border-b bg-transparent px-0.5 text-center font-mono text-base font-medium tabular-nums text-foreground outline-none transition-colors duration-150 placeholder:text-muted-foreground/45 hover:border-foreground/35 focus-visible:border-foreground md:text-sm motion-reduce:transition-none",
+                    isError
+                      ? "border-red-500/85 dark:border-red-400/85"
+                      : isWarn
+                        ? "border-amber-500/85 dark:border-amber-400/85"
+                        : uiState === "passed"
+                          ? "border-emerald-500/65 dark:border-emerald-400/65"
+                          : "border-border",
+                  )}
+                />
+              </label>
+            </React.Fragment>
+          )
+        })}
+      </div>
+
+      {/* Calm readback + dot/icon issue line */}
+      <div id={statusId} aria-live="polite" className="grid min-h-6 gap-1.5 text-xs">
         {readback && issue?.kind !== "future" && (
-          <p key={readback} className="flex gap-1.5 text-muted-foreground motion-safe:animate-[cui-dob-input-pop_250ms_ease-out]">
-            <span className="flex h-6 shrink-0 items-center">
-              <Cake aria-hidden className="size-3.5" />
-            </span>
-            <span className="py-1">{readback}</span>
+          <p key={readback} data-dob-pop="" className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <Cake aria-hidden className={cn("size-3.5 shrink-0", uiState === "passed" ? "text-emerald-600 dark:text-emerald-400" : "opacity-75")} />
+            <span className={cn(uiState === "passed" && "text-foreground/90")}>{readback}</span>
           </p>
         )}
         {issue && (
-          <p
+          <div
             role={issue.severity === "error" ? "alert" : undefined}
             data-issue={issue.kind}
-            className={cn("flex gap-1.5", issue.severity === "error" ? "text-destructive" : "text-amber-700 dark:text-amber-400")}
+            data-dob-pop=""
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-2 border-l-2 pl-2.5",
+              issue.severity === "error" ? "border-l-red-500/75 text-red-700 dark:text-red-300" : "border-l-amber-500/75 text-amber-800 dark:text-amber-200",
+            )}
           >
-            <span className="flex h-6 shrink-0 items-center">
-              {issue.severity === "error" ? <CircleAlert aria-hidden className="size-3.5" /> : <TriangleAlert aria-hidden className="size-3.5" />}
+            <span className="inline-flex min-w-0 flex-1 items-start gap-1.5">
+              {issue.severity === "error" ? <CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" /> : <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />}
+              <span>{text}</span>
             </span>
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="py-1">{text}</span>
-              {issue.fix && (
-                <button
-                  type="button"
-                  onClick={() => issue.fix && (commit(issue.fix), refs.current[sequence[2]]?.focus())}
-                  className={fixClass}
-                >
-                  {fixed ? `Use ${fmt(fixed)}` : `Use ${issue.fix.year}`}
-                </button>
-              )}
-            </span>
-          </p>
+            {issue.fix && (
+              <button
+                type="button"
+                onClick={() => issue.fix && (commit(issue.fix), refs.current[sequence[2]]?.focus())}
+                className={pillFixClass}
+              >
+                {fixed ? `Use ${fmt(fixed)}` : `Use ${issue.fix.year}`}
+              </button>
+            )}
+          </div>
         )}
       </div>
     </fieldset>
