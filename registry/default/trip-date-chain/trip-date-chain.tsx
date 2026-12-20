@@ -3,10 +3,10 @@
 // Bollard UI — trip-date-chain · MIT licence · https://bollard-ui.vercel.app/components/trip-date-chain
 
 import * as React from "react"
-import { BedDouble, Moon, Plane, Undo2 } from "lucide-react"
+import { BedDouble, Check, Moon, Plane, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, FieldNotice, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 import { applyFix, checkTrip, instantOf, parseDay, parseLocal, shiftDay, type StayFix, type TripLeg, type TripProblem, type TripStay } from "./chain"
 
@@ -49,9 +49,34 @@ export type TripDateChainMessages = typeof TRIP_DATE_CHAIN_MESSAGES
 
 const fill = (tpl: string, v: Record<string, string | number>) =>
   (tpl.includes("|") ? tpl.split("|")[Number(v.count) === 1 ? 0 : 1] : tpl).replace(/\{(\w+)\}/g, (m, k: string) => String(v[k] ?? m))
-const fixClass = cn(fieldFixClass, "h-auto min-h-7 max-w-full py-0.5 text-left")
-const COL = 36
+
+const pillFixClass =
+  "inline-flex h-7 max-w-full shrink-0 items-center rounded-full border border-border/80 bg-background px-2.5 text-left text-xs font-medium text-foreground outline-none transition-[background-color,border-color,transform] duration-150 hover:border-foreground/35 hover:bg-accent active:scale-[0.96] focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-muted/35 motion-reduce:transition-none motion-reduce:transform-none"
+
+const COL = 42
 const keyOf = (p: TripProblem) => `${p.kind}-${"nights" in p ? p.nights[0] : "legId" in p ? p.legId : ""}`
+
+function tzOffsetLabel(leg: TripLeg): string | null {
+  if (!leg.departTz || !leg.arriveTz || leg.departTz === leg.arriveTz) return null
+  const d = parseLocal(leg.depart)
+  const a = parseLocal(leg.arrive)
+  if (!d || !a) return null
+  const dDay = parseDay(d.date)
+  const aDay = parseDay(a.date)
+  if (!dDay || !aDay) return null
+  const dLocal = dDay.getTime() + (d.hour * 60 + d.minute) * 60000
+  const aLocal = aDay.getTime() + (a.hour * 60 + a.minute) * 60000
+  const di = instantOf(d, leg.departTz)
+  const ai = instantOf(a, leg.arriveTz)
+  if (di == null || ai == null) return null
+  const diffMins = Math.round(((aLocal - ai) - (dLocal - di)) / 60000)
+  if (diffMins === 0) return null
+  const sign = diffMins > 0 ? "+" : "−"
+  const abs = Math.abs(diffMins)
+  const h = Math.floor(abs / 60)
+  const m = abs % 60
+  return `${sign}${h}h${m ? ` ${m}m` : ""}`
+}
 
 export interface TripDateChainProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
   /** Flights and trains, with local times as printed. */
@@ -79,11 +104,23 @@ export interface TripDateChainProps extends Omit<React.ComponentProps<"div">, "d
  * One tap slides the stay's bar to the right dates, with Undo, and a small-hours departure is read back as
  * the evening before ("be at the airport on Saturday evening").
  */
-export function TripDateChain({ legs, value: valueProp, defaultValue = [], onValueChange, earlyHours = 6, minConnectionMinutes = 60, locale, messages, className, ...props }: TripDateChainProps) {
+export function TripDateChain({
+  legs,
+  value: valueProp,
+  defaultValue = [],
+  onValueChange,
+  earlyHours = 6,
+  minConnectionMinutes = 60,
+  locale,
+  messages,
+  className,
+  ...props
+}: TripDateChainProps) {
   const t = { ...TRIP_DATE_CHAIN_MESSAGES, ...messages }
   const [inner, setInner] = React.useState<TripStay[]>(defaultValue)
   const stays = (valueProp ?? inner).slice(0, 50)
   const [undo, setUndo] = React.useState<TripStay[] | null>(null)
+  const [hoveredNights, setHoveredNights] = React.useState<string[]>([])
   const [status, setStatus] = React.useState("")
   const rootRef = React.useRef<HTMLDivElement>(null)
   const stripRef = React.useRef<HTMLDivElement>(null)
@@ -109,10 +146,10 @@ export function TripDateChain({ legs, value: valueProp, defaultValue = [], onVal
   const runFix = (f: StayFix) => {
     const next = applyFix(stays, f)
     setUndo(stays)
+    setHoveredNights([])
     commit(next)
     const s = next.find((x) => x.id === f.stayId)
     if (s) setStatus(fill(t.fixed, { stay: s.name, from: day(s.checkIn), to: day(s.checkOut) }))
-    // Focus the next fix from the new result; a line animating out must not take it.
     const left = checkTrip(legs, next, earlyHours, minConnectionMinutes).find((p) => "fix" in p && p.fix)
     requestAnimationFrame(() => ((left && rootRef.current?.querySelector<HTMLElement>(`[data-fix="${keyOf(left)}"]`)) || rootRef.current?.querySelector<HTMLElement>("[data-undo]"))?.focus())
   }
@@ -152,7 +189,7 @@ export function TripDateChain({ legs, value: valueProp, defaultValue = [], onVal
     }
   }
 
-  // The strip: columns are nights (noon to noon), so a 00:35 take-off sits inside the evening before.
+  // Columns are nights (noon to noon), so a 00:35 take-off sits inside the evening before.
   const keys = [
     ...stays.flatMap((s) => [s.checkIn, shiftDay(s.checkOut, -1)]),
     ...safeLegs.flatMap((l) => [l.depart, l.arrive].map((raw) => shiftDay(raw.slice(0, 10), parseLocal(raw)!.hour < 12 ? -1 : 0))),
@@ -172,10 +209,17 @@ export function TripDateChain({ legs, value: valueProp, defaultValue = [], onVal
     if (kind && "nights" in p) p.nights.forEach((n) => state.set(n, kind))
   })
   const warnings = problems.filter((p) => p.kind !== "nightDeparture")
+  const nightNotes = problems.filter((p) => p.kind === "nightDeparture")
   const tally = { gap: 0, double: 0, unused: 0 }
   state.forEach((v) => tally[v]++)
-  const badNights = tally.gap + tally.double + tally.unused
-  // On a narrow screen the strip scrolls: keep the first problem night in view, and follow it as fixes land.
+  const hardCount = tally.gap + tally.double
+  const uiState = mapFieldState({
+    failed: hardCount > 0,
+    warning: hardCount === 0 && tally.unused > 0,
+    passed: warnings.length === 0 && stays.length > 0,
+  })
+
+  // Keep the first problem night in view on narrow screens.
   const firstBad = cols.findIndex((c) => state.has(c))
   React.useEffect(() => {
     const el = stripRef.current
@@ -185,128 +229,264 @@ export function TripDateChain({ legs, value: valueProp, defaultValue = [], onVal
   }, [firstBad])
 
   return (
-    <div ref={rootRef} data-slot="trip-date-chain" className={cn("w-full min-w-0 max-w-md space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+    <div
+      ref={rootRef}
+      data-slot="trip-date-chain"
+      data-ui-state={uiState}
+      className={cn("w-full min-w-0 max-w-md overflow-hidden rounded-xl border border-border/80 bg-card/55 text-sm text-card-foreground", className)}
+      {...props}
+    >
+      {/* Compact summary header */}
+      <div data-slot="trip-date-chain-radius" className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+        <span className="text-xs font-medium tracking-tight text-foreground tabular-nums">
+          {fill(t.radiusScope, { legs: safeLegs.length, count: stays.length })}
+        </span>
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium tabular-nums">
+          {tally.gap > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-red-700 dark:text-red-300">
+              <span aria-hidden className="size-1.5 rounded-full bg-red-500" />
+              {fill(t.radiusNoBed, { count: tally.gap })}
+            </span>
+          )}
+          {tally.double > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-red-700 dark:text-red-300">
+              <span aria-hidden className="size-1.5 rounded-full bg-red-500" />
+              {fill(t.radiusTwice, { count: tally.double })}
+            </span>
+          )}
+          {tally.unused > 0 && (
+            <span className="inline-flex items-center gap-1.5 text-amber-800 dark:text-amber-300">
+              <span aria-hidden className="size-1.5 rounded-full bg-amber-500" />
+              {fill(t.radiusUnused, { count: tally.unused })}
+            </span>
+          )}
+          {warnings.length === 0 && stays.length > 0 && (
+            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+              <Check aria-hidden className="size-3" />
+              {t.allGood}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Hairline Flight Arc Rail */}
       {count > 0 && (
-        <div ref={stripRef} aria-hidden className="-mx-1 overflow-x-auto px-1 pb-1">
-          <div className="relative space-y-1" style={{ minWidth: count * COL }}>
-            <div className="grid" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
-              {cols.map((c, i) => (
-                <div key={c} className="text-center text-[10px] leading-tight text-muted-foreground">
-                  <div>{day(c, { weekday: "short" })}</div>
-                  <div className={cn("tabular-nums", (i === 0 || c.endsWith("-01")) && "font-medium text-foreground")}>{i === 0 || c.endsWith("-01") ? day(c, { day: "numeric", month: "short" }) : Number(c.slice(8))}</div>
-                </div>
-              ))}
-            </div>
-            <div className="relative h-8">
-              {safeLegs.map((l) => {
-                const a = xOf(l.depart)
-                const b = Math.max(xOf(l.arrive), a + 0.15)
-                const mins = legMinutes(l)
-                return (
-                  <React.Fragment key={l.id}>
-                    <div className="absolute top-0 flex items-center gap-1 whitespace-nowrap text-[10px] text-sky-800 tabular-nums dark:text-sky-300" style={a > count - 2.5 ? { right: 0 } : { left: pct(a) }}>
-                      <Plane className="size-3 shrink-0" />
-                      {time(l.depart)}–{time(l.arrive)}
-                      {mins != null && mins > 0 && <span className="text-muted-foreground">{Math.floor(mins / 60)}h{mins % 60 ? ` ${mins % 60}m` : ""}</span>}
-                    </div>
-                    <div className="absolute bottom-1 h-1.5 rounded-full bg-sky-500" style={{ left: pct(a), width: `calc(${pct(b)} - ${pct(a)})` }} />
-                  </React.Fragment>
-                )
-              })}
-            </div>
-            {stays.map((s) => {
-              const a = Math.round(((parseDay(s.checkIn)?.getTime() ?? 0) - (parseDay(start)?.getTime() ?? 0)) / 864e5)
-              const b = Math.round(((parseDay(s.checkOut)?.getTime() ?? 0) - (parseDay(start)?.getTime() ?? 0)) / 864e5)
-              return (
-                <div key={s.id} className="relative h-7">
-                  {b > a && (
+        <div className="border-t border-border/60 px-3 py-3">
+          <div ref={stripRef} aria-hidden className="-mx-1 overflow-x-auto px-1 pb-1">
+            <div className="relative" style={{ minWidth: count * COL }}>
+              {/* Subtle vertical night highlight columns */}
+              <div className="pointer-events-none absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
+                {cols.map((c) => {
+                  const st = state.get(c)
+                  const active = hoveredNights.includes(c)
+                  return (
                     <div
-                      style={{ left: pct(a), width: `calc(${pct(b)} - ${pct(a)} - 2px)` }}
-                      className="absolute inset-y-0 flex items-center gap-1 overflow-hidden rounded-md bg-primary px-1.5 text-[11px] font-medium text-primary-foreground transition-[left,width] duration-300 ease-out motion-reduce:transition-none"
-                    >
-                      <BedDouble className="size-3 shrink-0" />
-                      <span className="truncate">{s.name}</span>
+                      key={c}
+                      className={cn(
+                        "rounded-md transition-colors duration-200 motion-reduce:transition-none",
+                        active && (st === "unused" ? "bg-amber-500/12 ring-1 ring-inset ring-amber-500/45" : "bg-red-500/12 ring-1 ring-inset ring-red-500/45"),
+                        !active && st === "gap" && "bg-red-500/[0.04]",
+                        !active && st === "double" && "bg-red-500/[0.04]",
+                        !active && st === "unused" && "bg-amber-500/[0.04]",
+                      )}
+                    />
+                  )
+                })}
+              </div>
+
+              {/* Day labels */}
+              <div className="relative grid pb-1.5" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
+                {cols.map((c, i) => {
+                  const st = state.get(c)
+                  return (
+                    <div key={c} className="text-center text-[10px] leading-tight">
+                      <div className={cn(st === "gap" || st === "double" ? "text-red-700 dark:text-red-300" : st === "unused" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
+                        {day(c, { weekday: "short" })}
+                      </div>
+                      <div className={cn("tabular-nums font-medium", i === 0 || c.endsWith("-01") ? "text-foreground" : st ? "text-foreground" : "text-muted-foreground/80")}>
+                        {i === 0 || c.endsWith("-01") ? day(c, { day: "numeric", month: "short" }) : Number(c.slice(8))}
+                      </div>
                     </div>
-                  )}
-                </div>
-              )
-            })}
-            <div className="grid gap-px" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
-              {cols.map((c) => {
-                const st = state.get(c)
-                return (
-                  <div key={c} className={cn("h-1.5 rounded-full transition-colors", st === "gap" ? "bg-red-500" : st === "double" ? "bg-red-500" : st === "unused" ? "bg-amber-500" : "bg-transparent")} />
-                )
-              })}
+                  )
+                })}
+              </div>
+
+              {/* Flight arcs */}
+              <div className="relative h-9">
+                {safeLegs.map((l) => {
+                  const a = xOf(l.depart)
+                  const b = Math.max(xOf(l.arrive), a + 0.35)
+                  const mins = legMinutes(l)
+                  const tzDelta = tzOffsetLabel(l)
+                  return (
+                    <React.Fragment key={l.id}>
+                      <div
+                        title={`${l.label} · ${time(l.depart)}–${time(l.arrive)}`}
+                        className="absolute top-0 flex items-center gap-1 whitespace-nowrap text-[10px] text-sky-700 tabular-nums dark:text-sky-300"
+                        style={a > count - 2.6 ? { right: 0 } : { left: pct(a) }}
+                      >
+                        <Plane className="size-2.5 shrink-0" />
+                        <span>{time(l.depart)}–{time(l.arrive)}</span>
+                        {tzDelta && <span className="text-[9px] text-muted-foreground">{tzDelta}</span>}
+                        {!tzDelta && mins != null && mins > 0 && (
+                          <span className="text-[9px] text-muted-foreground">{Math.floor(mins / 60)}h{mins % 60 ? ` ${mins % 60}m` : ""}</span>
+                        )}
+                      </div>
+                      {/* Hairline arc span */}
+                      <div
+                        style={{ left: pct(a), width: `calc(${pct(b)} - ${pct(a)})` }}
+                        className="absolute bottom-1.5 h-2 rounded-t-full border-x border-t border-sky-500/65 dark:border-sky-400/65"
+                      />
+                    </React.Fragment>
+                  )
+                })}
+              </div>
+
+              {/* Tonal stay bars */}
+              <div className="relative space-y-1 py-1">
+                {stays.map((s) => {
+                  const a = Math.round(((parseDay(s.checkIn)?.getTime() ?? 0) - (parseDay(start)?.getTime() ?? 0)) / 864e5)
+                  const b = Math.round(((parseDay(s.checkOut)?.getTime() ?? 0) - (parseDay(start)?.getTime() ?? 0)) / 864e5)
+                  return (
+                    <div key={s.id} className="relative h-6">
+                      {b > a && (
+                        <div
+                          title={`${s.name}: ${day(s.checkIn)} → ${day(s.checkOut)}`}
+                          style={{ left: pct(a), width: `calc(${pct(b)} - ${pct(a)} - 2px)` }}
+                          className="absolute inset-y-0 flex items-center gap-1 overflow-hidden rounded-md border border-foreground/15 bg-foreground/[0.08] px-1.5 text-[11px] font-medium text-foreground transition-[left,width,background-color] duration-300 ease-[cubic-bezier(.16,1,.3,1)] dark:border-foreground/20 dark:bg-foreground/[0.12] motion-reduce:transition-none"
+                        >
+                          <BedDouble className="size-3 shrink-0 opacity-70" />
+                          <span className="truncate">{s.name}</span>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Night fault indicator strip */}
+              <div className="relative mt-1 grid gap-1" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
+                {cols.map((c) => {
+                  const st = state.get(c)
+                  return (
+                    <div
+                      key={c}
+                      className={cn(
+                        "h-1.5 rounded-full transition-colors duration-200 motion-reduce:transition-none",
+                        st === "gap" || st === "double"
+                          ? "bg-red-500/85 dark:bg-red-400/85"
+                          : st === "unused"
+                            ? "bg-amber-500/85 dark:bg-amber-400/85"
+                            : "bg-border/40",
+                      )}
+                    />
+                  )
+                })}
+              </div>
             </div>
+          </div>
+
+          {/* Quiet inline legend */}
+          <div aria-hidden className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+            <span>{t.nightsLabel}</span>
+            {[...state.values()].some((v) => v !== "unused") && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-1.5 rounded-full bg-red-500" />
+                {t.noBed} / {t.twice.toLowerCase()}
+              </span>
+            )}
+            {[...state.values()].includes("unused") && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-1.5 rounded-full bg-amber-500" />
+                {t.unused}
+              </span>
+            )}
           </div>
         </div>
       )}
-      <div aria-hidden className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-        <span>{t.nightsLabel}</span>
-        {[...state.values()].some((v) => v !== "unused") && <span className="inline-flex items-center gap-1"><span className="h-1.5 w-3 rounded-full bg-red-500" />{t.noBed} / {t.twice.toLowerCase()}</span>}
-        {[...state.values()].includes("unused") && <span className="inline-flex items-center gap-1"><span className="h-1.5 w-3 rounded-full bg-amber-500" />{t.unused}</span>}
-      </div>
 
-      <div data-slot="trip-date-chain-radius" className="space-y-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label={fill(t.radiusScope, { legs: safeLegs.length, count: stays.length })} />
-          {tally.gap > 0 && <BlastRadiusChip tone="failed" label={fill(t.radiusNoBed, { count: tally.gap })} />}
-          {tally.double > 0 && <BlastRadiusChip tone="failed" label={fill(t.radiusTwice, { count: tally.double })} />}
-          {tally.unused > 0 && <BlastRadiusChip label={fill(t.radiusUnused, { count: tally.unused })} />}
+      {/* Unified hairline stays ledger */}
+      {stays.length > 0 && (
+        <div className="border-t border-border/60">
+          <ul className="divide-y divide-border/50">
+            {stays.map((s) => {
+              const n = Math.round(((parseDay(s.checkOut)?.getTime() ?? 0) - (parseDay(s.checkIn)?.getTime() ?? 0)) / 864e5)
+              return (
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-3.5 py-2 text-xs">
+                  <span className="min-w-0 font-medium text-foreground">{s.name}</span>
+                  <span className="tabular-nums text-muted-foreground">
+                    {day(s.checkIn)} → {day(s.checkOut)} <span className="whitespace-nowrap opacity-75">· {fill(t.nights, { count: Math.max(0, n) })}</span>
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
         </div>
-        {badNights > 0 && <ConsequenceSentence state={tally.gap + tally.double > 0 ? "failed" : "warning"}>{fill(t.consequence, { count: badNights })}</ConsequenceSentence>}
-      </div>
+      )}
 
-      <div>
-        <h3 className="text-xs font-medium text-muted-foreground">{t.stays}</h3>
-        <ul className="mt-1.5 divide-y rounded-lg border">
-          {stays.map((s) => {
-            const n = Math.round(((parseDay(s.checkOut)?.getTime() ?? 0) - (parseDay(s.checkIn)?.getTime() ?? 0)) / 864e5)
+      {/* Calm dot-led fix ledger */}
+      {(warnings.length > 0 || nightNotes.length > 0 || undo) && (
+        <div className="divide-y divide-border/50 border-t border-border/60">
+          {warnings.map((p) => {
+            const k = keyOf(p)
+            const nights = "nights" in p ? p.nights : []
+            const hard = p.kind === "gap" || p.kind === "double" || p.kind === "arrivalNight" || p.kind === "legOrder" || (p.kind === "connection" && p.minutes <= 0)
             return (
-              <li key={s.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-2 text-xs">
-                <span className="min-w-0 flex-1 basis-32 font-medium">{s.name}</span>
-                <span className="tabular-nums text-muted-foreground">
-                  {day(s.checkIn)} → {day(s.checkOut)} <span className="whitespace-nowrap">· {fill(t.nights, { count: Math.max(0, n) })}</span>
+              <div
+                key={k}
+                onMouseEnter={() => setHoveredNights(nights)}
+                onMouseLeave={() => setHoveredNights([])}
+                onFocus={() => setHoveredNights(nights)}
+                onBlur={() => setHoveredNights([])}
+                className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 text-xs transition-colors duration-150 hover:bg-muted/25 motion-reduce:transition-none"
+              >
+                <span className="flex min-w-0 flex-1 basis-48 items-start gap-2 leading-snug">
+                  <span
+                    aria-hidden
+                    className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", hard ? "bg-red-500 dark:bg-red-400" : "bg-amber-500 dark:bg-amber-400")}
+                  />
+                  <span className="min-w-0 break-words text-foreground/90">{text(p)}</span>
                 </span>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
-
-      <div>
-        {problems.map((p) => {
-          const k = keyOf(p)
-          if (p.kind === "nightDeparture")
-            return (
-              <div key={k} className="mt-1.5 flex items-start gap-2 text-xs text-muted-foreground">
-                <Moon aria-hidden className="mt-px size-3.5 shrink-0" />
-                <span className="min-w-0 flex-1 break-words">{text(p)}</span>
+                {"fix" in p && p.fix && (
+                  <button type="button" data-fix={k} onClick={() => runFix(p.fix!)} className={pillFixClass}>
+                    {fixLabel(p, p.fix)}
+                  </button>
+                )}
               </div>
             )
-          const hard = p.kind === "gap" || p.kind === "double" || p.kind === "arrivalNight" || p.kind === "legOrder" || (p.kind === "connection" && p.minutes <= 0)
-          return (
-            <FieldNotice
-              key={k}
-              state={hard ? "failed" : "warning"}
-              className="mt-1"
-              action={"fix" in p && p.fix ? <button type="button" data-fix={k} onClick={() => runFix(p.fix!)} className={fixClass}>{fixLabel(p, p.fix)}</button> : undefined}
-            >
-              {text(p)}
-            </FieldNotice>
-          )
-        })}
-        {warnings.length === 0 && stays.length > 0 && (
-          <FieldNotice state="passed" className="mt-1">{t.allGood}</FieldNotice>
-        )}
-        {undo && (
-          <button type="button" data-undo onClick={() => { commit(undo); setUndo(null); setStatus("") }} className="mt-1.5 inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <Undo2 aria-hidden className="size-3.5" />
-            {t.undo}
-          </button>
-        )}
-      </div>
+          })}
+
+          {(nightNotes.length > 0 || undo) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-muted/20 px-3.5 py-2 text-xs text-muted-foreground">
+              <div className="min-w-0 flex-1 space-y-1">
+                {nightNotes.map((p) => (
+                  <div key={keyOf(p)} className="flex items-start gap-2">
+                    <Moon aria-hidden className="mt-0.5 size-3.5 shrink-0 opacity-75" />
+                    <span className="min-w-0 break-words">{text(p)}</span>
+                  </div>
+                ))}
+              </div>
+              {undo && (
+                <button
+                  type="button"
+                  data-undo
+                  onClick={() => {
+                    commit(undo)
+                    setUndo(null)
+                    setHoveredNights([])
+                    setStatus("")
+                  }}
+                  className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+                >
+                  <Undo2 aria-hidden className="size-3" />
+                  {t.undo}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <span role="status" className="sr-only">{status}</span>
     </div>
   )
