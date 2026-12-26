@@ -111,6 +111,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(rootStructuredData).replace(/</g, "\\u003c") }}
         />
+        <script defer src="https://www.lumetric.tech/a.js" data-key="pk_U1e7HF8HSQiiAVcB" />
       </head>
       <body className="min-h-dvh font-sans">{children}</body>
       {gaEnabled && (
