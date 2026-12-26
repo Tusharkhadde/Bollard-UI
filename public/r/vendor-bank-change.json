@@ -1,0 +1,80 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "vendor-bank-change",
+  "title": "Vendor Bank Change",
+  "description": "Compares a requested bank-account change with the vendor on file, flags a new account, a mismatched callback number or a different sender, and keeps payments on hold until a person verifies it.",
+  "dependencies": [
+    "lucide-react",
+    "motion"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
+  "files": [
+    {
+      "path": "registry/default/vendor-bank-change/review-change.ts",
+      "content": "// Bollard UI — vendor-bank-change · MIT licence · https://bollard-ui.vercel.app/components/vendor-bank-change\r\n\r\nexport interface BankAccount {\r\n  bank: string\r\n  account: string\r\n  code?: string\r\n}\r\n\r\nexport interface BankChangeInput {\r\n  vendor: string\r\n  previous: BankAccount\r\n  next: BankAccount\r\n  /** Phone already on file for this vendor. */\r\n  knownPhone?: string\r\n  /** Phone printed on the change request. */\r\n  requestPhone?: string\r\n  requestFrom?: string\r\n  knownEmail?: string\r\n}\r\n\r\nexport type BankChangeRisk = \"ok\" | \"warn\" | \"danger\"\r\n\r\nexport interface BankChangeReview {\r\n  risk: BankChangeRisk\r\n  changed: boolean\r\n  accountChanged: boolean\r\n  bankChanged: boolean\r\n  phoneMismatch: boolean\r\n  emailMismatch: boolean\r\n  reasons: string[]\r\n}\r\n\r\nconst digits = (value: string | undefined) => String(value ?? \"\").replace(/\\D/g, \"\")\r\nconst norm = (value: string | undefined) => String(value ?? \"\").replace(/\\s+/g, \"\").toLowerCase()\r\n\r\n/** Reviews a vendor remittance change. A matching email domain is not proof the request is honest. */\r\nexport function reviewBankChange(input: BankChangeInput): BankChangeReview {\r\n  const accountChanged = norm(input.previous.account) !== norm(input.next.account)\r\n  const bankChanged = norm(input.previous.bank) !== norm(input.next.bank) || norm(input.previous.code) !== norm(input.next.code)\r\n  const changed = accountChanged || bankChanged\r\n  const known = digits(input.knownPhone)\r\n  const asked = digits(input.requestPhone)\r\n  const phoneMismatch = Boolean(known && asked && known !== asked)\r\n  const emailMismatch = Boolean(\r\n    input.knownEmail && input.requestFrom && input.knownEmail.trim().toLowerCase() !== input.requestFrom.trim().toLowerCase(),\r\n  )\r\n  const reasons: string[] = []\r\n  if (accountChanged) reasons.push(\"The account number is different from the one on file.\")\r\n  if (bankChanged) reasons.push(\"The bank or routing code changed.\")\r\n  if (phoneMismatch) reasons.push(\"The phone number on the request is not the number already on file.\")\r\n  if (emailMismatch) reasons.push(\"The request came from a different address than the vendor on file.\")\r\n  if (changed && !input.knownPhone) reasons.push(\"No trusted callback number is on file.\")\r\n  const risk: BankChangeRisk = !changed ? \"ok\" : phoneMismatch || emailMismatch || !input.knownPhone ? \"danger\" : \"warn\"\r\n  return { risk, changed, accountChanged, bankChanged, phoneMismatch, emailMismatch, reasons }\r\n}\r\n\r\nexport function maskAccount(account: string) {\r\n  const clean = String(account ?? \"\").replace(/\\s+/g, \"\")\r\n  if (clean.length <= 4) return clean\r\n  return `${\"•\".repeat(Math.min(8, clean.length - 4))}${clean.slice(-4)}`\r\n}\r\n",
+      "type": "registry:ui",
+      "target": "@components/vendor-bank-change/review-change.ts"
+    },
+    {
+      "path": "registry/default/vendor-bank-change/vendor-bank-change.tsx",
+      "content": "\"use client\"\r\n\r\n// Bollard UI — vendor-bank-change · MIT licence · https://bollard-ui.vercel.app/components/vendor-bank-change\r\n\r\nimport * as React from \"react\"\r\nimport { ArrowRight, Phone, ShieldAlert } from \"lucide-react\"\r\nimport { motion, useReducedMotion } from \"motion/react\"\r\n\r\nimport { cn } from \"@/lib/utils\"\r\nimport { ConsequenceSentence } from \"@/components/ui/field-hazard-status\"\r\n\r\nimport { maskAccount, reviewBankChange, type BankAccount, type BankChangeReview } from \"./review-change\"\r\n\r\nexport { maskAccount, reviewBankChange, type BankAccount, type BankChangeInput, type BankChangeReview, type BankChangeRisk } from \"./review-change\"\r\n\r\nexport const VENDOR_BANK_MESSAGES = {\r\n  title: \"Vendor bank details changed\",\r\n  hold: \"Future payments stay on hold until someone calls the number already on file.\",\r\n  same: \"The remittance account matches the one on file.\",\r\n  onFile: \"On file\",\r\n  requested: \"Requested\",\r\n  callback: \"Call the number on file\",\r\n  holdPay: \"Hold payments\",\r\n  approve: \"Approve after callback\",\r\n  held: \"Payments held. Call the vendor on the number you already have.\",\r\n  approved: \"Change approved after callback.\",\r\n}\r\n\r\ntype Messages = typeof VENDOR_BANK_MESSAGES\r\nexport type VendorBankDecision = \"hold\" | \"approve\"\r\n\r\nexport interface VendorBankChangeProps extends Omit<React.ComponentProps<\"div\">, \"children\"> {\r\n  vendor: string\r\n  previous: BankAccount\r\n  next: BankAccount\r\n  knownPhone?: string\r\n  requestPhone?: string\r\n  requestFrom?: string\r\n  knownEmail?: string\r\n  onDecision?: (decision: VendorBankDecision) => void | Promise<void>\r\n  messages?: Partial<Messages>\r\n}\r\n\r\nfunction AccountCard({ label, account, changed }: { label: string; account: BankAccount; changed?: boolean }) {\r\n  return (\r\n    <div className={cn(\"rounded-lg border p-3\", changed && \"border-amber-500/45 bg-amber-500/8\")}>\r\n      <p className=\"text-[11px] font-medium text-muted-foreground\">{label}</p>\r\n      <p className=\"mt-1 text-sm font-medium\">{account.bank}</p>\r\n      <p className=\"font-mono text-sm tracking-wide\">{maskAccount(account.account)}</p>\r\n      {account.code ? <p className=\"mt-1 font-mono text-xs text-muted-foreground\">{account.code}</p> : null}\r\n    </div>\r\n  )\r\n}\r\n\r\n/** Holds a vendor remittance change until someone verifies it on a number already on file. */\r\nexport function VendorBankChange({\r\n  vendor,\r\n  previous,\r\n  next,\r\n  knownPhone,\r\n  requestPhone,\r\n  requestFrom,\r\n  knownEmail,\r\n  onDecision,\r\n  messages,\r\n  className,\r\n  ...props\r\n}: VendorBankChangeProps) {\r\n  const copy = { ...VENDOR_BANK_MESSAGES, ...messages }\r\n  const reduce = useReducedMotion()\r\n  const review: BankChangeReview = React.useMemo(\r\n    () => reviewBankChange({ vendor, previous, next, knownPhone, requestPhone, requestFrom, knownEmail }),\r\n    [vendor, previous, next, knownPhone, requestPhone, requestFrom, knownEmail],\r\n  )\r\n  const [done, setDone] = React.useState<string | null>(null)\r\n\r\n  const decide = async (decision: VendorBankDecision) => {\r\n    await onDecision?.(decision)\r\n    setDone(decision === \"hold\" ? copy.held : copy.approved)\r\n  }\r\n\r\n  return (\r\n    <div data-slot=\"vendor-bank-change\" data-risk={review.risk} className={cn(\"w-full min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm\", className)} {...props}>\r\n      <motion.div\r\n        aria-hidden\r\n        initial={false}\r\n        animate={{ scaleX: review.changed ? 1 : 0 }}\r\n        transition={reduce ? { duration: 0.15 } : { type: \"spring\", stiffness: 380, damping: 30 }}\r\n        className=\"h-1.5 origin-left bg-[repeating-linear-gradient(135deg,#111_0_7px,#f59e0b_7px_14px)]\"\r\n      />\r\n      <div className=\"grid gap-3 p-4\">\r\n        <div className=\"flex flex-wrap items-start justify-between gap-2\">\r\n          <div>\r\n            <p className=\"text-[11px] font-medium text-muted-foreground\">{vendor}</p>\r\n            <h3 className=\"mt-1 text-sm font-semibold\">{review.changed ? copy.title : copy.same}</h3>\r\n          </div>\r\n          <span className={cn(\"inline-flex h-6 shrink-0 items-center rounded-md border px-2 text-[11px] font-medium\", review.risk === \"ok\" ? \"border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300\" : \"border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100\")}>\r\n            {review.risk === \"ok\" ? \"Unchanged\" : \"Hold payments\"}\r\n          </span>\r\n        </div>\r\n        <ConsequenceSentence>{review.changed ? copy.hold : copy.same}</ConsequenceSentence>\r\n        <div className=\"grid items-center gap-2 sm:grid-cols-[1fr_auto_1fr]\">\r\n          <AccountCard label={copy.onFile} account={previous} />\r\n          <motion.span\r\n            aria-hidden\r\n            animate={reduce || !review.changed ? undefined : { x: [0, 4, 0] }}\r\n            transition={{ duration: 1.4, repeat: Infinity, ease: \"easeInOut\" }}\r\n            className=\"mx-auto text-muted-foreground\"\r\n          >\r\n            <ArrowRight className=\"size-4\" />\r\n          </motion.span>\r\n          <AccountCard label={copy.requested} account={next} changed={review.changed} />\r\n        </div>\r\n        {review.reasons.length ? (\r\n          <ul className=\"grid gap-1 text-sm text-amber-900 dark:text-amber-200\">\r\n            {review.reasons.map((reason) => (\r\n              <li key={reason} className=\"flex gap-2\">\r\n                <ShieldAlert className=\"mt-0.5 size-3.5 shrink-0\" aria-hidden />\r\n                {reason}\r\n              </li>\r\n            ))}\r\n          </ul>\r\n        ) : null}\r\n        {knownPhone ? (\r\n          <p className=\"flex flex-wrap items-center gap-2 text-sm\">\r\n            <Phone className=\"size-3.5 shrink-0\" aria-hidden />\r\n            <span>{copy.callback}:</span>\r\n            <span className=\"font-mono\">{knownPhone}</span>\r\n          </p>\r\n        ) : null}\r\n        <div className=\"flex flex-wrap gap-2\">\r\n          <button type=\"button\" onClick={() => void decide(\"hold\")} className=\"inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50\">\r\n            {copy.holdPay}\r\n          </button>\r\n          <button type=\"button\" onClick={() => void decide(\"approve\")} className=\"inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50\">\r\n            {copy.approve}\r\n          </button>\r\n        </div>\r\n        <p className=\"sr-only\" aria-live=\"polite\">{done ?? (review.changed ? copy.hold : copy.same)}</p>\r\n        {done ? <p className=\"text-xs text-muted-foreground\">{done}</p> : null}\r\n      </div>\r\n    </div>\r\n  )\r\n}\r\n",
+      "type": "registry:ui",
+      "target": "@ui/vendor-bank-change.tsx"
+    }
+  ],
+  "meta": {
+    "stops": "Vendor payment redirected to a fake account",
+    "mistakes": [
+      "vendor bank details changed",
+      "invoice remittance swap",
+      "business email compromise payment"
+    ],
+    "aliases": [
+      "bec",
+      "accounts payable",
+      "vendor",
+      "iban",
+      "ach",
+      "remittance"
+    ],
+    "flows": [
+      "checkout"
+    ],
+    "fields": [
+      "amount",
+      "text"
+    ],
+    "summary": "Holds a vendor remittance change until someone calls the number already on file.",
+    "server": "Freeze payouts to the vendor until a person verifies the change on a known number and a second approver signs off.",
+    "catches": [
+      "A new account number or bank for an existing vendor",
+      "A callback number that is not the one already on file",
+      "A request from a different email than the vendor record",
+      "A change with no trusted phone on file"
+    ],
+    "limits": [
+      "Does not call the vendor; the host must place the callback",
+      "A matching email domain is not proof the request is honest",
+      "Server must keep payments frozen until the change is approved"
+    ],
+    "a11y": [
+      "Old and new accounts are labelled in text",
+      "Reasons are a list, not colour alone",
+      "aria-live announces the hold",
+      "Animations are skipped under reduced motion"
+    ],
+    "usage": "import { VENDOR_BANK_MESSAGES } from \"@/components/ui/vendor-bank-change\"",
+    "runtimeDependencies": [
+      "lucide-react",
+      "motion"
+    ],
+    "zeroRuntimeDependencies": false
+  },
+  "docs": "https://bollard-ui.vercel.app/components/vendor-bank-change",
+  "categories": [
+    "Sharing, sending and paying"
+  ],
+  "type": "registry:ui"
+}

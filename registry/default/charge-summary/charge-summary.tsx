@@ -6,7 +6,7 @@ import * as React from "react"
 import { CalendarClock, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface ChargeLine {
   label: string
@@ -175,12 +175,6 @@ export function ChargeSummary({
       {...props}
     >
       <div data-slot="charge-summary-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the payer" />
-          <BlastRadiusChip tone="neutral" label="Money · this charge and the renewal" />
-          <BlastRadiusChip tone="warning" label="Env · this checkout" />
-          <BlastRadiusChip tone="warning" label="Time · when you confirm" />
-        </div>
         <ConsequenceSentence state="warning">Confirming starts the charge described here.</ConsequenceSentence>
       </div>
       <div>

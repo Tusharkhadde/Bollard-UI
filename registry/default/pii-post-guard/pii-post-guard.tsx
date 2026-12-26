@@ -6,7 +6,7 @@ import * as React from "react"
 import { EyeOff, Globe, Loader2, ShieldAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { detectPii, maskMatches, maskPii, PII_KINDS, type PiiKind, type PiiMatch } from "./pii"
 
 export { detectPii, luhn, maskMatches, maskPii, PII_KINDS, verhoeff, type PiiKind, type PiiMatch } from "./pii"
@@ -208,12 +208,6 @@ export function PiiPostGuard({
   return (
     <div data-slot="pii-post-guard" data-ui-state={uiState} data-state={findings.length ? (severe ? "danger" : "warning") : "ok"} className={cn("grid w-full max-w-md gap-1.5 text-sm", className)}>
       <div data-slot="pii-post-guard-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · anyone who can see the post" />
-          <BlastRadiusChip tone="neutral" label="Money · no charge" />
-          <BlastRadiusChip tone="warning" label="Env · the public post" />
-          <BlastRadiusChip tone="warning" label="Time · until you delete it" />
-        </div>
         <ConsequenceSentence state="warning">Personal data in a post is visible beyond the people in the draft.</ConsequenceSentence>
       </div>
       <label htmlFor={fieldId} className="font-medium">{label ?? t.label}</label>

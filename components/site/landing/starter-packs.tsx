@@ -15,7 +15,7 @@ import { Section, SectionHeading } from "./section-heading"
 
 const PACKS = [
   ["fintech-pack", "Fintech", "Payments, transfers and high-stakes amounts.", ["amount-input", "duplicate-payment-guard", "bank-transfer-timing"], 4],
-  ["agent-pack", "Agent", "Human-in-the-loop checks for AI actions.", ["agent-action-approve", "ai-paste-guard", "undo-toast"], 3],
+  ["agent-pack", "Agent", "Human-in-the-loop checks for AI actions.", ["agent-action-approve", "tool-result-guard", "agent-memory-write"], 6],
   ["danger-zone-pack", "Danger zone", "Destructive changes with a recovery path.", ["danger-zone", "type-to-confirm", "account-deletion-readback"], 5],
   ["india-pack", "India", "India-aware IDs, payments and amounts.", ["phone-input", "aadhaar-input", "ifsc-input"], 6],
   ["checkout-pack", "Checkout", "A safer payment submit.", ["amount-input", "safe-submit", "duplicate-payment-guard"], 5],

@@ -6,7 +6,7 @@ import * as React from "react"
 import { CalendarClock } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, FieldNotice, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { cronWarnings, describeCron, nextRuns, parseCron, type CronSchedule, type CronWarning } from "./cron"
 
 export { cronWarnings, describeCron, nextRuns, parseCron } from "./cron"
@@ -146,77 +146,93 @@ export function ScheduleReadback({
         aria-describedby={`${inputId}-readback`}
         data-warning={warnings.length ? "" : undefined}
         data-state={showError ? "failed" : warnings.length ? "warning" : parsed.ok ? "passed" : undefined}
-        className={fieldClass}
+        className="h-10 w-full border-0 border-b border-border bg-transparent px-0 font-mono text-base tabular-nums text-foreground outline-none transition-colors duration-150 placeholder:text-muted-foreground/45 focus:border-foreground aria-invalid:border-destructive md:text-sm"
         {...props}
       />
-      <div id={`${inputId}-readback`} className="grid gap-1.5 text-xs">
+      <style href="bollard-schedule-readback" precedence="default">{`
+        @media (prefers-reduced-motion: no-preference) {
+          @keyframes bollard-sched-in {
+            from { opacity: 0; transform: translateY(3px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+          .bollard-sched-reveal {
+            animation: bollard-sched-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          }
+        }
+      `}</style>
+      <div id={`${inputId}-readback`} className="grid gap-2 text-xs">
         {showError ? (
-          <FieldNotice state="failed">
+          <div className="bollard-sched-reveal flex items-start gap-2 border-l-2 border-destructive/60 pl-2.5 text-destructive">
+            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-destructive" aria-hidden />
             <span role="alert">{formatError ? formatError(parsed.error, parsed.field) : parsed.error}</span>
-          </FieldNotice>
+          </div>
         ) : parsed.ok ? (
-          <p aria-live="polite" className="flex items-start gap-1.5 py-1 text-sm text-foreground">
-            <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <span data-slot="schedule-readback-text">{describe ? describe(parsed.schedule, expression) : describeCron(parsed.schedule)}</span>
-            {start !== undefined && <BlastRadiusChip tone={warnings.length ? "warning" : "passed"} label={`${count} runs`} />}
-          </p>
-        ) : null}
-        <div aria-live="polite" className="grid gap-1.5 empty:hidden">
-          {warnings.map((warning) => (
-            <FieldNotice
-              key={warning.id}
-              state="warning"
-              action={
-                warning.fixes?.length ? (
-                  <span className="flex flex-wrap gap-1">
-                    {warning.fixes.map((fix) => (
-                      <button
-                        key={fix.expression}
-                        type="button"
-                        onClick={() => {
-                          update(fix.expression)
-                          inputRef.current?.focus()
-                        }}
-                        aria-label={`${fix.label}: ${fix.expression}`}
-                        className={fixClass}
-                      >
-                        {fix.label}
-                      </button>
-                    ))}
-                  </span>
-                ) : undefined
-              }
-            >
-              <span data-warning-id={warning.id}>{formatWarning ? formatWarning(warning) : warning.message}</span>
-            </FieldNotice>
-          ))}
-        </div>
-        {parsed.ok && start !== undefined && (
-          <div className="mt-1.5 rounded-md border bg-muted/40 px-3 py-2">
-            <p className="mb-1 text-muted-foreground" title={viewerZone}>
-              {runsLabel.replace("{count}", String(count)).replace("{zone}", zoneName(viewerZone) ?? "")}
+          <div className="bollard-sched-reveal overflow-hidden rounded-xl border border-border/80 bg-card/55 divide-y divide-border/70">
+            <p aria-live="polite" className="flex items-start gap-2 px-3.5 py-2.5 text-sm text-foreground">
+              <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <span data-slot="schedule-readback-text">{describe ? describe(parsed.schedule, expression) : describeCron(parsed.schedule)}</span>
             </p>
-            {runs.length ? (
-              <ol className="grid gap-0.5 font-mono tabular-nums">
-                {runs.map((run, index) => (
-                  <li key={run.getTime()} className="flex items-baseline justify-between gap-3">
-                    <span>
-                      {format(run, viewerZone)}
-                      {index === 0 && clock && <span className="ml-2 font-sans text-muted-foreground">{fromNow(run.getTime(), start, locale)}</span>}
-                    </span>
-                    {dual && (
-                      <span className="text-muted-foreground">
-                        {format(run, schedulerZone, false)} {zoneName(schedulerZone)}
+            {warnings.length > 0 && (
+              <div aria-live="polite" className="divide-y divide-border/60 bg-amber-500/[0.04]">
+                {warnings.map((warning) => (
+                  <div
+                    key={warning.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs"
+                  >
+                    <div className="flex items-start gap-2 text-amber-600 dark:text-amber-400">
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden />
+                      <span data-warning-id={warning.id}>{formatWarning ? formatWarning(warning) : warning.message}</span>
+                    </div>
+                    {warning.fixes?.length ? (
+                      <span className="flex flex-wrap gap-1.5">
+                        {warning.fixes.map((fix) => (
+                          <button
+                            key={fix.expression}
+                            type="button"
+                            onClick={() => {
+                              update(fix.expression)
+                              inputRef.current?.focus()
+                            }}
+                            aria-label={`${fix.label}: ${fix.expression}`}
+                            className="inline-flex h-7 shrink-0 items-center rounded-full border border-border/80 bg-muted/40 px-2.5 text-xs font-medium text-foreground transition-[transform,background-color,border-color] duration-150 hover:border-foreground/30 hover:bg-muted/75 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                          >
+                            {fix.label}
+                          </button>
+                        ))}
                       </span>
-                    )}
-                  </li>
+                    ) : null}
+                  </div>
                 ))}
-              </ol>
-            ) : (
-              <p>{noRunsText}</p>
+              </div>
+            )}
+            {start !== undefined && (
+              <div className="px-3.5 py-2.5">
+                <p className="mb-1.5 text-[11px] font-medium text-muted-foreground" title={viewerZone}>
+                  {runsLabel.replace("{count}", String(count)).replace("{zone}", zoneName(viewerZone) ?? "")}
+                </p>
+                {runs.length ? (
+                  <ol className="grid gap-1 font-mono tabular-nums">
+                    {runs.map((run, index) => (
+                      <li key={run.getTime()} className="flex items-baseline justify-between gap-3">
+                        <span>
+                          {format(run, viewerZone)}
+                          {index === 0 && clock && <span className="ml-2 font-sans text-muted-foreground">{fromNow(run.getTime(), start, locale)}</span>}
+                        </span>
+                        {dual && (
+                          <span className="text-muted-foreground">
+                            {format(run, schedulerZone, false)} {zoneName(schedulerZone)}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="text-muted-foreground">{noRunsText}</p>
+                )}
+              </div>
             )}
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   )

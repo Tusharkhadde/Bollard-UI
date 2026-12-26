@@ -226,7 +226,19 @@ export function AgentActionApprove({ call, allowedHosts, holdMs = 1200, onDecisi
   }
 
   return (
-    <div data-slot="agent-action-approve" data-risk={a.risk} className={cn("grid w-full min-w-0 gap-3 rounded-lg border bg-card p-3 text-card-foreground shadow-xs sm:p-4", a.risk === "high" && "border-red-500/40", className)} {...props}>
+    <div data-slot="agent-action-approve" data-risk={a.risk} className={cn("relative grid w-full min-w-0 gap-3 overflow-hidden rounded-lg border bg-card p-3 pt-4 text-card-foreground shadow-xs sm:p-4 sm:pt-5", a.risk === "high" && "border-red-500/40", className)} {...props}>
+      <style>{`@keyframes bollard-stripe-rise{from{transform:scaleX(0)}to{transform:scaleX(1)}}@media (prefers-reduced-motion:reduce){[data-slot=agent-action-approve] [aria-hidden]{animation:none!important}}`}</style>
+      {(a.risk === "high" || a.risk === "medium") && (
+        <span
+          aria-hidden
+          className={cn(
+            "absolute inset-x-0 top-0 h-1 origin-left motion-safe:animate-[bollard-stripe-rise_280ms_cubic-bezier(0.16,1,0.3,1)_both]",
+            a.risk === "high"
+              ? "bg-[repeating-linear-gradient(135deg,#111_0_6px,#ef4444_6px_12px)]"
+              : "bg-[repeating-linear-gradient(135deg,#111_0_6px,#f59e0b_6px_12px)]",
+          )}
+        />
+      )}
       <div className="flex min-w-0 items-center gap-2">
         <Terminal aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{call?.tool || "Bash"}</span>

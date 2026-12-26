@@ -1,0 +1,31 @@
+{
+  "title": "Tool Result Guard",
+  "summary": "Holds a tool result when it tries to instruct the agent that will read it.",
+  "description": "Reviews a tool result before the model reads it: hidden comments, invisible characters, injection phrasing, secrets and send-data-out links, then lets a person hold, redact or pass the visible text.",
+  "catches": [
+    "Hidden HTML comments that instruct the agent",
+    "Invisible tag characters and zero-width text",
+    "Ignore-previous-instructions phrasing",
+    "Secrets sitting in a tool result",
+    "Links that ask the agent to send data out"
+  ],
+  "limits": [
+    "Phrase-based detection; a reworded injection can slip through",
+    "Does not fetch the tool result; the host passes the text in",
+    "Holding the result is the host's job after onDecision"
+  ],
+  "a11y": [
+    "Findings are listed in text, not colour alone",
+    "Decisions are real buttons with visible focus rings",
+    "aria-live announces the catch and the decision",
+    "Animations are skipped under reduced motion"
+  ],
+  "server": "Screen tool results on the host before they re-enter the model; a client card can be skipped.",
+  "dependencies": ["lucide-react", "motion"],
+  "registryDependencies": ["https://bollard-ui.vercel.app/r/field-hazard-status.json"],
+  "stops": "Poisoned tool result steered the agent",
+  "mistakes": ["prompt injection in tool result", "hidden instructions in fetched page", "mcp tool result poisoning"],
+  "aliases": ["tool result", "prompt injection", "mcp", "agent", "fetch"],
+  "flows": ["devtools"],
+  "fields": ["text", "code"]
+}

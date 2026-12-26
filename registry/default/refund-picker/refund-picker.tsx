@@ -6,7 +6,7 @@ import * as React from "react"
 import { CalendarClock, LoaderCircle, Minus, Plus, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface RefundItem {
   id: string
@@ -109,7 +109,6 @@ export function parseAmount(text: string, locale = "en-IN") {
   const parts = new Intl.NumberFormat(locale).formatToParts(12345.6)
   const group = parts.find((p) => p.type === "group")?.value ?? ","
   const decimal = parts.find((p) => p.type === "decimal")?.value ?? "."
-  // Drop words like "Rs." or "EUR" (with their dot), spaces, and currency signs.
   const cleaned = text.normalize("NFKC").replace(/\p{L}+\.?/gu, "").replace(/[^\d.,'’-]/g, "")
   if (!cleaned) return text.trim() ? Number.NaN : null
   const normal = cleaned.split(group === "." || group === "," ? group : "\u0000").join("").replace(decimal, ".").replace(/['’]/g, "")
@@ -189,11 +188,36 @@ export interface RefundPickerProps extends Omit<React.ComponentProps<"section">,
   overText?: (max: string) => string
 }
 
-/** Drops undefined entries so legacy single-string props only override what they set. */
 const defined = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>
 
-const step =
-  "grid size-7 place-items-center rounded-md border shadow-xs outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-40 dark:border-input dark:bg-input/30"
+const stepClass =
+  "grid size-7 place-items-center rounded-full border border-border/80 bg-background text-foreground outline-none transition-[background-color,border-color,transform] duration-150 hover:border-foreground/35 hover:bg-accent active:scale-[0.92] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-35 dark:bg-muted/30 motion-reduce:transition-none motion-reduce:transform-none"
+
+const REFUND_KEYFRAMES = `
+@keyframes bollard-refund-flash { from { background-color: color-mix(in oklab, var(--color-emerald-400) 32%, transparent); } to { background-color: transparent; } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-refund-flash] { animation: bollard-refund-flash 400ms ease-out both; }
+}
+`
+
+function RefundSplitBar({ refund, kept }: { refund: number; kept: number }) {
+  const total = refund + kept
+  if (total <= 0) return null
+  const keptPct = (kept / total) * 100
+  const refundPct = 100 - keptPct
+  return (
+    <div aria-hidden className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted/50">
+      <div
+        style={{ width: `${refundPct}%` }}
+        className="h-full bg-emerald-500/80 transition-[width] duration-300 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none dark:bg-emerald-400/80"
+      />
+      <div
+        style={{ width: `${keptPct}%` }}
+        className="h-full bg-red-500/70 transition-[width] duration-300 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none dark:bg-red-400/70"
+      />
+    </div>
+  )
+}
 
 /**
  * A partial refund chooser that never lets the number surprise anyone. Pick units
@@ -255,12 +279,15 @@ export function RefundPicker({
   }
   const opts = { shippingPaid, returnShippingFee, messages: t }
   const full = computeRefund(items, picked, { ...opts, waivesFees: chosen?.waivesFees })
+  const baseRefund = computeRefund(items, picked, { ...opts, waivesFees: false }).refund
   const typed = custom === null ? null : parseAmount(custom, locale)
   const invalid = typed !== null && Number.isNaN(typed)
   const over = typed !== null && !invalid && typed > full.refund
-  // A set amount (a price adjustment, a goodwill credit) replaces the item maths, never exceeds it.
   const result = typed !== null && !invalid && !over ? { ...full, refund: round2(typed), deductions: [], kept: 0, shipping: 0, goods: full.goods && typed } : full
   const blocked = items.filter((item) => item.nonRefundable)
+
+  const totalUnits = items.filter((i) => !i.nonRefundable).reduce((sum, i) => sum + i.quantity, 0)
+  const selectedUnits = items.filter((i) => !i.nonRefundable).reduce((sum, i) => sum + Math.min(i.quantity, Math.max(0, picked[i.id] ?? 0)), 0)
 
   const setUnits = (item: RefundItem, units: number) => {
     const next = { ...picked, [item.id]: Math.min(item.quantity, Math.max(0, units)) }
@@ -283,40 +310,50 @@ export function RefundPicker({
     }
   }
 
-  const uiState = mapFieldState({ warning: true })
-  return (
-    <section data-slot="refund-picker" data-ui-state={uiState} aria-labelledby={`${id}-title`} className={cn("w-full min-w-0 max-w-sm space-y-4 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
-      <div data-slot="refund-picker-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the customer" />
-          <BlastRadiusChip tone="neutral" label="Money · the refund" />
-          <BlastRadiusChip tone="warning" label="Env · this charge" />
-          <BlastRadiusChip tone="warning" label="Time · once it is sent" />
-        </div>
-        <ConsequenceSentence state="warning">A refund moves money back and may not be reversible.</ConsequenceSentence>
-      </div>
-      <style>{"@keyframes cui-refund-picker-flash{from{background-color:color-mix(in oklab,var(--color-amber-400) 45%,transparent)}}"}</style>
-      <h3 id={`${id}-title`} className="font-medium">{t.title}</h3>
+  const uiState = mapFieldState({ warning: result.kept > 0 || !!chosen?.caveat, passed: result.goods > 0 && result.kept === 0 && !chosen?.caveat })
 
-      <ul className="space-y-2">
+  return (
+    <section
+      data-slot="refund-picker"
+      data-ui-state={uiState}
+      aria-labelledby={`${id}-title`}
+      className={cn("w-full min-w-0 max-w-sm overflow-hidden rounded-xl border border-border/80 bg-card/55 text-sm text-card-foreground", className)}
+      {...props}
+    >
+      <style href="bollard-refund-picker" precedence="default">{REFUND_KEYFRAMES}</style>
+
+      {/* Editorial header */}
+      <div className="flex items-baseline justify-between gap-2 px-4 pt-3.5 pb-2.5">
+        <h3 id={`${id}-title`} className="text-sm font-medium tracking-tight text-foreground">{t.title}</h3>
+        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+          {selectedUnits} / {totalUnits} units
+        </span>
+      </div>
+
+      {/* Unified hairline item ledger */}
+      <ul className="divide-y divide-border/50 border-t border-border/60">
         {items.map((item) => {
           const units = picked[item.id] ?? 0
           return (
-            <li key={item.id} className={cn("flex items-center gap-3", item.nonRefundable && "text-muted-foreground")}>
+            <li key={item.id} className={cn("flex items-center gap-3 px-4 py-2.5", item.nonRefundable && "bg-muted/15 text-muted-foreground")}>
               <div className="min-w-0 flex-1">
-                <p className="truncate">{item.name}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="truncate text-xs font-medium text-foreground/95">{item.name}</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {item.nonRefundable ?? t.itemLine(item.quantity, money(item.unitPrice), item.restockingPercent)}
                 </p>
               </div>
-              {!item.nonRefundable && (
-                <div role="group" aria-label={t.unitsGroup(item.name)} className="flex items-center gap-1.5">
-                  <button type="button" className={step} disabled={units === 0} onClick={() => setUnits(item, units - 1)} aria-label={t.fewer(item.name)}>
-                    <Minus aria-hidden className="size-3.5" />
+              {item.nonRefundable ? (
+                <span className="shrink-0 rounded-full border border-border/70 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  Blocked
+                </span>
+              ) : (
+                <div role="group" aria-label={t.unitsGroup(item.name)} className="flex shrink-0 items-center gap-1.5">
+                  <button type="button" className={stepClass} disabled={units === 0} onClick={() => setUnits(item, units - 1)} aria-label={t.fewer(item.name)}>
+                    <Minus aria-hidden className="size-3" />
                   </button>
-                  <output aria-live="polite" className="w-8 text-center tabular-nums">{units}/{item.quantity}</output>
-                  <button type="button" className={step} disabled={units === item.quantity} onClick={() => setUnits(item, units + 1)} aria-label={t.more(item.name)}>
-                    <Plus aria-hidden className="size-3.5" />
+                  <output aria-live="polite" className="w-7 text-center font-mono text-xs tabular-nums">{units}/{item.quantity}</output>
+                  <button type="button" className={stepClass} disabled={units === item.quantity} onClick={() => setUnits(item, units + 1)} aria-label={t.more(item.name)}>
+                    <Plus aria-hidden className="size-3" />
                   </button>
                 </div>
               )}
@@ -325,16 +362,25 @@ export function RefundPicker({
         })}
       </ul>
 
-      <div className="text-xs">
+      {/* Optional set-amount override */}
+      <div className="border-t border-border/50 px-4 py-2 text-xs">
         {custom === null ? (
-          <button type="button" onClick={() => setCustom("")} className="rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button
+            type="button"
+            onClick={() => setCustom("")}
+            className="text-[11px] font-medium text-muted-foreground underline underline-offset-4 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
             {t.amountToggle}
           </button>
         ) : (
-          <div className="grid gap-1.5">
-            <div className="flex justify-between gap-2">
-              <label htmlFor={`${id}-amount`} className="font-medium">{t.amountLabel(money(full.refund))}</label>
-              <button type="button" onClick={() => setCustom(null)} className="rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <div className="grid gap-1.5 py-0.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <label htmlFor={`${id}-amount`} className="text-[11px] font-medium text-foreground">{t.amountLabel(money(full.refund))}</label>
+              <button
+                type="button"
+                onClick={() => setCustom(null)}
+                className="text-[11px] text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
                 {t.amountCancel}
               </button>
             </div>
@@ -346,20 +392,29 @@ export function RefundPicker({
               autoFocus
               aria-invalid={over || invalid || undefined}
               aria-describedby={`${id}-amount-hint`}
-              className="h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-amber-500 md:text-sm dark:bg-input/30"
+              className={cn(
+                "h-8 w-full min-w-0 border-b border-border bg-transparent text-base font-medium tabular-nums outline-none transition-colors focus-visible:border-foreground md:text-sm",
+                (over || invalid) && "border-amber-500/80 dark:border-amber-400/80",
+              )}
             />
-            <p id={`${id}-amount-hint`} aria-live="polite" className="min-h-6">
+            <p id={`${id}-amount-hint`} aria-live="polite" className="min-h-5 empty:hidden">
               {invalid && (
-                <span className="flex items-center gap-1.5 py-1 text-amber-700 dark:text-amber-400">
-                  <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                  <TriangleAlert aria-hidden className="size-3 shrink-0" />
                   {t.notANumber}
                 </span>
               )}
               {over && (
-                <span className="flex flex-wrap items-center gap-x-2 text-amber-700 dark:text-amber-400">
-                  <TriangleAlert aria-hidden className="size-3.5" />
-                  <span className="py-1">{t.over(money(full.refund))}</span>
-                  <button type="button" onClick={() => setCustom(String(full.refund))} className="inline-flex h-6 items-center rounded-md border border-amber-500/40 px-2 font-medium text-amber-900 outline-none hover:bg-amber-500/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-amber-200">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-amber-700 dark:text-amber-400">
+                  <span className="inline-flex items-center gap-1">
+                    <TriangleAlert aria-hidden className="size-3 shrink-0" />
+                    {t.over(money(full.refund))}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCustom(String(full.refund))}
+                    className="inline-flex h-6 items-center rounded-full border border-amber-500/45 bg-amber-500/[0.08] px-2 text-[11px] font-medium text-amber-900 outline-none hover:bg-amber-500/15 focus-visible:ring-2 focus-visible:ring-ring/50 dark:text-amber-200"
+                  >
                     {t.useMax(money(full.refund))}
                   </button>
                 </span>
@@ -369,85 +424,129 @@ export function RefundPicker({
         )}
       </div>
 
-      <div role="radiogroup" aria-label={t.refundTo} className="space-y-2 border-t pt-3">
+      {/* Custom radio method selector */}
+      <div role="radiogroup" aria-label={t.refundTo} className="divide-y divide-border/50 border-t border-border/60">
         {methods.map((m) => {
           const net = result !== full ? result.refund : computeRefund(items, picked, { ...opts, waivesFees: m.waivesFees }).refund
+          const active = m.id === chosen?.id
+          const savings = result === full && full.goods > 0 && m.waivesFees ? round2(net - baseRefund) : 0
           return (
-            <label key={m.id} className="flex cursor-pointer gap-3 rounded-lg border p-2.5 transition-colors has-checked:border-primary has-checked:bg-accent/60 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 dark:border-input">
-              <input type="radio" name={`${id}-method`} value={m.id} checked={m.id === chosen?.id} onChange={() => pickMethod(m.id)} className="mt-0.5 size-4 accent-(--primary)" />
+            <label
+              key={m.id}
+              className={cn(
+                "flex cursor-pointer items-start gap-2.5 px-4 py-2.5 text-xs transition-colors duration-150 has-focus-visible:ring-2 has-focus-visible:ring-inset has-focus-visible:ring-ring/50 motion-reduce:transition-none",
+                active ? "bg-muted/35" : "hover:bg-muted/20",
+              )}
+            >
+              <input
+                type="radio"
+                name={`${id}-method`}
+                value={m.id}
+                checked={active}
+                onChange={() => pickMethod(m.id)}
+                className="peer sr-only"
+              />
+              <span
+                aria-hidden
+                className={cn(
+                  "mt-0.5 grid size-3.5 shrink-0 place-items-center rounded-full border transition-colors duration-150",
+                  active ? "border-foreground bg-foreground" : "border-muted-foreground/45 bg-transparent",
+                )}
+              >
+                {active && <span className="size-1.5 rounded-full bg-background" />}
+              </span>
               <span className="min-w-0 flex-1">
-                <span className="flex justify-between gap-2">
-                  <span className="font-medium">{m.label}</span>
-                  <span className="tabular-nums">{money(net)}</span>
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium text-foreground">{m.label}</span>
+                    {savings > 0 && (
+                      <span className="rounded-full bg-emerald-500/12 px-1.5 py-px font-mono text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                        +{money(savings)}
+                      </span>
+                    )}
+                  </span>
+                  <span className="font-mono font-medium tabular-nums text-foreground">{money(net)}</span>
                 </span>
-                <span className="block text-xs text-muted-foreground">
+                <span className="mt-0.5 block text-[11px] text-muted-foreground">
                   {m.detail ? `${m.detail} · ` : ""}
                   {arrival(m)}
                   {m.waivesFees && result === full && full.goods > 0 ? ` · ${t.noDeductions}` : ""}
                 </span>
-                {m.caveat && <span className="block text-xs text-amber-700 dark:text-amber-400">{m.caveat}</span>}
+                {m.caveat && <span className="mt-0.5 block text-[11px] text-amber-700 dark:text-amber-400">{m.caveat}</span>}
               </span>
             </label>
           )
         })}
       </div>
 
-      <dl className="space-y-1 border-t pt-3">
-        <div className="flex justify-between gap-3 text-muted-foreground">
-          <dt>{t.itemsTotal}</dt>
-          <dd className="tabular-nums">{money(result.goods)}</dd>
-        </div>
-        {result.shipping > 0 && (
+      {/* Live Refund Split Bar + Hairline breakdown */}
+      <div className="space-y-2.5 border-t border-border/60 bg-muted/15 px-4 py-3">
+        <RefundSplitBar refund={result.refund} kept={result.kept} />
+        <dl className="space-y-1 text-xs">
           <div className="flex justify-between gap-3 text-muted-foreground">
-            <dt>{t.delivery}</dt>
-            <dd className="tabular-nums">{money(result.shipping)}</dd>
+            <dt>{t.itemsTotal}</dt>
+            <dd className="font-mono tabular-nums">{money(result.goods)}</dd>
           </div>
+          {result.shipping > 0 && (
+            <div className="flex justify-between gap-3 text-muted-foreground">
+              <dt>{t.delivery}</dt>
+              <dd className="font-mono tabular-nums">{money(result.shipping)}</dd>
+            </div>
+          )}
+          {result.deductions.map((d) => (
+            <div key={d.label} className="flex justify-between gap-3 text-red-700 dark:text-red-400">
+              <dt className="min-w-0">{d.label}</dt>
+              <dd className="shrink-0 font-mono tabular-nums">−{money(d.amount)}</dd>
+            </div>
+          ))}
+          <div className="flex items-baseline justify-between gap-3 border-t border-border/50 pt-2 text-sm font-medium">
+            <dt className="tracking-tight text-foreground">{t.total}</dt>
+            <dd
+              key={`${result.refund}`}
+              data-refund-flash=""
+              className="rounded px-1 font-mono font-semibold tabular-nums text-foreground"
+            >
+              {money(result.refund)}
+            </dd>
+          </div>
+        </dl>
+
+        {/* Quiet readback */}
+        {result.goods > 0 && chosen ? (
+          <p aria-live="polite" className="flex items-start gap-2 pt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+            <CalendarClock aria-hidden className="mt-0.5 size-3.5 shrink-0 opacity-75" />
+            <span>
+              {t.readback({
+                amount: money(result.refund),
+                destination: t.destination(chosen),
+                arrival: arrival(chosen),
+                kept: result.kept > 0 ? money(result.kept) : "",
+                keptFor: result.deductions.map((d) => d.label),
+                notRefundable: blocked.map((b) => b.name),
+                shippingNote: shippingPaid > 0 && !result.everything ? t.shippingNote(money(shippingPaid)) : undefined,
+              })}
+            </span>
+          </p>
+        ) : (
+          <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+            {t.pickOne}
+          </p>
         )}
-        {result.deductions.map((d) => (
-          <div key={d.label} className="flex justify-between gap-3 text-red-700 dark:text-red-400">
-            <dt>{d.label}</dt>
-            <dd className="shrink-0 tabular-nums">−{money(d.amount)}</dd>
-          </div>
-        ))}
-        <div className="flex justify-between gap-3 text-base font-medium">
-          <dt>{t.total}</dt>
-          <dd key={`${result.refund}`} className="rounded-sm px-1 tabular-nums motion-safe:animate-[cui-refund-picker-flash_400ms_ease-out]">{money(result.refund)}</dd>
-        </div>
-      </dl>
 
-      {result.goods > 0 && chosen ? (
-        <p aria-live="polite" className="flex gap-2 rounded-lg bg-muted/60 p-2.5">
-          <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <span>
-            {t.readback({
-              amount: money(result.refund),
-              destination: t.destination(chosen),
-              arrival: arrival(chosen),
-              kept: result.kept > 0 ? money(result.kept) : "",
-              keptFor: result.deductions.map((d) => d.label),
-              notRefundable: blocked.map((b) => b.name),
-              shippingNote: shippingPaid > 0 && !result.everything ? t.shippingNote(money(shippingPaid)) : undefined,
-            })}
-          </span>
-        </p>
-      ) : (
-        <p className="flex gap-2 text-muted-foreground">
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> {t.pickOne}
-        </p>
-      )}
-
-      {onConfirm && (
-        <button
-          type="button"
-          disabled={result.goods === 0 || invalid || over}
-          aria-busy={pending || undefined}
-          onClick={() => void confirm()}
-          className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground shadow-xs outline-none transition-colors hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
-        >
-          {pending && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
-          {t.confirm(money(result.refund), chosen?.label ?? "")}
-        </button>
-      )}
+        {onConfirm && (
+          <button
+            type="button"
+            disabled={result.goods === 0 || invalid || over}
+            aria-busy={pending || undefined}
+            onClick={() => void confirm()}
+            className="inline-flex h-8 w-full items-center justify-center gap-2 rounded-full bg-foreground px-4 text-xs font-medium text-background outline-none transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none motion-reduce:transform-none"
+          >
+            {pending && <LoaderCircle aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />}
+            {t.confirm(money(result.refund), chosen?.label ?? "")}
+          </button>
+        )}
+      </div>
     </section>
   )
 }

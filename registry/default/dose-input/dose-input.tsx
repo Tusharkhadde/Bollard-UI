@@ -6,7 +6,7 @@ import * as React from "react"
 import { Pill } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { ConsequenceSentence, FieldNotice, IrreversibilityMeter, RadiusDiff, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkRange, formatAmount, readDose, spellDose, type DoseIssue, type DoseRange, type DoseUnit } from "./dose"
 
 export { checkRange, convertDose, formatAmount, readDose, spellDose, type Dose, type DoseIssue, type DoseRange, type DoseUnit } from "./dose"
@@ -151,63 +151,126 @@ export function DoseInput({
         aria-invalid={issue?.kind === "unreadable" || undefined}
         data-warning={(issue && issue.kind !== "unreadable") || (flagged && flagged.factor >= 10) ? "" : undefined}
         data-state={uiState === "idle" ? undefined : uiState}
-        className={fieldClass}
+        className="h-10 w-full border-0 border-b border-border bg-transparent px-0 font-mono text-base tabular-nums text-foreground outline-none transition-colors duration-150 placeholder:text-muted-foreground/45 focus:border-foreground aria-invalid:border-destructive md:text-sm"
         {...props}
       />
-      <div id={hintId} aria-live="polite" className="grid min-h-6 gap-1 text-xs">
+      <style href="bollard-dose-input" precedence="default">{`
+        @media (prefers-reduced-motion: no-preference) {
+          @keyframes bollard-dose-in {
+            from { opacity: 0; transform: translateY(3px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+          .bollard-dose-reveal {
+            animation: bollard-dose-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          }
+        }
+      `}</style>
+      <div id={hintId} aria-live="polite" className="grid min-h-6 gap-2 text-xs">
         {issue && (
-          <FieldNotice
-            state={issue.kind === "unreadable" ? "failed" : "warning"}
-            icon={<Pill />}
-            action={
-              reading.safe ? (
-                <button type="button" onClick={() => update(reading.safe!)} className={fixClass}>
-                  {m.write(reading.safe)}
-                </button>
-              ) : issue.options ? (
-                <span className="flex flex-wrap gap-1">
-                  {issue.options.map((option) => (
-                    <button key={option} type="button" onClick={() => update(option)} className={fixClass}>
-                      {m.write(option)}
+          <div
+            className={cn(
+              "bollard-dose-reveal flex flex-wrap items-center justify-between gap-2 border-l-2 pl-2.5",
+              issue.kind === "unreadable" ? "border-destructive/60" : "border-amber-500/60"
+            )}
+          >
+            <div className="flex items-start gap-2">
+              <Pill
+                aria-hidden
+                className={cn(
+                  "mt-0.5 size-3.5 shrink-0",
+                  issue.kind === "unreadable" ? "text-destructive" : "text-amber-500"
+                )}
+              />
+              <span className={issue.kind === "unreadable" ? "text-destructive" : "text-amber-600 dark:text-amber-400"}>
+                {m.issue[issue.kind](issue)}
+                {reading.issues.length > 1 && <span className="opacity-75"> {m.more(reading.issues.length - 1)}</span>}
+              </span>
+            </div>
+            {reading.safe ? (
+              <button
+                type="button"
+                onClick={() => update(reading.safe!)}
+                className="inline-flex h-7 shrink-0 items-center rounded-full border border-border/80 bg-muted/40 px-2.5 text-xs font-medium text-foreground transition-[transform,background-color,border-color] duration-150 hover:border-foreground/30 hover:bg-muted/75 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                {m.write(reading.safe)}
+              </button>
+            ) : issue.options ? (
+              <span className="flex flex-wrap gap-1.5">
+                {issue.options.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => update(option)}
+                    className="inline-flex h-7 shrink-0 items-center rounded-full border border-border/80 bg-muted/40 px-2.5 text-xs font-medium text-foreground transition-[transform,background-color,border-color] duration-150 hover:border-foreground/30 hover:bg-muted/75 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  >
+                    {m.write(option)}
+                  </button>
+                ))}
+              </span>
+            ) : null}
+          </div>
+        )}
+        {flagged && range && (
+          <div
+            className={cn(
+              "bollard-dose-reveal flex flex-col gap-2 border-l-2 pl-2.5",
+              flagged.factor >= 10 ? "border-destructive/60" : "border-amber-500/60"
+            )}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className={flagged.factor >= 10 ? "font-medium text-destructive" : "text-amber-600 dark:text-amber-400"}>
+                {flagged.factor}× the usual dose
+              </span>
+              <span className="font-mono tabular-nums text-muted-foreground">
+                {text}
+                {flagged.suggestions[0] ? ` → ${flagged.suggestions[0]}` : ""}
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/60">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-[width,background-color] duration-200",
+                  flagged.factor >= 10 ? "bg-destructive" : "bg-amber-500"
+                )}
+                style={{ width: `${Math.min(100, Math.max(10, Math.round((Math.log10(Math.max(flagged.factor, 1)) / 2) * 100)))}%` }}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-muted-foreground">
+                {m.outlier(flagged.factor, flagged.above, range)}
+                {flagged.suggestions.length > 0 && <span> {m.meant}</span>}
+              </span>
+              {flagged.suggestions.length > 0 && (
+                <span className="flex flex-wrap gap-1.5">
+                  {flagged.suggestions.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => update(s)}
+                      className="inline-flex h-7 shrink-0 items-center rounded-full border border-border/80 bg-muted/40 px-2.5 text-xs font-medium text-foreground transition-[transform,background-color,border-color] duration-150 hover:border-foreground/30 hover:bg-muted/75 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                      aria-label={`${m.meant} ${s}?`}
+                    >
+                      {s}?
                     </button>
                   ))}
                 </span>
-              ) : undefined
-            }
-          >
-            {m.issue[issue.kind](issue)}
-            {reading.issues.length > 1 && <span className="opacity-75"> {m.more(reading.issues.length - 1)}</span>}
-          </FieldNotice>
-        )}
-        {flagged && range && (
-          <>
-            <IrreversibilityMeter value={Math.min(1, Math.log10(Math.max(flagged.factor, 1)) / 2)} label={`${flagged.factor}× the usual dose`} />
-            <FieldNotice
-              state={flagged.factor >= 10 ? "failed" : "warning"}
-              action={
-                flagged.suggestions.length > 0 ? (
-                  <span className="flex flex-wrap gap-1">
-                    {flagged.suggestions.map((s) => (
-                      <button key={s} type="button" onClick={() => update(s)} className={fixClass} aria-label={`${m.meant} ${s}?`}>
-                        {s}?
-                      </button>
-                    ))}
-                  </span>
-                ) : undefined
-              }
-            >
-              {m.outlier(flagged.factor, flagged.above, range)}
-              {flagged.suggestions.length > 0 && <span> {m.meant}</span>}
-            </FieldNotice>
-            {flagged.suggestions[0] && (
-              <RadiusDiff leftLabel="Typed" rightLabel="Likely meant" left={<span className="font-mono">{text}</span>} right={<span className="font-mono">{flagged.suggestions[0]}</span>} />
-            )}
-          </>
+              )}
+            </div>
+          </div>
         )}
         {dose && issue?.kind !== "unreadable" && (
-          <ConsequenceSentence state={flagged || issue ? "warning" : "passed"}>
-            {m.readsAs} <span className="font-medium">“{spellDose(dose, m.unitWords)}”</span>
-          </ConsequenceSentence>
+          <p className="flex items-center gap-2 text-muted-foreground">
+            <span
+              className={cn(
+                "h-1.5 w-1.5 shrink-0 rounded-full",
+                flagged || issue ? "bg-amber-500" : "bg-emerald-500"
+              )}
+              aria-hidden
+            />
+            <span>
+              {m.readsAs} <span className="font-medium text-foreground">“{spellDose(dose, m.unitWords)}”</span>
+            </span>
+          </p>
         )}
       </div>
     </div>

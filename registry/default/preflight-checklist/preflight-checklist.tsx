@@ -6,10 +6,7 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, CircleDashed, CircleX, LoaderCircle, Lock, RotateCw, Rocket } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -157,21 +154,6 @@ return (
       className={cn("w-full max-w-md overflow-hidden rounded-xl border bg-card text-sm text-card-foreground", className)}
       {...props}
     >
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       <div className="flex items-center justify-between gap-3 border-b p-3">
         <span className="flex min-w-0 items-center gap-2 font-medium">
           {title}
@@ -255,7 +237,7 @@ return (
                   key={check.id}
                   type="button"
                   onClick={() => focusCheck(check)}
-                  className="inline-flex h-6 max-w-full items-center gap-1 rounded-md border bg-background px-2 text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="inline-flex h-8 max-w-full items-center gap-1 rounded-md border bg-background px-2.5 text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                   <CircleDashed aria-hidden className="size-3 shrink-0" />
                   <span className="truncate">{check.label}</span>

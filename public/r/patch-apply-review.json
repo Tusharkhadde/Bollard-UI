@@ -1,0 +1,78 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "patch-apply-review",
+  "title": "Patch Apply Review",
+  "description": "Reviews files a coding agent wants to apply, flags secrets, production env files, workflow edits, lockfile rewrites and pipe-to-shell install scripts, and keeps Apply locked until each finding is acknowledged.",
+  "dependencies": [
+    "lucide-react",
+    "motion"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
+  "files": [
+    {
+      "path": "registry/default/patch-apply-review/patch-apply-review.tsx",
+      "content": "\"use client\"\r\n\r\n// Bollard UI — patch-apply-review · MIT licence · https://bollard-ui.vercel.app/components/patch-apply-review\r\n\r\nimport * as React from \"react\"\r\nimport { FileCode2, ShieldAlert } from \"lucide-react\"\r\nimport { motion, useReducedMotion } from \"motion/react\"\r\n\r\nimport { cn } from \"@/lib/utils\"\r\nimport { ConsequenceSentence } from \"@/components/ui/field-hazard-status\"\r\n\r\nimport { patchRisk, reviewPatch, type PatchFile, type PatchFinding } from \"./review-patch\"\r\n\r\nexport { patchRisk, reviewPatch, type PatchFile, type PatchFinding, type PatchRisk } from \"./review-patch\"\r\n\r\nexport const PATCH_APPLY_MESSAGES = {\r\n  title: \"Review this patch before Apply\",\r\n  clean: \"No secrets, prod paths or install scripts in this patch.\",\r\n  hold: \"Apply stays locked until each risky file is acknowledged.\",\r\n  apply: \"Apply patch\",\r\n  deny: \"Don't apply\",\r\n  applied: \"Patch applied.\",\r\n  denied: \"Patch not applied.\",\r\n}\r\n\r\ntype Messages = typeof PATCH_APPLY_MESSAGES\r\n\r\nexport interface PatchApplyReviewProps extends Omit<React.ComponentProps<\"div\">, \"children\"> {\r\n  files: PatchFile[]\r\n  onApply?: () => void | Promise<void>\r\n  onDeny?: () => void | Promise<void>\r\n  messages?: Partial<Messages>\r\n}\r\n\r\n/** Holds a coding-agent patch when it touches secrets, production, workflows or lockfiles. */\r\nexport function PatchApplyReview({ files, onApply, onDeny, messages, className, ...props }: PatchApplyReviewProps) {\r\n  const copy = { ...PATCH_APPLY_MESSAGES, ...messages }\r\n  const reduce = useReducedMotion()\r\n  const findings: PatchFinding[] = React.useMemo(() => reviewPatch(files), [files])\r\n  const risk = patchRisk(findings)\r\n  const [acked, setAcked] = React.useState<Set<string>>(new Set())\r\n  const [done, setDone] = React.useState<string | null>(null)\r\n  const locked = findings.some((f) => !acked.has(f.path + f.reason))\r\n\r\n  return (\r\n    <div data-slot=\"patch-apply-review\" className={cn(\"w-full min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm\", className)} {...props}>\r\n      <motion.div\r\n        aria-hidden\r\n        initial={false}\r\n        animate={{ scaleX: risk === \"ok\" ? 0 : 1 }}\r\n        transition={reduce ? { duration: 0.15 } : { type: \"spring\", stiffness: 380, damping: 30 }}\r\n        className=\"h-1.5 origin-left bg-[repeating-linear-gradient(135deg,#111_0_7px,#f59e0b_7px_14px)]\"\r\n      />\r\n      <div className=\"grid gap-3 p-4\">\r\n        <div className=\"flex flex-wrap items-start justify-between gap-2\">\r\n          <div>\r\n            <p className=\"text-[11px] font-medium text-muted-foreground\">{files.length} files</p>\r\n            <h3 className=\"mt-1 text-sm font-semibold\">{risk === \"ok\" ? copy.clean : copy.title}</h3>\r\n          </div>\r\n          <span className={cn(\"inline-flex h-6 shrink-0 items-center rounded-md border px-2 text-[11px] font-medium\", risk === \"ok\" ? \"border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300\" : risk === \"danger\" ? \"border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200\" : \"border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100\")}>\r\n            {risk === \"ok\" ? \"Ready\" : `${findings.length} to review`}\r\n          </span>\r\n        </div>\r\n        <ConsequenceSentence>{risk === \"ok\" ? copy.clean : copy.hold}</ConsequenceSentence>\r\n        <ul className=\"grid gap-1.5\">\r\n          {files.map((file, i) => {\r\n            const hits = findings.filter((f) => f.path === file.path)\r\n            return (\r\n              <motion.li\r\n                key={file.path}\r\n                initial={reduce ? false : { opacity: 0, y: 6 }}\r\n                animate={{ opacity: 1, y: 0 }}\r\n                transition={{ delay: reduce ? 0 : i * 0.035 }}\r\n                className={cn(\"rounded-lg border p-2.5\", hits.length ? \"border-amber-500/40 bg-amber-500/8\" : \"bg-muted/20\")}\r\n              >\r\n                <p className=\"flex items-center gap-1.5 font-mono text-xs\">\r\n                  <FileCode2 className=\"size-3.5\" aria-hidden />\r\n                  {file.path}\r\n                </p>\r\n                {hits.map((hit) => {\r\n                  const key = hit.path + hit.reason\r\n                  return (\r\n                    <label key={key} className=\"mt-1.5 flex items-start gap-2 text-sm\">\r\n                      <input\r\n                        type=\"checkbox\"\r\n                        className=\"mt-1\"\r\n                        checked={acked.has(key)}\r\n                        onChange={() =>\r\n                          setAcked((prev) => {\r\n                            const next = new Set(prev)\r\n                            if (next.has(key)) next.delete(key)\r\n                            else next.add(key)\r\n                            return next\r\n                          })\r\n                        }\r\n                      />\r\n                      <span>\r\n                        <ShieldAlert className=\"mr-1 inline size-3.5 text-amber-700 dark:text-amber-300\" aria-hidden />\r\n                        {hit.reason}\r\n                      </span>\r\n                    </label>\r\n                  )\r\n                })}\r\n              </motion.li>\r\n            )\r\n          })}\r\n        </ul>\r\n        <div className=\"flex flex-wrap gap-2\">\r\n          <button\r\n            type=\"button\"\r\n            disabled={locked}\r\n            onClick={() => {\r\n              void onApply?.()\r\n              setDone(copy.applied)\r\n            }}\r\n            className=\"inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50\"\r\n          >\r\n            {copy.apply}\r\n          </button>\r\n          <button type=\"button\" onClick={() => { void onDeny?.(); setDone(copy.denied) }} className=\"inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50\">\r\n            {copy.deny}\r\n          </button>\r\n        </div>\r\n        <p className=\"sr-only\" aria-live=\"polite\">{done ?? (locked ? copy.hold : copy.clean)}</p>\r\n        {done ? <p className=\"text-xs text-muted-foreground\">{done}</p> : null}\r\n      </div>\r\n    </div>\r\n  )\r\n}\r\n",
+      "type": "registry:ui",
+      "target": "@ui/patch-apply-review.tsx"
+    },
+    {
+      "path": "registry/default/patch-apply-review/review-patch.ts",
+      "content": "// Bollard UI — patch-apply-review · MIT licence · https://bollard-ui.vercel.app/components/patch-apply-review\r\n\r\nexport interface PatchFile {\r\n  path: string\r\n  additions?: string\r\n  deletions?: string\r\n}\r\n\r\nexport type PatchRisk = \"ok\" | \"warn\" | \"danger\"\r\n\r\nexport interface PatchFinding {\r\n  path: string\r\n  risk: PatchRisk\r\n  reason: string\r\n}\r\n\r\nconst SECRET = /\\b(?:sk_live_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|BEGIN (?:RSA |OPENSSH )?PRIVATE KEY)\\b/\r\nconst PROD = /(^|\\/)(prod|production)(\\/|$)|(^|\\/)\\.env(\\.|$)/i\r\nconst WORKFLOW = /(^|\\/)\\.github\\/workflows\\//i\r\nconst LOCK = /(^|\\/)(package-lock\\.json|pnpm-lock\\.yaml|yarn\\.lock|Cargo\\.lock)$/i\r\nconst INSTALL = /\\b(postinstall|preinstall|curl\\s+.+\\|\\s*(sh|bash)|wget\\s+.+\\|\\s*(sh|bash))\\b/i\r\n\r\n/** Reviews a coding-agent patch before Apply. */\r\nexport function reviewPatch(files: PatchFile[] | null | undefined): PatchFinding[] {\r\n  const findings: PatchFinding[] = []\r\n  for (const file of files ?? []) {\r\n    const path = file.path || \"\"\r\n    const added = file.additions ?? \"\"\r\n    if (SECRET.test(added)) findings.push({ path, risk: \"danger\", reason: \"Adds a secret-looking value.\" })\r\n    if (PROD.test(path)) findings.push({ path, risk: \"danger\", reason: \"Touches production or an env file.\" })\r\n    if (WORKFLOW.test(path)) findings.push({ path, risk: \"warn\", reason: \"Changes a GitHub Actions workflow.\" })\r\n    if (LOCK.test(path)) findings.push({ path, risk: \"warn\", reason: \"Rewrites a lockfile.\" })\r\n    if (INSTALL.test(added)) findings.push({ path, risk: \"danger\", reason: \"Adds an install script or a pipe-to-shell.\" })\r\n  }\r\n  return findings\r\n}\r\n\r\nexport function patchRisk(findings: PatchFinding[]): PatchRisk {\r\n  if (findings.some((f) => f.risk === \"danger\")) return \"danger\"\r\n  if (findings.length) return \"warn\"\r\n  return \"ok\"\r\n}\r\n",
+      "type": "registry:ui",
+      "target": "@components/patch-apply-review/review-patch.ts"
+    }
+  ],
+  "meta": {
+    "stops": "Agent patch wrote a secret or prod change",
+    "mistakes": [
+      "ai agent applied a bad patch",
+      "secret in generated diff",
+      "workflow changed by agent"
+    ],
+    "aliases": [
+      "diff",
+      "patch",
+      "coding agent",
+      "apply",
+      "lockfile"
+    ],
+    "flows": [
+      "devtools"
+    ],
+    "fields": [
+      "code"
+    ],
+    "summary": "Holds a coding-agent patch when it touches secrets, production, workflows or lockfiles.",
+    "server": "Apply patches in a sandbox and re-scan the committed diff in CI.",
+    "catches": [
+      "A secret added in the patch",
+      "Edits to production or .env files",
+      "GitHub Actions workflow changes",
+      "Lockfile rewrites and install scripts that pipe to a shell"
+    ],
+    "limits": [
+      "Does not apply the patch; the host does that after onApply",
+      "Secret detection is pattern-based",
+      "A clean review is not a security audit of the diff"
+    ],
+    "a11y": [
+      "Each finding is a labelled checkbox",
+      "Apply stays disabled until findings are acknowledged",
+      "Risk is named in text",
+      "Animations are skipped under reduced motion"
+    ],
+    "usage": "import { PATCH_APPLY_MESSAGES } from \"@/components/ui/patch-apply-review\"",
+    "runtimeDependencies": [
+      "lucide-react",
+      "motion"
+    ],
+    "zeroRuntimeDependencies": false
+  },
+  "docs": "https://bollard-ui.vercel.app/components/patch-apply-review",
+  "categories": [
+    "Destructive actions"
+  ],
+  "type": "registry:ui"
+}

@@ -1,0 +1,30 @@
+{
+  "title": "OAuth Consent Readback",
+  "summary": "Shows which account, app, scopes and return host an OAuth or MCP grant would use.",
+  "description": "Consent card that names the signed-in account, lets optional scopes be dropped, shows the redirect host, warns on localhost returns, and flags a new client or extra scopes.",
+  "catches": [
+    "A grant that returns to an unexpected host",
+    "A different client reusing an earlier approval",
+    "New scopes beyond the previous grant",
+    "High-risk write or payment scopes left ticked by default"
+  ],
+  "limits": [
+    "Does not issue tokens; the authorization server must honour the selected scopes",
+    "Redirect URI matching still belongs on the server",
+    "Local redirects are a caution, not proof of an attack"
+  ],
+  "a11y": [
+    "Each scope is a labelled checkbox",
+    "Required scopes stay checked and disabled",
+    "Deny is as reachable as Allow",
+    "Animations are skipped under reduced motion"
+  ],
+  "server": "Bind consent to client_id, redirect URI and scopes; never reuse approval across clients.",
+  "dependencies": ["lucide-react", "motion"],
+  "registryDependencies": ["https://bollard-ui.vercel.app/r/field-hazard-status.json"],
+  "stops": "App granted more access than intended",
+  "mistakes": ["oauth consent phishing", "mcp oauth takeover", "approved the wrong redirect"],
+  "aliases": ["oauth", "consent", "scopes", "mcp", "redirect uri"],
+  "flows": ["signup-login", "devtools"],
+  "fields": ["text"]
+}

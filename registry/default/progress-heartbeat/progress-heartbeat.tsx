@@ -6,7 +6,7 @@ import * as React from "react"
 import { CircleCheck, RotateCcw, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface ProgressSample {
   /** ms timestamp. */
@@ -192,12 +192,6 @@ export function ProgressHeartbeat({
       <div className="flex items-baseline justify-between gap-3">
         <span className="truncate font-medium">{label}</span>
         <span className="shrink-0 tabular-nums text-muted-foreground">{percent}%</span>
-      </div>
-      <div data-slot="progress-heartbeat-radius" className="flex flex-wrap gap-1.5">
-        <BlastRadiusChip tone="neutral" label="People · you, waiting" />
-        <BlastRadiusChip tone="neutral" label="Money · this job" />
-        <BlastRadiusChip tone={stalled ? "warning" : "neutral"} label="Env · this tab" />
-        <BlastRadiusChip tone={stalled ? "failed" : slow ? "warning" : done ? "passed" : "neutral"} label={`Time · ${status}`} />
       </div>
       {(stalled || slow || done) && <ConsequenceSentence state={stalled ? "failed" : done ? "passed" : "warning"}>{status}</ConsequenceSentence>}
       <div

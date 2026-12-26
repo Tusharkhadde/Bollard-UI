@@ -6,7 +6,7 @@ import * as React from "react"
 import { Braces, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, SkipForward, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkMergeFields, isBlank, parseTemplate, rewriteTags, type MergeRecipient, type TemplatePart } from "./merge-fields"
 
 export { checkMergeFields, parseTemplate, rewriteTags, suggestField, isBlank } from "./merge-fields"
@@ -104,12 +104,6 @@ export function MergeFieldCheck({
   return (
     <div data-slot="merge-field-check" data-ui-state={uiState} className={cn("grid w-full max-w-lg gap-3", className)} {...props}>
       <div data-slot="merge-field-check-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · each recipient" />
-          <BlastRadiusChip tone="neutral" label="Money · no charge" />
-          <BlastRadiusChip tone="warning" label="Env · the mail merge" />
-          <BlastRadiusChip tone="warning" label="Time · when it sends" />
-        </div>
         <ConsequenceSentence state="warning">A bad merge field sends the wrong text to that person.</ConsequenceSentence>
       </div>
       <style>{`@keyframes cui-merge-field-check-flash{from{background-color:color-mix(in oklab,currentColor 28%,transparent)}}`}</style>

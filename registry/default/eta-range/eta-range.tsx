@@ -6,7 +6,7 @@ import * as React from "react"
 import { CalendarX, Clock, History, Truck } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { dayFromIso, estimateEta, formatCutoff, type EtaInput } from "./eta"
 
 export { estimateEta, type Eta, type EtaInput } from "./eta"
@@ -122,56 +122,94 @@ export function EtaRange({
   const total = eta.days.reduce((a, d) => a + d.share, 0) || 1
 
   return (
-    <div data-slot="eta-range" data-state={widened ? "widened" : eta.missedCutoff ? "missed-cutoff" : "ok"} data-ui-state={mapFieldState({ warning: !!widened || eta.missedCutoff, passed: !widened && !eta.missedCutoff })} className={cn("grid w-full max-w-sm gap-3 rounded-lg border bg-card p-3 text-card-foreground", className)} {...props}>
-      <style>{"@keyframes cui-eta-range-grow{from{transform:scaleY(0)}}"}</style>
-      <div className="flex gap-2">
-        <Truck aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-1.5 font-medium">
-            {fill(titleText, { range: formatRange(eta.earliest, eta.latest, locale) })}
-            {eta.likely !== null && <BlastRadiusChip tone={eta.missedCutoff ? "warning" : "neutral"} label={`${Math.round(eta.likelyShare * 100)}%`} />}
-          </p>
-          {widened && prev && (
-            <RadiusDiff leftLabel="Earlier window" rightLabel="Now" left={<span className="font-mono">{formatRange(prev.from, prev.to, locale)}</span>} right={<span className="font-mono">{formatRange(eta.earliest, eta.latest, locale)}</span>} />
-          )}
-          <p className="text-sm text-muted-foreground">
-            {eta.likely !== null ? fill(likelyText, { day: formatDay(eta.likely, locale, false), share: `${Math.round(eta.likelyShare * 100)}%` }) : flatText}
-          </p>
+    <div
+      data-slot="eta-range"
+      data-state={widened ? "widened" : eta.missedCutoff ? "missed-cutoff" : "ok"}
+      data-ui-state={mapFieldState({ warning: !!widened || eta.missedCutoff, passed: !widened && !eta.missedCutoff })}
+      className={cn("grid w-full max-w-sm overflow-hidden rounded-xl border border-border/80 bg-card/55 text-card-foreground divide-y divide-border/70", className)}
+      {...props}
+    >
+      <style href="bollard-eta-range" precedence="default">{`
+        @media (prefers-reduced-motion: no-preference) {
+          @keyframes bollard-eta-grow {
+            from { transform: scaleY(0); }
+            to { transform: scaleY(1); }
+          }
+          .bollard-eta-bar {
+            transform-origin: bottom;
+            animation: bollard-eta-grow 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          }
+        }
+      `}</style>
+      <div className="flex items-start justify-between gap-3 px-4 py-3.5">
+        <div className="flex min-w-0 gap-2.5">
+          <Truck aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <div className="min-w-0">
+            <p className="font-medium text-foreground">
+              {fill(titleText, { range: formatRange(eta.earliest, eta.latest, locale) })}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {eta.likely !== null ? fill(likelyText, { day: formatDay(eta.likely, locale, false), share: `${Math.round(eta.likelyShare * 100)}%` }) : flatText}
+            </p>
+          </div>
         </div>
+        {eta.likely !== null && (
+          <span
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-muted/35 px-2.5 py-0.5 font-mono text-xs tabular-nums",
+              eta.missedCutoff ? "text-amber-600 dark:text-amber-400" : "text-foreground"
+            )}
+          >
+            <span className={cn("h-1.5 w-1.5 rounded-full", eta.missedCutoff ? "bg-amber-500" : "bg-emerald-500")} aria-hidden />
+            {Math.round(eta.likelyShare * 100)}%
+          </span>
+        )}
       </div>
 
-      <div aria-hidden className="flex items-end gap-1">
-        {strip.map((day) => {
-          const share = shareOf(day)
-          const inRange = day >= eta.earliest && day <= eta.latest
-          const wasQuoted = prev && day >= prev.from && day <= prev.to
-          return (
-            <div key={day} className="grid min-w-0 flex-1 justify-items-center gap-1">
-              <div className={cn("flex h-9 w-full items-end justify-center rounded-sm border border-transparent", wasQuoted && "border-dashed border-muted-foreground/50")}>
-                {share === undefined ? (
-                  <span className="h-full w-full rounded-sm bg-[repeating-linear-gradient(135deg,transparent_0_3px,var(--color-border)_3px_5px)]" />
-                ) : (
-                  <span
-                    className={cn(
-                      "w-3/5 origin-bottom rounded-t-sm motion-safe:animate-[cui-eta-range-grow_350ms_ease-out]",
-                      day === eta.likely ? "bg-primary" : inRange ? "bg-foreground/45" : "bg-muted-foreground/20",
-                    )}
-                    style={{ height: `${Math.max(8, (share / max) * 100)}%` }}
-                  />
-                )}
+      {widened && prev && (
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-500/[0.04] px-4 py-2 text-xs">
+          <span className="text-amber-600 dark:text-amber-400">Earlier window</span>
+          <span className="font-mono tabular-nums text-muted-foreground">
+            {formatRange(prev.from, prev.to, locale)} →{" "}
+            <span className="font-medium text-foreground">{formatRange(eta.earliest, eta.latest, locale)}</span>
+          </span>
+        </div>
+      )}
+
+      <div className="px-4 py-3">
+        <div aria-hidden className="flex items-end gap-1">
+          {strip.map((day, idx) => {
+            const share = shareOf(day)
+            const inRange = day >= eta.earliest && day <= eta.latest
+            const wasQuoted = prev && day >= prev.from && day <= prev.to
+            return (
+              <div key={day} className="grid min-w-0 flex-1 justify-items-center gap-1">
+                <div className={cn("flex h-9 w-full items-end justify-center rounded-sm border border-transparent", wasQuoted && "border-dashed border-muted-foreground/50")}>
+                  {share === undefined ? (
+                    <span className="h-full w-full rounded-sm bg-[repeating-linear-gradient(135deg,transparent_0_3px,var(--color-border)_3px_5px)]" />
+                  ) : (
+                    <span
+                      className={cn(
+                        "bollard-eta-bar w-3/5 rounded-t-sm",
+                        day === eta.likely ? "bg-primary" : inRange ? "bg-foreground/45" : "bg-muted-foreground/20",
+                      )}
+                      style={{ height: `${Math.max(8, (share / max) * 100)}%`, animationDelay: `${idx * 25}ms` }}
+                    />
+                  )}
+                </div>
+                <span className={cn("text-[11px] leading-none tabular-nums", inRange ? "font-medium" : "text-muted-foreground")}>
+                  {new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "narrow" }).format(day * DAY)}
+                  <br />
+                  {new Date(day * DAY).getUTCDate()}
+                </span>
               </div>
-              <span className={cn("text-[11px] leading-none tabular-nums", inRange ? "font-medium" : "text-muted-foreground")}>
-                {new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "narrow" }).format(day * DAY)}
-                <br />
-                {new Date(day * DAY).getUTCDate()}
-              </span>
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
+        <p className="sr-only">{eta.days.map((d) => `${formatDay(d.day, locale)}: ${Math.round((d.share / total) * 100)}%`).join(", ")}</p>
       </div>
-      <p className="sr-only">{eta.days.map((d) => `${formatDay(d.day, locale)}: ${Math.round((d.share / total) * 100)}%`).join(", ")}</p>
 
-      <div aria-live="polite" className="grid gap-1.5 text-xs">
+      <div aria-live="polite" className="grid gap-1.5 px-4 py-2.5 text-xs">
         {eta.cutoffAt !== null && late && eta.cutoffAt - instant <= countdownWithin * 60_000 ? (
           <p className="flex gap-1.5 text-muted-foreground">
             <Clock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
@@ -190,7 +228,7 @@ export function EtaRange({
           </p>
         )}
         {widened && prev && (
-          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
+          <p className="flex gap-1.5 text-amber-600 dark:text-amber-400">
             <History aria-hidden className="mt-0.5 size-3.5 shrink-0" />
             <span>
               {fill(widenedText, { previous: formatRange(prev.from, prev.to, locale) })}

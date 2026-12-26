@@ -117,17 +117,17 @@ const SCENES: Scene[] = [
     icon: Bot,
     duration: 4000,
     poster: 0,
-    badge: "Rejected · production untouched",
+    badge: "Blocked · prod table untouched",
     description:
-      "An AI agent asks to deploy to production. The approval card holds the risky tool call for a human decision.",
+      "An AI agent says it is removing test orders, but proposes DELETE FROM orders; without a WHERE clause against production. The approval card holds the irreversible call for human review.",
     steps: AGENT_STEPS,
   },
 ]
 
 const AGENT_CALL: ToolCall = {
-  tool: "Bash",
-  intent: "Deploy the reviewed release to production",
-  command: "deploy to prod",
+  tool: "db.query",
+  intent: "Remove the test orders",
+  sql: "DELETE FROM orders;",
   environment: "prod",
 }
 
@@ -460,8 +460,17 @@ export function HeroDemo({ className }: { className?: string }) {
                   </m.div>
                 )}
               </AnimatePresence>
-              <div className="absolute inset-x-4 top-3 z-20">
-                <HazardGuardBar caught={view.done} message={scene.id === "amount" ? "Extra zero? Read the amount before sending." : scene.id === "email" ? "Email typo caught. Check the address before continuing." : "Production tool call held for human review."} />
+              <div className="pointer-events-none absolute inset-x-4 top-3 z-20">
+                <HazardGuardBar
+                  caught={view.done}
+                  message={
+                    scene.id === "amount"
+                      ? "Extra zero caught · corrected before sending."
+                      : scene.id === "email"
+                        ? "Email typo caught · receipt reaches the inbox."
+                        : "Production tool call held for human review."
+                  }
+                />
               </div>
 
               {/* Fake cursor */}

@@ -6,10 +6,7 @@ import * as React from "react"
 import { BookOpen, Bot, Check, CircleHelp, ExternalLink, Link2, Loader2, Quote, Scale, Trash2, Wrench, XCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -235,21 +232,6 @@ export function AiCitationCheck({
     const uiState = mapFieldState({ pending: submitting, failed: bad > 0, warning: unverified > 0, passed: rows.length > 0 && bad === 0 && unverified === 0 })
 return (
     <div data-ui-state={uiState} data-slot="ai-citation-check" data-state={bad ? "flagged" : unverified ? "unverified" : "clear"} className={cn("grid w-full min-w-0 gap-2", className)}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       <textarea
         ref={fieldRef}
         id={id}

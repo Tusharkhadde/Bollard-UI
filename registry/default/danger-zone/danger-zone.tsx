@@ -6,7 +6,7 @@ import * as React from "react"
 import { LoaderCircle, Lock, LockOpen } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 interface ZoneContext {
   unlocked: boolean
@@ -165,9 +165,7 @@ export function DangerZone({
           <h3 id={titleId} className="font-medium">
             {title}
           </h3>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <BlastRadiusChip tone={unlocked ? "failed" : "warning"} label={`${count} destructive ${count === 1 ? "action" : "actions"}`} />
-          </div>
+          <p className="mt-1 text-xs text-muted-foreground">{count} destructive {count === 1 ? "action" : "actions"}</p>
           <div aria-live="polite" className="mt-1">
             <ConsequenceSentence state={unlocked ? "failed" : nudged ? "warning" : "passed"}>
               {(unlocked ? unlockedText : nudged ? nudgeText : lockedText).replace("{count}", String(count)).replace("{seconds}", String(remaining))}
@@ -253,7 +251,7 @@ export function DangerZoneAction({
         <p className="text-sm font-medium">{title}</p>
         <div id={descriptionId} className="mt-1 space-y-1">
           <ConsequenceSentence state={locked ? "warning" : "failed"}>{consequence}</ConsequenceSentence>
-          {locked && <BlastRadiusChip tone="warning" label="Locked until the zone is unlocked" />}
+          {locked && <p className="text-xs text-muted-foreground">Locked until the zone is unlocked</p>}
         </div>
       </div>
       <button

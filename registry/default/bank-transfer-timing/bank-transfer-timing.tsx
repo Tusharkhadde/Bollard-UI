@@ -6,7 +6,7 @@ import * as React from "react"
 import { CalendarClock, Clock, Info, Loader2, TriangleAlert, Zap } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { amountToWords } from "@/registry/default/amount-in-words/words"
 import { checkTransfer, istParts, RAIL_RULES, RAILS, UPI_LIMITS, type NewPayeeRule, type Rail, type TransferIssue, type TransferInput, type UpiCategory } from "./transfer"
 
@@ -215,12 +215,6 @@ export function BankTransferTiming({
   return (
     <div data-slot="bank-transfer-timing" data-ui-state={uiState} data-state={blocked ? "blocked" : issues.length ? "info" : "ok"} className={cn("w-full max-w-md space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
       <div data-slot="bank-transfer-timing-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the payee" />
-          <BlastRadiusChip tone="neutral" label="Money · the transfer" />
-          <BlastRadiusChip tone="warning" label="Env · the bank rail" />
-          <BlastRadiusChip tone="warning" label="Time · when the money lands" />
-        </div>
         <ConsequenceSentence state="warning">The payee may not have the money when you expect.</ConsequenceSentence>
       </div>
       <div>

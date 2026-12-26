@@ -6,7 +6,7 @@ import * as React from "react"
 import NumberFlow from "@number-flow/react"
 import { ArrowDownRight, ArrowUpRight, Check, LoaderCircle, Lock, RefreshCw } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { compareQuotes, formatHold, quoteDeadline, type Quote, type QuoteChange, type QuoteDirection } from "./quote"
 
 export { compareQuotes, formatHold, quoteDeadline } from "./quote"
@@ -208,12 +208,6 @@ export function QuoteLock({
       {...props}
     >
       <div data-slot="quote-lock-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · you and the counterparty" />
-          <BlastRadiusChip tone="neutral" label="Money · the locked price" />
-          <BlastRadiusChip tone="warning" label="Env · this quote" />
-          <BlastRadiusChip tone="warning" label="Time · until the hold ends" />
-        </div>
         <ConsequenceSentence state="warning">The price can move when the hold ends.</ConsequenceSentence>
       </div>
       <div className="min-w-0">

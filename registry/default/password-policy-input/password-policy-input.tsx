@@ -120,7 +120,7 @@ const FIELD_OF: Record<FindingId, keyof PasswordPolicy> = {
 const inputClass =
   "h-9 w-full min-w-0 rounded-md border bg-transparent px-3 text-base shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30"
 const fixClass =
-  "inline-flex h-7 shrink-0 items-center rounded-md border px-2 text-[11px] font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  "inline-flex h-8 shrink-0 items-center rounded-md border px-2.5 text-xs font-medium outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
 const DEFAULT_SAMPLES = ["Password1!", "Summer2026!", "mango rickshaw monsoon tea", "correct-horse-battery-staple"]
 
 export interface PasswordPolicyInputProps extends Omit<React.ComponentProps<"div">, "defaultValue" | "onChange"> {
@@ -387,14 +387,14 @@ export function PasswordPolicyInput({
             {(["requireUppercase", "requireLowercase", "requireDigit", "requireSymbol"] as const).map((field, i) => (
               <label
                 key={field}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-background px-2.5 text-xs has-checked:border-red-500/45 has-checked:bg-red-500/[0.06] has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border bg-background px-2.5 text-xs has-checked:border-red-500/45 has-checked:bg-red-500/[0.06] has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
               >
                 <input
                   type="checkbox"
                   checked={policy[field]}
                   onChange={(e) => update({ [field]: e.target.checked })}
                   aria-describedby={described("requireUppercase")}
-                  className="size-3.5 accent-foreground outline-none"
+                  className="size-4 accent-foreground outline-none"
                 />
                 {[t.upper, t.lower, t.digit, t.symbol][i]}
               </label>

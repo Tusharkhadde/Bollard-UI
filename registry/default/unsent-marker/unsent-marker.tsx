@@ -6,7 +6,7 @@ import * as React from "react"
 import { CircleAlert, LoaderCircle, PenLine, SendHorizontal } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Text that was typed but never sent, with when it was last typed. */
 export interface UnsentDraft {
@@ -172,12 +172,6 @@ export function UnsentMarker({
         <PenLine aria-hidden className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
         <span className="shrink-0 font-medium text-amber-800 dark:text-amber-300">{notSentLabel}:</span>
         <span className="min-w-0 truncate text-muted-foreground">{text}</span>
-        <span data-slot="unsent-marker-radius" className="flex basis-full flex-wrap gap-1">
-          <BlastRadiusChip label="People · not delivered" />
-          <BlastRadiusChip tone="neutral" label="Money · none" />
-          <BlastRadiusChip tone="neutral" label="Env · this device" />
-          <BlastRadiusChip label="Time · still unsent" />
-        </span>
       </div>
     )
   }
@@ -225,12 +219,6 @@ export function UnsentMarker({
         </span>
         <span className="text-muted-foreground">{hint}</span>
       </p>
-      <div data-slot="unsent-marker-radius" className="flex flex-wrap justify-end gap-1">
-        <BlastRadiusChip tone={recipient ? "warning" : "neutral"} label={`People · ${recipient ?? "only you"}`} />
-        <BlastRadiusChip tone="neutral" label="Money · not sent" />
-        <BlastRadiusChip tone="neutral" label="Env · this device" />
-        <BlastRadiusChip label={`Time · ${when || "just typed"}`} />
-      </div>
       {phase === "failed" ? <ConsequenceSentence state="failed">{failedText}</ConsequenceSentence> : <ConsequenceSentence>{notSentLabel}. {hint}</ConsequenceSentence>}
       {phase === "failed" && (
         <p role="alert" className="text-right text-xs text-destructive">

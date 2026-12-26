@@ -6,10 +6,7 @@ import * as React from "react"
 import { EyeOff, Undo2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -162,21 +159,6 @@ export function HiddenFieldGuard({
     const uiState = mapFieldState({ warning: showWarning || cleared.length > 0, passed: !showWarning && cleared.length === 0 })
 return (
     <div data-ui-state={uiState} data-slot="hidden-field-guard" data-state={showWarning ? "warning" : hidden ? "hidden" : "shown"} className={cn("grid gap-2", className)} {...props}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       <style>{`@keyframes cui-hidden-field-guard-in{from{opacity:0;transform:translateY(-4px)}}`}</style>
       <fieldset ref={sectionRef} hidden={hidden} disabled={hidden && hiddenValues === "discarded"} className="m-0 min-w-0 border-0 p-0">
         {children}

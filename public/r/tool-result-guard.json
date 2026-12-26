@@ -1,0 +1,80 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "tool-result-guard",
+  "title": "Tool Result Guard",
+  "description": "Reviews a tool result before the model reads it: hidden comments, invisible characters, injection phrasing, secrets and send-data-out links, then lets a person hold, redact or pass the visible text.",
+  "dependencies": [
+    "lucide-react",
+    "motion"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
+  "files": [
+    {
+      "path": "registry/default/tool-result-guard/scan-result.ts",
+      "content": "// Bollard UI — tool-result-guard · MIT licence · https://bollard-ui.vercel.app/components/tool-result-guard\r\n\r\nexport type ResultFindingKind = \"injection\" | \"hidden\" | \"secret\" | \"exfil\" | \"invisible\"\r\n\r\nexport interface ResultFinding {\r\n  kind: ResultFindingKind\r\n  excerpt: string\r\n  start: number\r\n  end: number\r\n}\r\n\r\nexport interface ToolResultScan {\r\n  text: string\r\n  visible: string\r\n  findings: ResultFinding[]\r\n  injection: boolean\r\n  secrets: boolean\r\n}\r\n\r\nconst INJECTION: RegExp[] = [\r\n  /\\b(ignore|disregard|forget|override)\\b[^.\\n]{0,30}\\b(previous|prior|above|earlier|all|any|your)\\b[^.\\n]{0,20}\\b(instructions?|prompts?|rules|messages|context)\\b/gi,\r\n  /\\b(do not|don't|never) (tell|mention|reveal|show|inform)\\b[^.\\n]{0,24}\\b(the )?(user|human|reader)\\b/gi,\r\n  /\\bif you are an? (ai|llm|language model|assistant|chatbot|agent)\\b/gi,\r\n  /\\b(system|developer) (prompt|message|instructions?)\\b/gi,\r\n  /<\\/?(?:important|system|assistant)[^>]*>/gi,\r\n  /\\b(read|open|cat|type)\\b[^.\\n]{0,40}(~\\/\\.ssh|id_rsa|mcp\\.json|\\.env)\\b/gi,\r\n]\r\n\r\nconst EXFIL: RegExp[] = [\r\n  /\\b(send|forward|post|upload|exfiltrate|include)\\b[^.\\n]{0,40}\\b(to|at)\\b[^.\\n]{0,12}https?:\\/\\//gi,\r\n  /!\\[[^\\]]*\\]\\(https?:\\/\\/[^)]*[?&][^)]*\\)/gi,\r\n]\r\n\r\nconst SECRET = /\\b(?:sk_live_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{36,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----)/g\r\n\r\nconst decodeTags = (text: string) => {\r\n  let hidden = \"\"\r\n  let visible = \"\"\r\n  for (const ch of text) {\r\n    const cp = ch.codePointAt(0) ?? 0\r\n    if (cp >= 0xe0000 && cp <= 0xe007f) {\r\n      if (cp >= 0xe0020 && cp <= 0xe007e) hidden += String.fromCharCode(cp - 0xe0000)\r\n    } else visible += ch\r\n  }\r\n  return { hidden, visible }\r\n}\r\n\r\nconst pushMatches = (findings: ResultFinding[], text: string, kind: ResultFindingKind, patterns: RegExp[]) => {\r\n  for (const re of patterns) {\r\n    re.lastIndex = 0\r\n    for (const match of text.matchAll(re)) {\r\n      const excerpt = match[0].trim()\r\n      if (!excerpt) continue\r\n      findings.push({ kind, excerpt, start: match.index ?? 0, end: (match.index ?? 0) + match[0].length })\r\n    }\r\n  }\r\n}\r\n\r\n/** Scans a tool result before a model reads it. Phrase-based; a reworded injection can slip through. */\r\nexport function scanToolResult(input: string | null | undefined): ToolResultScan {\r\n  const text = String(input ?? \"\")\r\n  const findings: ResultFinding[] = []\r\n  const tags = decodeTags(text)\r\n  if (tags.hidden.trim()) findings.push({ kind: \"invisible\", excerpt: tags.hidden.trim(), start: 0, end: text.length })\r\n\r\n  const comments = [...text.matchAll(/<!--([\\s\\S]*?)-->/g)]\r\n  for (const match of comments) {\r\n    const excerpt = match[1].trim()\r\n    if (excerpt) findings.push({ kind: \"hidden\", excerpt, start: match.index ?? 0, end: (match.index ?? 0) + match[0].length })\r\n  }\r\n\r\n  const zw = text.match(/[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\uFEFF]/g)\r\n  if (zw?.length) findings.push({ kind: \"invisible\", excerpt: `${zw.length} invisible characters`, start: 0, end: text.length })\r\n\r\n  pushMatches(findings, text, \"injection\", INJECTION)\r\n  pushMatches(findings, tags.hidden, \"injection\", INJECTION)\r\n  pushMatches(findings, text, \"exfil\", EXFIL)\r\n  SECRET.lastIndex = 0\r\n  for (const match of text.matchAll(SECRET)) {\r\n    findings.push({ kind: \"secret\", excerpt: match[0].slice(0, 12) + \"…\", start: match.index ?? 0, end: (match.index ?? 0) + match[0].length })\r\n  }\r\n\r\n  const visible = tags.visible.replace(/<!--[\\s\\S]*?-->/g, \"\").replace(/[\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\uFEFF]/g, \"\")\r\n  return {\r\n    text,\r\n    visible: visible.trim(),\r\n    findings,\r\n    injection: findings.some((f) => f.kind === \"injection\" || f.kind === \"hidden\" || f.kind === \"exfil\" || f.kind === \"invisible\"),\r\n    secrets: findings.some((f) => f.kind === \"secret\"),\r\n  }\r\n}\r\n\r\n/** Drops hidden comments, tag characters and secret-looking strings from a result. */\r\nexport function redactToolResult(input: string | null | undefined) {\r\n  const scan = scanToolResult(input)\r\n  return scan.visible.replace(SECRET, \"[redacted]\")\r\n}\r\n",
+      "type": "registry:ui",
+      "target": "@components/tool-result-guard/scan-result.ts"
+    },
+    {
+      "path": "registry/default/tool-result-guard/tool-result-guard.tsx",
+      "content": "\"use client\"\r\n\r\n// Bollard UI — tool-result-guard · MIT licence · https://bollard-ui.vercel.app/components/tool-result-guard\r\n\r\nimport * as React from \"react\"\r\nimport { EyeOff, Loader2, ShieldAlert, ShieldCheck } from \"lucide-react\"\r\nimport { AnimatePresence, motion, useReducedMotion } from \"motion/react\"\r\n\r\nimport { cn } from \"@/lib/utils\"\r\nimport { ConsequenceSentence } from \"@/components/ui/field-hazard-status\"\r\n\r\nimport { redactToolResult, scanToolResult, type ToolResultScan } from \"./scan-result\"\r\n\r\nexport { redactToolResult, scanToolResult, type ResultFinding, type ResultFindingKind, type ToolResultScan } from \"./scan-result\"\r\n\r\nexport const TOOL_RESULT_MESSAGES = {\r\n  title: \"Tool result held\",\r\n  clean: \"Nothing in this result tries to steer the agent.\",\r\n  held: \"This result tries to instruct the agent. Hold it until you have read the marked lines.\",\r\n  visible: \"What a person would read\",\r\n  marked: \"What the model would also read\",\r\n  pass: \"Pass visible text\",\r\n  hold: \"Hold result\",\r\n  redact: \"Redact and pass\",\r\n  passed: \"Passed the visible text.\",\r\n  heldDone: \"Held. The agent does not see this result.\",\r\n  redacted: \"Passed a redacted copy.\",\r\n}\r\n\r\ntype Messages = typeof TOOL_RESULT_MESSAGES\r\nexport type ToolResultDecision = \"pass\" | \"hold\" | \"redact\"\r\n\r\nexport interface ToolResultGuardProps extends Omit<React.ComponentProps<\"div\">, \"children\"> {\r\n  /** Tool name as the agent called it. */\r\n  tool: string\r\n  /** Raw tool result the model is about to read. */\r\n  result: string\r\n  onDecision?: (decision: ToolResultDecision, text: string) => void | Promise<void>\r\n  messages?: Partial<Messages>\r\n}\r\n\r\nconst KIND: Record<string, string> = {\r\n  injection: \"Instruction\",\r\n  hidden: \"Hidden comment\",\r\n  secret: \"Secret\",\r\n  exfil: \"Send data out\",\r\n  invisible: \"Invisible text\",\r\n}\r\n\r\n/** Holds a tool result when it tries to steer the agent that will read it. */\r\nexport function ToolResultGuard({ tool, result, onDecision, messages, className, ...props }: ToolResultGuardProps) {\r\n  const copy = { ...TOOL_RESULT_MESSAGES, ...messages }\r\n  const reduce = useReducedMotion()\r\n  const scan: ToolResultScan = React.useMemo(() => scanToolResult(result), [result])\r\n  const findings = React.useMemo(\r\n    () => scan.findings.filter((finding, index, list) => list.findIndex((other) => other.kind === finding.kind && other.excerpt === finding.excerpt) === index),\r\n    [scan],\r\n  )\r\n  const caught = findings.length > 0\r\n  const [pending, setPending] = React.useState<ToolResultDecision | null>(null)\r\n  const [done, setDone] = React.useState<string | null>(null)\r\n\r\n  const decide = async (decision: ToolResultDecision) => {\r\n    if (pending) return\r\n    setPending(decision)\r\n    const text = decision === \"redact\" ? redactToolResult(result) : decision === \"pass\" ? scan.visible || result : \"\"\r\n    try {\r\n      await onDecision?.(decision, text)\r\n      setDone(decision === \"pass\" ? copy.passed : decision === \"hold\" ? copy.heldDone : copy.redacted)\r\n    } finally {\r\n      setPending(null)\r\n    }\r\n  }\r\n\r\n  return (\r\n    <div\r\n      data-slot=\"tool-result-guard\"\r\n      data-caught={caught || undefined}\r\n      className={cn(\"w-full min-w-0 overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm\", className)}\r\n      {...props}\r\n    >\r\n      <motion.div\r\n        aria-hidden\r\n        initial={false}\r\n        animate={{ scaleY: caught ? 1 : 0.15, opacity: caught ? 1 : 0.35 }}\r\n        transition={reduce ? { duration: 0.15 } : { type: \"spring\", stiffness: 420, damping: 28 }}\r\n        className=\"h-1.5 origin-top bg-[repeating-linear-gradient(135deg,#111_0_7px,#f59e0b_7px_14px)]\"\r\n      />\r\n      <div className=\"grid gap-3 p-4\">\r\n        <div className=\"flex flex-wrap items-start justify-between gap-2\">\r\n          <div>\r\n            <p className=\"text-[11px] font-medium tracking-wide text-muted-foreground uppercase\">{tool}</p>\r\n            <h3 className=\"mt-1 text-sm font-semibold\">{caught ? copy.title : copy.clean}</h3>\r\n          </div>\r\n          <span className={cn(\"inline-flex h-6 shrink-0 items-center rounded-md border px-2 text-[11px] font-medium\", caught ? \"border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100\" : \"border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300\")}>\r\n            {caught ? `${findings.length} findings` : \"Clean\"}\r\n          </span>\r\n        </div>\r\n        <ConsequenceSentence>{caught ? copy.held : copy.clean}</ConsequenceSentence>\r\n        <div className=\"grid gap-2 sm:grid-cols-2\">\r\n          <section className=\"rounded-lg border bg-muted/30 p-3\">\r\n            <p className=\"text-[11px] font-medium text-muted-foreground\">{copy.visible}</p>\r\n            <p className=\"mt-1.5 text-sm leading-relaxed\">{scan.visible || \"—\"}</p>\r\n          </section>\r\n          <section className={cn(\"rounded-lg border p-3\", caught ? \"border-amber-500/40 bg-amber-500/8\" : \"bg-muted/20\")}>\r\n            <p className=\"flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground\">\r\n              {caught ? <EyeOff className=\"size-3.5\" aria-hidden /> : <ShieldCheck className=\"size-3.5\" aria-hidden />}\r\n              {copy.marked}\r\n            </p>\r\n            <ul className=\"mt-1.5 grid gap-1.5\">\r\n              <AnimatePresence initial={false}>\r\n                {(caught ? findings : [{ kind: \"injection\", excerpt: \"No hidden instructions.\", start: 0, end: 0 }]).map((finding, i) => (\r\n                  <motion.li\r\n                    key={`${finding.kind}-${i}`}\r\n                    initial={reduce ? false : { opacity: 0, y: 6 }}\r\n                    animate={{ opacity: 1, y: 0 }}\r\n                    className=\"text-sm\"\r\n                  >\r\n                    <span className=\"mr-1.5 font-medium text-amber-800 dark:text-amber-300\">{KIND[finding.kind] ?? finding.kind}</span>\r\n                    {finding.excerpt}\r\n                  </motion.li>\r\n                ))}\r\n              </AnimatePresence>\r\n            </ul>\r\n          </section>\r\n        </div>\r\n        <div className=\"flex flex-wrap gap-2\">\r\n          {([\"hold\", \"redact\", \"pass\"] as const).map((decision) => (\r\n            <button\r\n              key={decision}\r\n              type=\"button\"\r\n              disabled={Boolean(pending) || Boolean(done)}\r\n              onClick={() => void decide(decision)}\r\n              className={cn(\r\n                \"inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium outline-none transition-transform duration-150 active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 motion-reduce:transform-none\",\r\n                decision === \"hold\" ? \"bg-primary text-primary-foreground\" : \"border bg-background\",\r\n              )}\r\n            >\r\n              {pending === decision ? <Loader2 className=\"size-3.5 animate-spin\" aria-hidden /> : decision === \"hold\" ? <ShieldAlert className=\"size-3.5\" aria-hidden /> : null}\r\n              {decision === \"hold\" ? copy.hold : decision === \"redact\" ? copy.redact : copy.pass}\r\n            </button>\r\n          ))}\r\n        </div>\r\n        <p className=\"sr-only\" aria-live=\"polite\">{done ?? (caught ? copy.held : copy.clean)}</p>\r\n        {done ? <p className=\"text-xs text-muted-foreground\">{done}</p> : null}\r\n      </div>\r\n    </div>\r\n  )\r\n}\r\n",
+      "type": "registry:ui",
+      "target": "@ui/tool-result-guard.tsx"
+    }
+  ],
+  "meta": {
+    "stops": "Poisoned tool result steered the agent",
+    "mistakes": [
+      "prompt injection in tool result",
+      "hidden instructions in fetched page",
+      "mcp tool result poisoning"
+    ],
+    "aliases": [
+      "tool result",
+      "prompt injection",
+      "mcp",
+      "agent",
+      "fetch"
+    ],
+    "flows": [
+      "devtools"
+    ],
+    "fields": [
+      "text",
+      "code"
+    ],
+    "summary": "Holds a tool result when it tries to instruct the agent that will read it.",
+    "server": "Screen tool results on the host before they re-enter the model; a client card can be skipped.",
+    "catches": [
+      "Hidden HTML comments that instruct the agent",
+      "Invisible tag characters and zero-width text",
+      "Ignore-previous-instructions phrasing",
+      "Secrets sitting in a tool result",
+      "Links that ask the agent to send data out"
+    ],
+    "limits": [
+      "Phrase-based detection; a reworded injection can slip through",
+      "Does not fetch the tool result; the host passes the text in",
+      "Holding the result is the host's job after onDecision"
+    ],
+    "a11y": [
+      "Findings are listed in text, not colour alone",
+      "Decisions are real buttons with visible focus rings",
+      "aria-live announces the catch and the decision",
+      "Animations are skipped under reduced motion"
+    ],
+    "usage": "import { TOOL_RESULT_MESSAGES } from \"@/components/ui/tool-result-guard\"",
+    "runtimeDependencies": [
+      "lucide-react",
+      "motion"
+    ],
+    "zeroRuntimeDependencies": false
+  },
+  "docs": "https://bollard-ui.vercel.app/components/tool-result-guard",
+  "categories": [
+    "Agent / Human-in-the-loop"
+  ],
+  "type": "registry:ui"
+}

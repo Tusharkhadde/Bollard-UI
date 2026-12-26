@@ -6,7 +6,7 @@ import * as React from "react"
 import { AtSign, Link2, Rows3, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { findFold, moveSentenceToStart, SURFACES, tightenOpening, URL_PATTERN, type FoldRule, type SurfaceId } from "./truncation"
 
 export { findFold, SURFACES, type FoldRule, type SurfaceId } from "./truncation"
@@ -152,12 +152,6 @@ export function TruncationPreview({
   return (
     <div data-slot="truncation-preview" data-ui-state={uiState} data-state={keyWhere.length || linkWhere.length ? "hidden" : "ok"} className={cn("grid w-full max-w-sm gap-3", className)} {...props}>
       <div data-slot="truncation-preview-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the reader" />
-          <BlastRadiusChip tone="neutral" label="Money · no charge" />
-          <BlastRadiusChip tone="warning" label="Env · the cut-off text" />
-          <BlastRadiusChip tone="warning" label="Time · what they see first" />
-        </div>
         <ConsequenceSentence state="warning">The rest of the text is hidden on that surface.</ConsequenceSentence>
       </div>
       <div className="grid gap-1.5">

@@ -6,7 +6,7 @@ import * as React from "react"
 import { History, LoaderCircle, RefreshCw, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -157,12 +157,6 @@ export function StaleDataNotice({
             <History aria-hidden className={cn("size-4 shrink-0", tone.icon)} />
             <div className="min-w-0 flex-1">
               <p className="font-medium">{message.replace("{age}", formatAge(age))}</p>
-              <div data-slot="stale-data-notice-radius" className="mt-1.5 flex flex-wrap gap-1.5">
-                <BlastRadiusChip tone="neutral" label="People · you, on this page" />
-                <BlastRadiusChip label="Money · totals may have moved" />
-                <BlastRadiusChip tone="neutral" label="Env · this tab" />
-                <BlastRadiusChip label={`Time · ${formatAge(age)} old`} />
-              </div>
               <ConsequenceSentence className="mt-1" state={failed ? "failed" : "warning"}>{consequence}</ConsequenceSentence>
               {failed && (
                 <span role="alert" className="block text-xs font-medium text-red-700 dark:text-red-300">

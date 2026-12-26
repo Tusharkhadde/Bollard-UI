@@ -6,7 +6,7 @@ import * as React from "react"
 import { EyeOff, ScreenShare } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -249,12 +249,6 @@ export function PresentingBar({
           <span className="font-medium">{presenting ? presentingText.replace("{count}", count) : suggestText}</span>{" "}
           <span className={tone.muted}>{presenting ? hintText : suggestHint}</span>
         </p>
-        <div data-slot="presenting-bar-radius" className="mt-1.5 flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone={presenting ? "passed" : "warning"} label={`People · viewers · ${count}`} />
-          <BlastRadiusChip tone="neutral" label="Money · amounts stay hidden" />
-          <BlastRadiusChip tone={presenting ? "passed" : "warning"} label={presenting ? "Env · presenting" : "Env · screen share"} />
-          <BlastRadiusChip tone="neutral" label="Time · while the share lasts" />
-        </div>
         <ConsequenceSentence state={presenting ? "passed" : "warning"}>{presenting ? hintText : suggestHint}</ConsequenceSentence>
       </div>
       <div className="ml-auto flex gap-2">

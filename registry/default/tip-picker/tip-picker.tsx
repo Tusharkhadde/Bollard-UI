@@ -6,7 +6,7 @@ import * as React from "react"
 import NumberFlow from "@number-flow/react"
 import { HandCoins, TriangleAlert } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState, fieldFixClass } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type TipBase = "pre-tax" | "post-tax"
 export type TipMode = "percent" | "amount"
@@ -197,12 +197,6 @@ export function TipPicker({
   return (
     <fieldset data-slot="tip-picker" data-ui-state={uiState} className={cn("w-full min-w-0 max-w-sm space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
       <div data-slot="tip-picker-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the server" />
-          <BlastRadiusChip tone="neutral" label="Money · the tip on this bill" />
-          <BlastRadiusChip tone="warning" label="Env · this check" />
-          <BlastRadiusChip tone="warning" label="Time · this payment" />
-        </div>
         <ConsequenceSentence state="warning">The tip is extra money on top of the bill.</ConsequenceSentence>
       </div>
       <legend className="sr-only">{legend}</legend>

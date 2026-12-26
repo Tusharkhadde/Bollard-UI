@@ -6,7 +6,7 @@ import * as React from "react"
 import { CircleAlert, LoaderCircle, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, FieldNotice, IrreversibilityMeter, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { FieldNotice, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** How many leading characters of `typed` match `phrase` exactly. */
 export function matchedLength(typed: string, phrase: string) {
@@ -143,11 +143,9 @@ export function TypeToConfirm({
             <h2 id={`${id}-title`} className="text-base font-semibold">
               {title}
             </h2>
-            <div id={`${id}-description`} className="space-y-2 text-sm text-muted-foreground">
-              <ConsequenceSentence state="failed">{description}</ConsequenceSentence>
-              <BlastRadiusChip tone="failed" label={phrase} />
-              <IrreversibilityMeter value={1} label="Can't be undone" />
-            </div>
+            <p id={`${id}-description`} className="text-sm text-muted-foreground">
+              {description}
+            </p>
           </div>
         </div>
 
@@ -172,7 +170,7 @@ export function TypeToConfirm({
             aria-invalid={mismatch || undefined}
             aria-describedby={`${id}-hint`}
             onChange={(event) => setTyped(event.target.value)}
-            className="mt-2 h-9 w-full rounded-md border bg-transparent px-3 font-mono text-sm shadow-xs outline-none transition-[color,box-shadow,border-color] duration-150 hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/45 disabled:opacity-50 aria-invalid:border-destructive dark:bg-input/30 motion-reduce:transition-none"
+            className="mt-2 h-10 w-full rounded-md border bg-transparent px-3 font-mono text-sm shadow-xs outline-none transition-[color,box-shadow,border-color] duration-150 hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/45 disabled:opacity-50 aria-invalid:border-destructive dark:bg-input/30 motion-reduce:transition-none"
           />
           <div id={`${id}-hint`} aria-live="polite" className="mt-1.5 min-h-4">
             {mismatch && (

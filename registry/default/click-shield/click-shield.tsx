@@ -5,7 +5,7 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const REASON_LABEL: Record<ShieldReason, string> = {
   appeared: "Just appeared under the pointer",
@@ -33,6 +33,17 @@ const MOVE_TOLERANCE = 2
 const USER_FOCUS_WINDOW = 400
 
 const NAV_KEYS = new Set(["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"])
+
+const SHIELD_KEYFRAMES = `
+@keyframes bollard-shield-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes bollard-shield-nudge { 0%, 100% { transform: translate3d(0, 0, 0); } 25% { transform: translate3d(-2px, 0, 0); } 60% { transform: translate3d(2px, 0, 0); } }
+@keyframes bollard-shield-pill { from { opacity: 0; transform: translate3d(-50%, 3px, 0); } to { opacity: 1; transform: translate3d(-50%, 0, 0); } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-shield-bar] { animation-name: bollard-shield-drain; animation-timing-function: linear; animation-fill-mode: forwards; }
+  [data-shield-nudge] { animation: bollard-shield-nudge 200ms ease-out both; }
+  [data-shield-pill] { animation: bollard-shield-pill 160ms cubic-bezier(.16,1,.3,1) both; }
+}
+`
 
 /**
  * Ignores pointer clicks on `ref` for `duration` ms after it appears, moves
@@ -72,7 +83,6 @@ export function useClickShield(
     if (!enabled || !el) return
     raise("appeared")
 
-    // Positions are polled per frame: nothing else reports a shift caused by content elsewhere on the page.
     let scrolledAt = -Infinity
     let last = el.getBoundingClientRect()
     let frame = requestAnimationFrame(function tick() {
@@ -122,7 +132,6 @@ export function useClickShield(
       if (enabled && !byUser) raise("focused")
     },
     onKeyDownCapture: (event: React.KeyboardEvent) => {
-      // A held Enter clicks on every auto-repeat; only a fresh press may activate.
       if (enabled && event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault()
     },
     onClickCapture: (event: React.MouseEvent) => {
@@ -148,31 +157,68 @@ export interface ClickShieldProps extends ClickShieldOptions, React.ComponentPro
 /**
  * Wrap a button (or a group of them) so a click meant for something else can't
  * land on it: when a banner loads above it, a popup opens under the cursor or
- * its label flips from "Save" to "Delete", clicks are ignored for ~500ms while
- * it fades back in. See `useClickShield` for how keyboard users are treated.
+ * its label flips from "Save" to "Delete", clicks are ignored for ~500ms with a
+ * zero-shift ghost overlay and draining amber hairline. See `useClickShield` for
+ * how keyboard users are treated.
  */
-export function ClickShield({ duration, enabled, onBlockedClick, className, children, ref: forwarded, ...props }: ClickShieldProps) {
+export function ClickShield({ duration = 500, enabled, onBlockedClick, className, children, ref: forwarded, ...props }: ClickShieldProps) {
   const ref = React.useRef<HTMLSpanElement>(null)
+  const [nudge, setNudge] = React.useState(0)
   React.useImperativeHandle(forwarded, () => ref.current as HTMLSpanElement)
-  const { shielded, reason, handlers } = useClickShield(ref, { duration, enabled, onBlockedClick })
+
+  const handleBlocked = React.useCallback(
+    (r: ShieldReason) => {
+      setNudge((n) => n + 1)
+      onBlockedClick?.(r)
+    },
+    [onBlockedClick],
+  )
+
+  const { shielded, reason, handlers } = useClickShield(ref, { duration, enabled, onBlockedClick: handleBlocked })
 
   return (
     <span
       ref={ref}
+      key={nudge || undefined}
       data-slot="click-shield"
       data-ui-state={mapFieldState({ warning: shielded, passed: enabled !== false && !shielded })}
       data-shielded={shielded || undefined}
       data-reason={reason ?? undefined}
+      data-shield-nudge={nudge > 0 ? "" : undefined}
       className={cn(
-        "inline-flex [&>*]:transition-[opacity,filter] [&>*]:duration-300",
-        shielded && "[&>*]:opacity-60 [&>*]:saturate-50 [&>*]:duration-0",
+        "relative inline-flex [&>*:not([data-shield-chrome])]:transition-[opacity,filter] [&>*:not([data-shield-chrome])]:duration-200 motion-reduce:[&>*:not([data-shield-chrome])]:transition-none",
+        shielded && "[&>*:not([data-shield-chrome])]:opacity-65 [&>*:not([data-shield-chrome])]:saturate-50 [&>*:not([data-shield-chrome])]:duration-0",
         className,
       )}
       {...props}
       {...handlers}
     >
+      <style href="bollard-click-shield" precedence="default">{SHIELD_KEYFRAMES}</style>
       {children}
-      {shielded && reason && <BlastRadiusChip tone="warning" label={REASON_LABEL[reason]} />}
+      {shielded && reason && (
+        <>
+          <span
+            aria-hidden
+            data-shield-chrome=""
+            className="pointer-events-none absolute inset-x-1 bottom-0 z-10 h-[2px] overflow-hidden rounded-full bg-amber-500/20"
+          >
+            <span
+              key={reason}
+              data-shield-bar=""
+              style={{ animationDuration: `${duration}ms` }}
+              className="block h-full w-full origin-left bg-amber-500 dark:bg-amber-400"
+            />
+          </span>
+          <span
+            aria-hidden
+            data-shield-chrome=""
+            data-shield-pill=""
+            className="pointer-events-none absolute -top-8 left-1/2 z-20 -translate-x-1/2 rounded-full border border-amber-500/35 bg-popover/95 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-amber-800 shadow-[0_2px_8px_rgb(0_0_0/0.12)] backdrop-blur-xs dark:border-amber-400/35 dark:text-amber-300"
+          >
+            {REASON_LABEL[reason]}
+          </span>
+        </>
+      )}
     </span>
   )
 }

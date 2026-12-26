@@ -1,0 +1,30 @@
+{
+  "title": "Vendor Bank Change",
+  "summary": "Holds a vendor remittance change until someone calls the number already on file.",
+  "description": "Compares a requested bank-account change with the vendor on file, flags a new account, a mismatched callback number or a different sender, and keeps payments on hold until a person verifies it.",
+  "catches": [
+    "A new account number or bank for an existing vendor",
+    "A callback number that is not the one already on file",
+    "A request from a different email than the vendor record",
+    "A change with no trusted phone on file"
+  ],
+  "limits": [
+    "Does not call the vendor; the host must place the callback",
+    "A matching email domain is not proof the request is honest",
+    "Server must keep payments frozen until the change is approved"
+  ],
+  "a11y": [
+    "Old and new accounts are labelled in text",
+    "Reasons are a list, not colour alone",
+    "aria-live announces the hold",
+    "Animations are skipped under reduced motion"
+  ],
+  "server": "Freeze payouts to the vendor until a person verifies the change on a known number and a second approver signs off.",
+  "dependencies": ["lucide-react", "motion"],
+  "registryDependencies": ["https://bollard-ui.vercel.app/r/field-hazard-status.json"],
+  "stops": "Vendor payment redirected to a fake account",
+  "mistakes": ["vendor bank details changed", "invoice remittance swap", "business email compromise payment"],
+  "aliases": ["bec", "accounts payable", "vendor", "iban", "ach", "remittance"],
+  "flows": ["checkout"],
+  "fields": ["amount", "text"]
+}

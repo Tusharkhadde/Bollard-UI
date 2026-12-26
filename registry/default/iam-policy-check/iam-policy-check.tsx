@@ -6,7 +6,7 @@ import * as React from "react"
 import { Ban, Info, KeyRound, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceBoard, FieldNotice, IrreversibilityMeter, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceBoard, FieldNotice, IrreversibilityMeter, fieldControlClass, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkPolicy, readPolicy, type IamIssue } from "@/registry/default/iam-policy-check/iam-policy"
 
 export { checkPolicy, parsePolicy, readPolicy, statementsOf, type IamContext, type IamIssue, type IamIssueKind, type Policy, type PolicyStatement, type Readback } from "@/registry/default/iam-policy-check/iam-policy"
@@ -58,7 +58,7 @@ export type IamPolicyCheckMessages = typeof IAM_POLICY_CHECK_MESSAGES
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key: string) => String(values[key] ?? match))
 const fixClass = (error: boolean) =>
-  cn(fieldFixClass, "h-auto min-h-7 max-w-full text-left [overflow-wrap:anywhere]", error && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")
+  cn(fieldFixClass, "h-auto min-h-8 max-w-full text-left [overflow-wrap:anywhere]", error && "border-red-500/40 text-red-800 hover:bg-red-500/10 dark:text-red-200")
 /** How far each finding lets a leaked credential reach, 0–1. */
 const RADIUS: Partial<Record<IamIssue["kind"], number>> = {
   admin: 1, "public-write": 1, "public-principal": 0.95, "principal-wildcard": 0.9, "oidc-no-sub": 0.9, "action-wildcard": 0.85,
@@ -192,7 +192,7 @@ export function IamPolicyCheck({ value, defaultValue = "", onValueChange, accoun
         {settled}
       </span>
       <div id={`${inputId}-status`} className="mt-1.5 flex min-h-6 flex-wrap items-center justify-between gap-2 text-xs empty:hidden">
-        {summary && <BlastRadiusChip tone={errors ? "failed" : counted.length ? "warning" : "passed"} label={summary} />}
+        {summary && <p className={cn("font-medium", errors ? "text-red-700 dark:text-red-400" : counted.length ? "text-amber-800 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400")}>{summary}</p>}
         {fixable.length > 1 && (
           <button type="button" onClick={fixAll} className={fixClass(false)}>
             <WandSparkles aria-hidden className="size-3.5" />
@@ -251,12 +251,12 @@ export function IamPolicyCheck({ value, defaultValue = "", onValueChange, accoun
                     {row.allow ? <KeyRound aria-hidden className={cn("size-3.5", risky && "text-red-600 dark:text-red-400")} /> : <Ban aria-hidden className="size-3.5" />}
                     {row.sid ?? fill(t.statement, { n: row.statement + 1 })}
                   </span>
-                  <span aria-hidden className="flex min-w-0 flex-wrap items-center gap-1">
-                    <BlastRadiusChip tone={tone(row.who)} label={row.who} />
+                  <span aria-hidden className="flex min-w-0 flex-wrap items-center gap-1 font-mono text-[11px]">
+                    <span className={cn(tone(row.who) === "failed" && "text-red-700 dark:text-red-400", tone(row.who) === "warning" && "text-amber-800 dark:text-amber-300")}>{row.who}</span>
                     <span className="text-muted-foreground">→</span>
-                    <BlastRadiusChip tone={tone(row.what)} label={row.what} />
+                    <span className={cn(tone(row.what) === "failed" && "text-red-700 dark:text-red-400", tone(row.what) === "warning" && "text-amber-800 dark:text-amber-300")}>{row.what}</span>
                     <span className="text-muted-foreground">→</span>
-                    <BlastRadiusChip tone={tone(row.on)} label={row.on} />
+                    <span className={cn(tone(row.on) === "failed" && "text-red-700 dark:text-red-400", tone(row.on) === "warning" && "text-amber-800 dark:text-amber-300")}>{row.on}</span>
                   </span>
                   <span className={cn("min-w-0 [overflow-wrap:anywhere]", risky && "text-red-700 dark:text-red-400")}>
                     {capital(row.who)} <strong className="font-semibold">{row.allow ? t.can : t.cannot}</strong> {row.what} {t.on} {row.on}

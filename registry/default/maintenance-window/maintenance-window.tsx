@@ -6,7 +6,7 @@ import * as React from "react"
 import { CalendarClock, CircleCheck, Hourglass, Lock } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 type When = Date | string | number
 export type MaintenancePhase = "scheduled" | "soon" | "active" | "over"
@@ -150,12 +150,6 @@ export function MaintenanceWindow({
                 <p className="font-medium tabular-nums">
                   {fill(phase === "active" ? activeText : phase === "soon" ? soonText : phase === "over" ? overText : scheduledText, values)}
                 </p>
-                <div data-slot="maintenance-window-radius" className="mt-1.5 flex flex-wrap gap-1.5">
-                  <BlastRadiusChip tone="neutral" label="People · everyone in this form" />
-                  <BlastRadiusChip tone={hasUnsavedChanges && phase === "active" ? "failed" : "neutral"} label={hasUnsavedChanges ? "Money · unsaved changes stay in this tab" : "Money · nothing unsaved"} />
-                  <BlastRadiusChip tone={phase === "active" ? "warning" : "neutral"} label={`Env · ${phase}`} />
-                  <BlastRadiusChip tone={warning ? "warning" : "neutral"} label={`Time · ${values.countdown || values.window}`} />
-                </div>
                 {warning && <ConsequenceSentence className="mt-1" state={phase === "active" ? "failed" : "warning"}>{fill(phase === "active" ? activeText : soonText, values)}</ConsequenceSentence>}
               </div>
               {phase === "over" && (

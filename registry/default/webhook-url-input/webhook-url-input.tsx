@@ -6,10 +6,7 @@ import * as React from "react"
 import { CircleX, Info, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -201,21 +198,6 @@ export function WebhookUrlInput({
     const uiState = mapFieldState({ failed: worst === "danger", warning: worst === "warning" || !!diff, passed: !!text.trim() && settled === text && notes.length === 0 })
 return (
     <div data-ui-state={uiState} data-slot="webhook-url-input" className={cn("grid w-full max-w-md gap-1.5", className)}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       <div className="flex items-center justify-between gap-2">
         <label htmlFor={inputId} className="w-fit text-sm font-medium">{label}</label>
         <span

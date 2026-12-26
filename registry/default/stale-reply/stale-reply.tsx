@@ -6,7 +6,7 @@ import * as React from "react"
 import { ChevronDown, CircleCheck, History, Quote, Reply, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface ThreadMessage {
   id: string
@@ -143,12 +143,6 @@ export function StaleReply({
       {...props}
     >
       <div data-slot="stale-reply-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the thread" />
-          <BlastRadiusChip tone="neutral" label="Money · no charge" />
-          <BlastRadiusChip tone="warning" label="Env · this reply" />
-          <BlastRadiusChip tone="warning" label="Time · how old the message is" />
-        </div>
         <ConsequenceSentence state="warning">Newer messages may have already answered this.</ConsequenceSentence>
       </div>
       <div className="flex min-h-11 items-center gap-3 px-3 py-1.5">

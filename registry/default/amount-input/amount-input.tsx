@@ -560,20 +560,25 @@ export function AmountInput({
           >
             {readback && amount !== null && Number.isFinite(amount) && (
               <>
-                <NumberFlow
-                  aria-hidden
-                  value={amount}
-                  locales={locale}
-                  format={{ style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: amount % 1 ? info.fraction : 0, maximumFractionDigits: info.fraction }}
-                  className={cn(
-                    "mr-1 font-medium tabular-nums transition-colors duration-200",
-                    warning
-                      ? "text-amber-700 dark:text-amber-300"
-                      : fixedFlash
-                        ? "text-emerald-700 dark:text-emerald-300"
-                        : "text-foreground",
-                  )}
-                />
+                <span className="mr-1 inline-flex overflow-hidden align-bottom">
+                  <NumberFlow
+                    aria-hidden
+                    value={amount}
+                    locales={locale}
+                    transformTiming={{ duration: 260, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }}
+                    spinTiming={{ duration: 280, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }}
+                    opacityTiming={{ duration: 150, easing: "ease-out" }}
+                    format={{ style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: amount % 1 ? info.fraction : 0, maximumFractionDigits: info.fraction }}
+                    className={cn(
+                      "font-medium tabular-nums transition-colors duration-200",
+                      warning
+                        ? "text-amber-700 dark:text-amber-300"
+                        : fixedFlash
+                          ? "text-emerald-700 dark:text-emerald-300"
+                          : "text-foreground",
+                    )}
+                  />
+                </span>
                 <span aria-hidden className="mr-1">·</span>
               </>
             )}

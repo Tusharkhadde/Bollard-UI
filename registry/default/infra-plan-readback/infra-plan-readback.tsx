@@ -6,7 +6,7 @@ import * as React from "react"
 import { Database, Loader2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, FieldHazardStatus, FieldNotice, IrreversibilityMeter } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { FieldHazardStatus, FieldNotice, IrreversibilityMeter } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { isProductionName, readPlan, type PlanAction, type PlanChange } from "./plan"
 
 export { actionOf, isProductionName, readPlan, STATEFUL_TYPES, type PlanAction, type PlanChange, type PlanReadback } from "./plan"
@@ -145,8 +145,9 @@ export function InfraPlanReadback({ plan, workspace, production, statefulTypes, 
   const address = (c: PlanChange) => <code className="min-w-0 font-mono text-xs [overflow-wrap:anywhere]">{c.address}</code>
 
   return (
-    <div data-slot="infra-plan-readback" data-state={pending ? "pending" : ready ? "ready" : "locked"} className={cn("w-full max-w-lg overflow-hidden rounded-xl border bg-background text-sm", className)} {...props}>
-      <div className={cn("flex flex-wrap items-center gap-2 border-b px-4 py-3", prod && "bg-[repeating-linear-gradient(135deg,rgb(239_68_68/0.10)_0_8px,transparent_8px_16px)]")}>
+    <div data-slot="infra-plan-readback" data-state={pending ? "pending" : ready ? "ready" : "locked"} className={cn("relative w-full max-w-lg overflow-hidden rounded-xl border bg-background text-sm", prod && "border-red-500/40", className)} {...props}>
+      {prod && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-red-600 dark:bg-red-400" />}
+      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <h3 id={`${id}-title`} className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{workspace ? fill(t.title, values) : t.noWorkspace}</h3>
         {prod && <span className="rounded-md bg-red-700 px-1.5 py-0.5 text-xs font-semibold tracking-wide text-white uppercase dark:bg-red-500 dark:text-red-950">{t.prod}</span>}
       </div>
@@ -157,12 +158,10 @@ export function InfraPlanReadback({ plan, workspace, production, statefulTypes, 
         {mismatch && <FieldNotice state="warning">{fill(t.envMismatch, values)}</FieldNotice>}
         {losses.length > 0 && (
           <FieldHazardStatus state={statefulLosses.length || prod ? "failed" : "warning"} title={losses.length === 1 ? t.lossTitleOne : fill(t.lossTitle, values)}>
-            <div className="mt-1.5 grid gap-2">
-              <div className="flex flex-wrap gap-1">
-                {prod && <BlastRadiusChip tone="failed" label={t.prod} />}
-                {statefulLosses.length > 0 && <BlastRadiusChip tone="failed" label={fill(t.dataChip, values)} />}
-                {early > 0 && <BlastRadiusChip tone="warning" label={fill(t.destroyFirstChip, values)} />}
-              </div>
+            <div className="mt-1.5 grid gap-1.5 text-xs">
+              {prod && <p className="font-medium text-red-700 dark:text-red-400">{t.prod}</p>}
+              {statefulLosses.length > 0 && <p className="text-red-700 dark:text-red-400">{fill(t.dataChip, values)}</p>}
+              {early > 0 && <p className="text-amber-800 dark:text-amber-300">{fill(t.destroyFirstChip, values)}</p>}
               <IrreversibilityMeter value={loss} label={t.recoverability} />
             </div>
           </FieldHazardStatus>
@@ -192,12 +191,12 @@ export function InfraPlanReadback({ plan, workspace, production, statefulTypes, 
                     <span className={cn("text-xs font-medium", ACTION_TONE[c.action])}>{t.actions[c.action]}</span>
                     {address(c)}
                     {c.stateful && (
-                      <span className="inline-flex items-center gap-1">
-                        <Database aria-hidden className="size-3 text-red-600 dark:text-red-400" />
-                        <BlastRadiusChip tone="failed" label={t.stateful} />
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-red-700 dark:text-red-400">
+                        <Database aria-hidden className="size-3" />
+                        {t.stateful}
                       </span>
                     )}
-                    {c.deposed && <BlastRadiusChip tone="neutral" label={t.deposed} />}
+                    {c.deposed && <span className="text-xs text-muted-foreground">{t.deposed}</span>}
                   </div>
                   {c.forcedBy.map((f) => (
                     <p key={f.path} className="text-xs break-words">
@@ -210,7 +209,7 @@ export function InfraPlanReadback({ plan, workspace, production, statefulTypes, 
                   {c.action === "replace" && c.stateful && <p className="text-xs text-muted-foreground">{c.order === "create-first" ? t.createFirst : t.destroyFirst}</p>}
                   {c.notes.map((n) => <FieldNotice key={n} state="warning">{n}</FieldNotice>)}
                   {c.stateful && (
-                    <label className="flex items-start gap-2 pt-1 text-xs">
+                    <label className="flex min-h-8 items-start gap-2 pt-1 text-xs">
                       <input type="checkbox" data-ack checked={acked.has(keyOf(c))} onChange={(e) => toggle(keyOf(c), e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-red-600" />
                       <span className="min-w-0 [overflow-wrap:anywhere]">{fill(t.ack, { address: c.address })}</span>
                     </label>

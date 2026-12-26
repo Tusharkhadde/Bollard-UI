@@ -6,7 +6,7 @@ import * as React from "react"
 import { Clock3, LockKeyhole, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Someone else looking at the record. Feed it from any transport (WebSocket, Liveblocks, Supabase, polling). */
 export interface Collaborator {
@@ -246,15 +246,11 @@ export function PresenceLock({
         <label htmlFor={htmlFor} className="text-sm leading-none font-medium">{label}</label>
         {active.length > 0 && <PresenceAvatars people={active} max={3} />}
       </div>
-      <div data-slot="presence-lock-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone={locked ? "warning" : "neutral"} label={`People · ${active.length ? names(active) : "only you"}`} />
-          <BlastRadiusChip tone="neutral" label="Money · this field, not a charge" />
-          <BlastRadiusChip tone={locked ? "warning" : "passed"} label={locked ? "Env · locked while they type" : "Env · this field"} />
-          <BlastRadiusChip tone="neutral" label={idleWhen ? `Time · idle ${idleWhen}` : "Time · live"} />
+      {locked && (
+        <div data-slot="presence-lock-radius" className="grid gap-1.5">
+          <ConsequenceSentence state={confirming ? "failed" : "warning"}>{fill(active.length > 1 ? editingManyText : editingText, others)}</ConsequenceSentence>
         </div>
-        {locked && <ConsequenceSentence state={confirming ? "failed" : "warning"}>{fill(active.length > 1 ? editingManyText : editingText, others)}</ConsequenceSentence>}
-      </div>
+      )}
       <div
         ref={fieldRef}
         inert={locked}

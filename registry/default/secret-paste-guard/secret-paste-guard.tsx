@@ -6,7 +6,7 @@ import * as React from "react"
 import { KeyRound } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface SecretMatch {
   /** Human name, e.g. "Stripe live secret key". */
@@ -158,18 +158,14 @@ export function SecretPasteGuard({
       {...props}
     >
       <div data-slot="secret-paste-guard-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · whoever can read this field" />
-          <BlastRadiusChip tone="neutral" label="Money · the secret itself" />
-          <BlastRadiusChip tone="warning" label="Env · this paste" />
-          <BlastRadiusChip tone="warning" label="Time · once it leaves the clipboard" />
-        </div>
         <ConsequenceSentence state="warning">Pasting a secret puts it where this field stores it.</ConsequenceSentence>
       </div>
       {children}
       <div aria-live="polite">
+        <style>{`@keyframes bollard-notice-enter{from{opacity:0;transform:translate3d(0,4px,0)}to{opacity:1;transform:none}}@keyframes bollard-stripe-rise{from{transform:scaleX(0)}to{transform:scaleX(1)}}@media (prefers-reduced-motion:reduce){[data-slot=secret-paste-guard] *{animation:none!important}}`}</style>
         {matches.length > 0 && (
-          <div className="mt-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm dark:border-amber-800 dark:bg-amber-950/40">
+          <div className="relative mt-1.5 overflow-hidden rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 pt-3.5 text-sm shadow-[0_8px_24px_-16px_rgb(245_158_11/0.55)] motion-safe:animate-[bollard-notice-enter_200ms_cubic-bezier(0.16,1,0.3,1)_both] dark:border-amber-800 dark:bg-amber-950/40">
+            <span aria-hidden className="absolute inset-x-0 top-0 h-1 origin-left bg-[repeating-linear-gradient(135deg,#111_0_6px,#f59e0b_6px_12px)] motion-safe:animate-[bollard-stripe-rise_280ms_cubic-bezier(0.16,1,0.3,1)_both]" />
             <div className="flex items-start gap-2">
               <KeyRound className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
               <div className="min-w-0 flex-1 space-y-1.5">

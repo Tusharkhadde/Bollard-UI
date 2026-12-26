@@ -6,7 +6,7 @@ import * as React from "react"
 import { CircleAlert, TriangleAlert, Undo2, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface Recipient {
   email: string
@@ -214,12 +214,6 @@ export function RecipientCheck({
   return (
     <div data-slot="recipient-check" data-ui-state={uiState} className={cn("w-full max-w-lg", className)} {...props}>
       <div data-slot="recipient-check-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · the people in the To line" />
-          <BlastRadiusChip tone="neutral" label="Money · what you are sending them" />
-          <BlastRadiusChip tone="warning" label="Env · this message" />
-          <BlastRadiusChip tone="warning" label="Time · on send" />
-        </div>
         <ConsequenceSentence state="warning">Check who actually receives this.</ConsequenceSentence>
       </div>
       <div

@@ -6,7 +6,7 @@ import * as React from "react"
 import { ArrowRight, Gauge, OctagonAlert, TrendingUp } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, fieldFixClass, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 const DAY = 86_400_000
 
@@ -192,12 +192,6 @@ export function QuotaForecast({
         <span className="text-muted-foreground tabular-nums">
           <span className="font-medium text-foreground">{number(used)}</span> of {number(limit)}
         </span>
-      </div>
-      <div data-slot="quota-forecast-radius" className="flex flex-wrap gap-1.5">
-        <BlastRadiusChip tone="neutral" label="People · this workspace" />
-        <BlastRadiusChip tone={tone === "danger" ? "failed" : tone === "warning" ? "warning" : "neutral"} label={`Money · ${number(used)} of ${number(limit)} ${label}`} />
-        <BlastRadiusChip tone="neutral" label="Env · this quota" />
-        <BlastRadiusChip tone={forecast?.status === "runs-out" || forecast?.status === "out" ? "warning" : "neutral"} label={`Time · resets ${values.reset}`} />
       </div>
       {message && <ConsequenceSentence state={tone === "danger" ? "failed" : tone === "warning" ? "warning" : "passed"}>{message}</ConsequenceSentence>}
 

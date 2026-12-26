@@ -7,7 +7,6 @@ import { Plus, Trash2, TriangleAlert, Users } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import {
-  BlastRadiusChip,
   FieldNotice,
   fieldControlClass,
   fieldFixClass,
@@ -216,18 +215,29 @@ export function NomineeCheck({ value, defaultValue, onValueChange, holding = "de
       data-slot="nominee-check"
       data-state={issues.length ? "warning" : "ok"}
       data-ui-state={uiState}
-      className={cn("w-full max-w-md space-y-3 rounded-xl border bg-card p-4 text-sm text-card-foreground", className)} {...props}>
+      className={cn("w-full max-w-lg space-y-4 rounded-xl border bg-card p-4 text-sm text-card-foreground sm:p-5", className)} {...props}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={`${id}-heading`} className="flex items-center gap-1.5 font-medium"><Users aria-hidden className="size-4" />{t.heading}</h3>
         {rules.modes.length > 1 && (
           <div role="group" aria-label={t.heading} className="inline-flex rounded-md border p-0.5 text-xs">
             {rules.modes.map((m) => (
-              <button key={m} type="button" aria-pressed={mode === m} onClick={() => commit({ mode: m, nominees: list })} className="h-7 rounded-sm px-2.5 font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-accent">
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => commit({ mode: m, nominees: list })} className="h-8 rounded-sm px-2.5 font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-accent">
                 {t.modes[m]}
               </button>
             ))}
           </div>
         )}
+      </div>
+
+      <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+        <p className="text-xs text-muted-foreground">{t.readbackTitle}</p>
+        <p className="mt-1 break-words text-base font-medium tracking-tight">
+          {!story.rows.length ? t.readbackEmpty
+            : story.mode === "successive" || story.rows.length === 1
+              ? story.rows.map((r, i) => (i === 0 ? fill(t.readbackFirst, { name: r.name }) : fill(t.readbackNext, { prev: story.rows[i - 1].name, name: r.name }))).join(" ")
+              : story.equal ? fill(t.readbackEqual, { share: story.rows[0].share ?? 0, name: story.rows[0].name })
+                : story.rows.map((r) => fill(t.readbackShare, { name: r.name, share: r.share ?? "?" })).join(" · ")}
+        </p>
       </div>
 
       <ol className="space-y-2">
@@ -269,7 +279,7 @@ export function NomineeCheck({ value, defaultValue, onValueChange, holding = "de
                   </div>
                 )}
               </div>
-              <button type="button" onClick={() => remove(n.id)} aria-label={fill(t.remove, { name: rowLabel })} className="mt-1 grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              <button type="button" onClick={() => remove(n.id)} aria-label={fill(t.remove, { name: rowLabel })} className="mt-1 grid size-8 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
                 <Trash2 aria-hidden className="size-4" />
               </button>
             </li>
@@ -302,7 +312,7 @@ export function NomineeCheck({ value, defaultValue, onValueChange, holding = "de
           </div>
           <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
             {fill(t.slots, { count: Math.min(list.length, rules.max), max: rules.max })}
-            {list.length > rules.max && <BlastRadiusChip label={fill(t.ignored, { count: list.length - rules.max })} tone="failed" />}
+            {list.length > rules.max && <span className="font-medium text-red-700 dark:text-red-400">{fill(t.ignored, { count: list.length - rules.max })}</span>}
           </span>
         </div>
       )}
@@ -311,7 +321,7 @@ export function NomineeCheck({ value, defaultValue, onValueChange, holding = "de
         <figure data-estate="" className="grid gap-1.5">
           <figcaption className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
             <span>{t.estate}</span>
-            {gap !== 0 && <BlastRadiusChip label={fill(gap > 0 ? t.unassigned : t.overflow, { left: Math.abs(gap) })} tone={gap > 0 ? "warning" : "failed"} className="tabular-nums" />}
+            {gap !== 0 && <span className={cn("tabular-nums", gap > 0 ? "text-amber-800 dark:text-amber-300" : "text-red-700 dark:text-red-400")}>{fill(gap > 0 ? t.unassigned : t.overflow, { left: Math.abs(gap) })}</span>}
           </figcaption>
           <div className="flex h-3 overflow-hidden rounded-full bg-muted">
             {counted.map((n, i) => {
@@ -339,17 +349,6 @@ export function NomineeCheck({ value, defaultValue, onValueChange, holding = "de
           </ul>
         </figure>
       )}
-
-      <div className="rounded-lg bg-muted/40 p-3">
-        <p className="text-xs text-muted-foreground">{t.readbackTitle}</p>
-        <p className="mt-1 break-words">
-          {!story.rows.length ? t.readbackEmpty
-            : story.mode === "successive" || story.rows.length === 1
-              ? story.rows.map((r, i) => (i === 0 ? fill(t.readbackFirst, { name: r.name }) : fill(t.readbackNext, { prev: story.rows[i - 1].name, name: r.name }))).join(" ")
-              : story.equal ? fill(t.readbackEqual, { share: story.rows[0].share ?? 0, name: story.rows[0].name })
-                : story.rows.map((r) => fill(t.readbackShare, { name: r.name, share: r.share ?? "?" })).join(" · ")}
-        </p>
-      </div>
 
       {issues.length > 0 ? (
         <ul id={`${id}-issues`} className="grid gap-1">

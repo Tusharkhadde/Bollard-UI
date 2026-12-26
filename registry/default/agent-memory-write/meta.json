@@ -1,0 +1,30 @@
+{
+  "title": "Agent Memory Write",
+  "summary": "Holds an agent memory write when it stores a secret, a standing payment, or a new goal.",
+  "description": "Shows the line an agent wants to remember and flags secrets, standing payment instructions, hidden orders and a shift away from the original job before the line is kept.",
+  "catches": [
+    "A secret or API key stored as memory",
+    "A standing instruction to pay a new account",
+    "Text that tells the agent not to tell the user",
+    "A memory that changes the original goal"
+  ],
+  "limits": [
+    "Does not store memory; the host keeps or drops the line",
+    "Phrase-based detection can miss a reworded instruction",
+    "A kept memory still needs server-side policy"
+  ],
+  "a11y": [
+    "The memory line is shown in full",
+    "Reasons are listed in text",
+    "Don't remember is the primary action when risk is high",
+    "Animations are skipped under reduced motion"
+  ],
+  "server": "Persist memory only after the recorded human decision; never store secrets in agent memory.",
+  "dependencies": ["lucide-react", "motion"],
+  "registryDependencies": ["https://bollard-ui.vercel.app/r/field-hazard-status.json"],
+  "stops": "Agent remembered a secret or a new payee",
+  "mistakes": ["ai agent saved a secret", "agent memory poisoning", "standing payment instruction"],
+  "aliases": ["memory", "agent", "long term memory", "remember"],
+  "flows": ["devtools"],
+  "fields": ["text", "secret"]
+}

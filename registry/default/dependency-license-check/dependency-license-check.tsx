@@ -6,10 +6,7 @@ import * as React from "react"
 import { CircleCheck, Loader2, Package, Pin, Scale, ShieldAlert, Trash2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -165,21 +162,6 @@ export function DependencyLicenseCheck({ value, defaultValue = [], onValueChange
     const uiState = mapFieldState({ pending: (Array.isArray(pending) ? pending.length > 0 : typeof pending === "number" ? pending > 0 : !!pending), failed: false, warning: (Array.isArray(open) ? open.length > 0 : typeof open === "number" ? open > 0 : !!open), passed: false })
 return (
     <div ref={rootRef} tabIndex={-1} data-ui-state={uiState} data-slot="dependency-license-check" data-state={blocked ? "blocked" : toReview ? "review" : "ok"} className={cn("w-full max-w-md space-y-3 text-sm outline-none", className)} {...props}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="font-medium">{t.heading}</h3>
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

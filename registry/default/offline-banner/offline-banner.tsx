@@ -6,7 +6,7 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, LoaderCircle, RotateCcw, WifiOff } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -190,14 +190,6 @@ export function OfflineBanner({
             <Icon aria-hidden className={cn("mr-2 inline size-4 align-[-3px]", tone.icon, phase === "syncing" && "animate-spin")} />
             {message}
           </p>
-          {visible && (
-            <div data-slot="offline-banner-radius" className="flex basis-full flex-wrap justify-center gap-1.5">
-              <BlastRadiusChip tone="neutral" label="People · you" />
-              <BlastRadiusChip tone={queued > 0 ? "warning" : "neutral"} label={queued > 0 ? "Money · unsynced changes stay on this device" : "Money · nothing waiting"} />
-              <BlastRadiusChip tone={phase === "failed" ? "failed" : phase === "offline" ? "warning" : "neutral"} label={`Env · ${phase}`} />
-              <BlastRadiusChip tone={queued > 0 ? "warning" : "passed"} label={`Time · ${count} waiting`} />
-            </div>
-          )}
           {phase === "failed" && onRetry && (
             <button type="button" onClick={onRetry} className={cn(action, tone.solid)}>
               <RotateCcw aria-hidden className="size-4" />

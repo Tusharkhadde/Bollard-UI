@@ -6,7 +6,7 @@ import * as React from "react"
 import { ArrowDown, ArrowDownWideNarrow, ArrowUp, ArrowUpDown, EyeOff, Pin } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type SortDirection = "asc" | "desc"
 export interface SortState {
@@ -197,7 +197,7 @@ export function SortIndicator({
   }
   const words = (n: number) => (n === 1 ? rowWords[0] : rowWords[1])
   const values = { label: column?.label ?? "", direction: column && sort ? directionWords(column, sort.direction) : "" }
-  const action = "inline-flex h-6 items-center rounded-md px-2 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  const action = "inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
   const note = "flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
 
   return (
@@ -212,7 +212,7 @@ export function SortIndicator({
               {fill(sortedText.split("{label}").slice(1).join(column.label), values)}
             </>
           ) : (
-            <BlastRadiusChip tone="neutral" label={unsortedText} />
+            <span className="text-muted-foreground">{unsortedText}</span>
           )}
         </p>
         {column && sort && (

@@ -10,7 +10,7 @@ const catalog = registry.items.filter((item) => fs.existsSync(path.resolve("comp
 const categories = [...new Set(catalog.map((item) => item.categories?.[0] ?? "More"))]
 const FLOWS_COUNT = 9
 
-const CANONICAL_TOTAL_COMPONENTS = 341
+const CANONICAL_TOTAL_COMPONENTS = 348
 const CANONICAL_TOTAL_CATEGORIES = 11
 const CANONICAL_TOTAL_FLOWS = 9
 

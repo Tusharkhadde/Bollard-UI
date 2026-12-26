@@ -57,7 +57,7 @@ export const USE_CASES: readonly UseCase[] = [
     packLabel: "Install the agent-safety pack",
     components: [
       { name: "agent-action-approve", title: "Agent Action Approve", reason: "Presents an agent action for explicit human approval." },
-      { name: "ai-paste-guard", title: "AI Paste Guard", reason: "Warns before sensitive or accidental content is pasted into an AI tool." },
+      { name: "tool-result-guard", title: "Tool Result Guard", reason: "Holds a tool result that tries to instruct the agent." },
       { name: "undo-toast", title: "Undo Toast", reason: "Makes reversible automation easy to correct immediately." },
     ],
     checks: ["Expose what the agent will do and where.", "Require a person to approve consequential actions.", "Offer undo when the action can be safely reversed."],

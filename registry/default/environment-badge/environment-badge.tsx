@@ -6,7 +6,7 @@ import * as React from "react"
 import { Code, FlaskConical, ShieldAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, IrreversibilityMeter, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export type Environment = "production" | "staging" | "development"
 
@@ -188,7 +188,7 @@ export function EnvironmentBadge({
         data-slot="environment-badge"
         data-ui-state={uiState}
         data-env={environment}
-        className={cn("inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold tracking-wide", tone, className)}
+        className={cn("inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold tracking-wide", tone, className)}
         {...(props as React.ComponentProps<"span">)}
       >
         <Icon aria-hidden className="size-3.5" />
@@ -221,25 +221,21 @@ export function EnvironmentBadge({
       data-ui-state={uiState}
       data-env={environment}
       className={cn(
-        "flex min-h-11 w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-4 py-1.5 text-center text-sm transition-[background-color,color,border-color] duration-200 motion-reduce:transition-none",
+        "relative flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm transition-[background-color,color,border-color] duration-200 motion-reduce:transition-none",
         tone,
         className,
       )}
       {...props}
     >
+      <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-current opacity-80" />
       <Icon aria-hidden className="size-4 shrink-0" />
-      <span className="font-semibold tracking-wider uppercase">{label}</span>
-      <span aria-hidden className="hidden opacity-70 sm:inline">
-        ·
+      <span aria-hidden className="font-semibold tracking-wide">{short}</span>
+      {name}
+      <span className="min-w-0 flex-1">
+        {message ?? (known ? defaultMessages[environment] : unknownMessage)}
+        {detail ? <span className="ml-2 font-mono text-xs opacity-80">{detail}</span> : null}
       </span>
-      <span>{message ?? (known ? defaultMessages[environment] : unknownMessage)}</span>
-      {detail && <span className="hidden font-mono text-xs opacity-80 sm:inline">{detail}</span>}
-      <div data-slot="environment-badge-radius" className="flex basis-full flex-wrap justify-center gap-1.5">
-        <BlastRadiusChip tone="neutral" label="People · everyone in this app" />
-        <BlastRadiusChip tone={environment === "production" ? "failed" : "neutral"} label={environment === "production" ? "Money · live charges" : "Money · not live billing"} />
-        <BlastRadiusChip tone={!known || environment === "production" ? "failed" : environment === "staging" ? "warning" : "passed"} label={`Env · ${label}`} />
-        <BlastRadiusChip tone="neutral" label="Time · this session" />
-      </div>
+      <span className="hidden text-xs font-medium opacity-80 sm:inline">{label}</span>
     </div>
   )
 }
@@ -314,16 +310,7 @@ export function useEnvironmentGuard({
           {title.includes("{env}") && <span className={accent}>{envName}</span>}
           {after}
         </h2>
-        <div data-slot="environment-guard-radius" className="grid gap-2">
-          <div className="flex flex-wrap gap-1.5">
-            <BlastRadiusChip tone={environment === "production" ? "failed" : "warning"} label="People · real customers" />
-            <BlastRadiusChip tone={environment === "production" ? "failed" : "neutral"} label={environment === "production" ? "Money · live charges" : "Money · not live billing"} />
-            <BlastRadiusChip tone={environment === "production" ? "failed" : "warning"} label={`Env · ${envName}`} />
-            <BlastRadiusChip label="Time · right away" />
-          </div>
-          <ConsequenceSentence state={environment === "production" ? "failed" : "warning"}>{description}</ConsequenceSentence>
-          <IrreversibilityMeter value={environment === "production" ? 0.9 : 0.45} label={`Hard to undo in ${envName}`} />
-        </div>
+        <p className="text-sm text-muted-foreground">{description}</p>
         <div className="flex justify-end gap-2">
           <button
             type="button"

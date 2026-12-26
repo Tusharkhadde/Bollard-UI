@@ -6,7 +6,7 @@ import * as React from "react"
 import { ChevronDown, TriangleAlert, UserPen } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, IrreversibilityMeter, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, IrreversibilityMeter, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { diffWords, type DiffPart } from "@/registry/default/text-diff/text-diff"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
@@ -229,19 +229,15 @@ export function ConflictBanner({
           </div>
         )}
       </div>
-      <div data-slot="conflict-banner-radius" className="grid gap-2 px-3 pb-2">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone={confirming ? "failed" : identical ? "passed" : "warning"} label={`People · you and ${editor}`} />
-          <BlastRadiusChip tone="neutral" label="Money · their words, not a charge" />
-          <BlastRadiusChip tone="neutral" label="Env · this record" />
-          <BlastRadiusChip tone="neutral" label={`Time · ${values.when || "just edited"}`} />
+      {(!identical || confirming) && (
+        <div data-slot="conflict-banner-radius" className="grid gap-2 px-3 pb-2">
+          {!identical && (
+            <RadiusDiff leftLabel="Only in yours" rightLabel={`Only in ${editor}'s`} left={`+${added} ${added === 1 ? "word" : "words"}`} right={`−${lost} ${lost === 1 ? "word" : "words"}`} />
+          )}
+          {confirming && <IrreversibilityMeter value={0.85} label={fill(confirmText, values)} />}
+          {!identical && <ConsequenceSentence state={confirming ? "failed" : "warning"}>{fill(confirming ? confirmText : message, values).replace(/\s+/g, " ")}</ConsequenceSentence>}
         </div>
-        {!identical && (
-          <RadiusDiff leftLabel="Only in yours" rightLabel={`Only in ${editor}'s`} left={`+${added} ${added === 1 ? "word" : "words"}`} right={`−${lost} ${lost === 1 ? "word" : "words"}`} />
-        )}
-        {confirming && <IrreversibilityMeter value={0.85} label={fill(confirmText, values)} />}
-        {!identical && <ConsequenceSentence state={confirming ? "failed" : "warning"}>{fill(confirming ? confirmText : message, values).replace(/\s+/g, " ")}</ConsequenceSentence>}
-      </div>
+      )}
 
       <div id={diffId} hidden={!open || identical} className="border-t border-inherit bg-background text-foreground">
         <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 pt-2 text-xs text-muted-foreground">

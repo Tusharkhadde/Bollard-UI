@@ -6,7 +6,7 @@ import * as React from "react"
 import { LoaderCircle, ShieldAlert, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Cockpit convention: red guards protect actions you can't take back, black guards ones you can. */
 const tones = {
@@ -149,7 +149,7 @@ export function GuardedSwitch({
       data-ui-state={mapFieldState({ pending, warning: open, failed: checked })}
       data-state={checked ? "on" : "off"}
       data-cover={open ? "open" : "closed"}
-      className={cn("w-full rounded-lg border bg-card p-3 text-card-foreground", disabled && "opacity-50", className)}
+      className={cn("w-full rounded-xl border bg-card px-4 py-3 text-card-foreground", disabled && "opacity-50", className)}
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           event.preventDefault()
@@ -165,8 +165,7 @@ export function GuardedSwitch({
           <p id={labelId} className="text-sm font-medium">
             {label}
           </p>
-          <BlastRadiusChip tone={checked ? "failed" : open ? "warning" : "neutral"} label={label} className="mt-1" />
-          <p className="text-xs text-muted-foreground first-letter:uppercase">{state(checked)}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground first-letter:uppercase">{state(checked)}</p>
         </div>
         <div
           className="relative p-1.5 [perspective:240px]"
@@ -185,13 +184,13 @@ export function GuardedSwitch({
             tabIndex={open ? 0 : -1}
             onClick={() => void flip()}
             className={cn(
-              "relative flex h-6 w-11 items-center rounded-full border-2 border-transparent transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              "relative flex h-7 w-12 items-center rounded-full border-2 border-transparent transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
               checked ? (tone === "red" ? "bg-red-600 dark:bg-red-500" : "bg-primary") : "bg-input dark:bg-input/80",
             )}
           >
             <span
               className={cn(
-                "grid size-5 place-items-center rounded-full bg-background shadow-sm transition-transform duration-200 ease-out motion-reduce:transition-none",
+                "grid size-6 place-items-center rounded-full bg-background shadow-sm transition-transform duration-200 ease-out motion-reduce:transition-none",
                 checked && "translate-x-5",
               )}
             >

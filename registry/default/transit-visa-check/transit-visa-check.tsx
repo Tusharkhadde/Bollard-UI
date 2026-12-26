@@ -6,7 +6,7 @@ import * as React from "react"
 import { CircleCheck, CircleHelp, CircleX, ExternalLink, Luggage, PlaneLanding, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { checkTransit, SCHENGEN, TRANSIT_RULES, type Layover, type TransitDocument, type TransitReason, type TransitRule } from "./transit-rules"
 
 export { checkTransit, SCHENGEN, TRANSIT_RULES, type Layover, type TransitCheck, type TransitDocument, type TransitReason, type TransitRule } from "./transit-rules"
@@ -173,17 +173,11 @@ export function TransitVisaCheck({
         <PlaneLanding aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         {t.heading}
       </h3>
-      <div data-slot="transit-visa-check-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · 1 traveller" />
-          <BlastRadiusChip tone={result.entering ? "warning" : "neutral"} label={result.entering ? "Money · you enter the country, not a free layover" : "Money · no fee on this screen"} />
-          <BlastRadiusChip tone="neutral" label={`Env · ${layover.airport ?? rule?.country ?? "airport not chosen"}`} />
-          <BlastRadiusChip tone={result.verdict === "visa" || result.verdict === "check" ? "warning" : "neutral"} label={`Time · ${layover.hours == null ? "layover unset" : `${layover.hours} h`}`} />
-        </div>
-        {result.verdict !== "unknown" && (
+      {result.verdict !== "unknown" && (
+        <div data-slot="transit-visa-check-radius" className="grid gap-1.5">
           <ConsequenceSentence state={result.verdict === "visa" ? "failed" : result.verdict === "clear" ? "passed" : "warning"}>{verdict}</ConsequenceSentence>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="grid min-w-0 gap-3 @sm:grid-cols-2">
         <div className="grid min-w-0 gap-1.5">

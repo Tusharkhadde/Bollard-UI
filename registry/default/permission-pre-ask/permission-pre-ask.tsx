@@ -6,7 +6,7 @@ import * as React from "react"
 import { ArrowUpLeft, Bell, Camera, CircleCheck, LoaderCircle, MapPin, Mic, ShieldAlert, Smartphone } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import {
   detectBrowser,
   PERMISSION_NOUNS,
@@ -146,12 +146,6 @@ export function PermissionPreAsk({
         {state === "later" && (
           <button type="button" onClick={ask} className={cn(btn, "h-7 px-2 hover:bg-accent")}>{allowLabel}</button>
         )}
-        <span data-slot="permission-pre-ask-radius" className="flex basis-full flex-wrap gap-1.5">
-          <BlastRadiusChip tone="neutral" label="People · you" />
-          <BlastRadiusChip tone="neutral" label="Money · no charge" />
-          <BlastRadiusChip tone={state === "granted" ? "passed" : "neutral"} label={`Env · this site · ${noun.toLowerCase()}`} />
-          <BlastRadiusChip tone={state === "later" ? "warning" : "passed"} label={state === "granted" ? "Time · already on" : "Time · stays off until you allow it"} />
-        </span>
       </div>
     )
   }
@@ -177,14 +171,7 @@ export function PermissionPreAsk({
       </span>
       <div className="grid min-w-0 flex-1 gap-1.5">
         <p className="font-medium">{blocked ? blockedTitle.replace("{noun}", noun).replace("{is}", is) : install ? "Add this site to your Home Screen first" : title}</p>
-        <div className="text-muted-foreground">{reason}</div>
         <div data-slot="permission-pre-ask-radius" className="grid gap-1.5">
-          <div className="flex flex-wrap gap-1.5">
-            <BlastRadiusChip tone="neutral" label="People · you" />
-            <BlastRadiusChip tone="neutral" label="Money · no charge" />
-            <BlastRadiusChip tone={blocked ? "failed" : "warning"} label={`Env · this browser · ${noun.toLowerCase()}`} />
-            <BlastRadiusChip label={state === "requesting" ? "Time · waiting on the prompt" : "Time · until you choose"} />
-          </div>
           <ConsequenceSentence state={blocked ? "failed" : "warning"}>{reason}</ConsequenceSentence>
         </div>
         {(blocked || install) && (

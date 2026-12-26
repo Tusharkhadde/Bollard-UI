@@ -6,7 +6,7 @@ import * as React from "react"
 import { CircleArrowUp, Clock, RefreshCw } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
 const bar = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 text-sm"
@@ -177,12 +177,6 @@ export function UpdateAvailable({
           <div className="min-w-0 flex-1" aria-live="polite">
             <p className="font-medium">{message}</p>
             {whatsNew && <p className="mt-0.5">{whatsNew}</p>}
-            <div data-slot="update-available-radius" className="mt-1.5 flex flex-wrap gap-1.5">
-              <BlastRadiusChip tone="neutral" label="People · you, on this page" />
-              <BlastRadiusChip tone={dirty ? "warning" : "passed"} label={dirty ? "Money · unsaved work would be lost" : "Money · saved work stays"} />
-              <BlastRadiusChip tone="neutral" label={`Env · ${currentVersion} → ${latest}`} />
-              <BlastRadiusChip tone="neutral" label="Time · about a second to reload" />
-            </div>
             <ConsequenceSentence className="mt-1" state={dirty && !armed ? "warning" : "passed"}>{armed ? armedText : dirty ? dirtyText : explainText}</ConsequenceSentence>
           </div>
         </div>

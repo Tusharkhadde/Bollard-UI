@@ -7,11 +7,6 @@ import { CircleAlert, CircleCheck, Cpu, Info, MemoryStick, TriangleAlert } from 
 
 import { cn } from "@/lib/utils"
 import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
-  RadiusDiff,
-  fieldControlClass,
   fieldFixClass,
   mapFieldState,
 } from "@/registry/default/field-hazard-status/field-hazard-status"
@@ -157,18 +152,37 @@ export function K8sResourceInput({ value, defaultValue = EMPTY, onValueChange, n
   }
 
   return (
-    <fieldset data-slot="k8s-resource-input" data-ui-state={uiState} className={cn("grid w-full max-w-md min-w-0 gap-3 text-sm", className)} {...props}>
-      <legend className="mb-1.5 font-medium">{t.legend}</legend>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+    <fieldset data-slot="k8s-resource-input" data-ui-state={uiState} className={cn("grid w-full max-w-md min-w-0 gap-3.5 text-sm", className)} {...props}>
+      <style href="bollard-k8s-resource-input" precedence="default">{`
+        @media (prefers-reduced-motion: no-preference) {
+          @keyframes bollard-k8s-in {
+            from { opacity: 0; transform: translateY(3px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+          .bollard-k8s-reveal {
+            animation: bollard-k8s-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          }
+        }
+      `}</style>
+      <legend className="mb-1.5 font-medium text-foreground">{t.legend}</legend>
+      <div className="grid grid-cols-1 gap-x-5 gap-y-3.5 sm:grid-cols-2">
         {FIELDS.map(([kind, side]) => {
           const key: FieldKey = `${kind}.${side}`
           const Icon = kind === "cpu" ? Cpu : MemoryStick
+          const read = readback(kind, side)
           return (
-            <div key={key} className="grid min-w-0 content-start gap-1.5">
-              <label htmlFor={`${id}-${key}`} className="flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Icon aria-hidden className="size-3.5" />
-                {t[key]}
-              </label>
+            <div key={key} className="grid min-w-0 content-start gap-1">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor={`${id}-${key}`} className="flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <Icon aria-hidden className="size-3.5 opacity-70" />
+                  {t[key]}
+                </label>
+                {read && (
+                  <span id={`${id}-${key}-read`} className="font-mono text-[11px] tabular-nums text-muted-foreground/80">
+                    → {read}
+                  </span>
+                )}
+              </div>
               <input
                 ref={(element) => {
                   inputs.current[key] = element
@@ -188,16 +202,10 @@ export function K8sResourceInput({ value, defaultValue = EMPTY, onValueChange, n
                 autoCapitalize="none"
                 autoCorrect="off"
                 aria-invalid={flagged.has(key) || undefined}
-                aria-describedby={`${id}-${key}-read`}
+                aria-describedby={read ? `${id}-${key}-read` : undefined}
                 data-state={flagged.has(key) ? "failed" : current[kind][side].trim() ? "passed" : undefined}
-                className={cn(fieldControlClass, "font-mono aria-invalid:border-destructive")}
+                className="h-9 w-full border-0 border-b border-border bg-transparent px-0 font-mono text-base tabular-nums text-foreground outline-none transition-colors duration-150 placeholder:text-muted-foreground/45 focus:border-foreground aria-invalid:border-destructive md:text-sm"
               />
-              <span id={`${id}-${key}-read`} className="min-h-4 text-xs text-muted-foreground">
-                {readback(kind, side)}
-              </span>
-              {current[kind][side].trim() && readback(kind, side) && readback(kind, side) !== current[kind][side].trim() && (
-                <RadiusDiff leftLabel="Typed" rightLabel="Scheduler reads" left={current[kind][side]} right={readback(kind, side)} />
-              )}
             </div>
           )
         })}
@@ -207,36 +215,84 @@ export function K8sResourceInput({ value, defaultValue = EMPTY, onValueChange, n
       </span>
       {pasted && <p className="text-xs text-muted-foreground">{t.pasted}</p>}
       {summary && (
-        <FieldNotice state={errors ? "failed" : issues.length ? "warning" : "passed"}>{summary}</FieldNotice>
+        <div
+          className={cn(
+            "bollard-k8s-reveal flex items-center gap-2 border-l-2 pl-2.5 text-xs",
+            errors ? "border-destructive/60 text-destructive" : issues.length ? "border-amber-500/60 text-amber-600 dark:text-amber-400" : "border-emerald-500/60 text-emerald-600 dark:text-emerald-400"
+          )}
+        >
+          <span
+            className={cn(
+              "h-1.5 w-1.5 shrink-0 rounded-full",
+              errors ? "bg-destructive" : issues.length ? "bg-amber-500" : "bg-emerald-500"
+            )}
+            aria-hidden
+          />
+          <span>{summary}</span>
+        </div>
       )}
       {issues.length > 0 && (
-        <ul ref={list} className="grid gap-1.5 text-xs">
-          {issues.map((issue, index) => (
-              <li key={`${issue.kind}-${issue.field}-${index}`}>
-                <FieldNotice
-                  state={issue.severity === "error" ? "failed" : "warning"}
-                  action={
-                    issue.fixes.length ? (
-                      <span className="flex flex-wrap gap-1">
-                        {issue.fixes.map((fix) => (
-                          <button key={`${fix.action}-${fix.label}`} type="button" data-fix="" onClick={(event) => applyFix(issue, fix.set, event.currentTarget)} className={fixClass(issue.severity === "error")}>
-                            {fix.action === "swap" ? t.swap : fill(fix.action === "use" ? t.use : t[fix.action], { value: fix.label })}
-                          </button>
-                        ))}
-                      </span>
-                    ) : undefined
-                  }
-                >
-                  {fill(t[issue.kind], { field: t[issue.field], ...issue.detail })}
-                </FieldNotice>
+        <ul ref={list} className="bollard-k8s-reveal grid gap-2 text-xs">
+          {issues.map((issue, index) => {
+            const isErr = issue.severity === "error"
+            return (
+              <li
+                key={`${issue.kind}-${issue.field}-${index}`}
+                className={cn(
+                  "flex flex-wrap items-center justify-between gap-2 border-l-2 pl-2.5",
+                  isErr ? "border-destructive/60" : "border-amber-500/60"
+                )}
+              >
+                <div className="flex items-start gap-2">
+                  <span
+                    className={cn(
+                      "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
+                      isErr ? "bg-destructive" : "bg-amber-500"
+                    )}
+                    aria-hidden
+                  />
+                  <span className={isErr ? "text-destructive" : "text-amber-600 dark:text-amber-400"}>
+                    {fill(t[issue.kind], { field: t[issue.field], ...issue.detail })}
+                  </span>
+                </div>
+                {issue.fixes.length > 0 && (
+                  <span className="flex flex-wrap gap-1.5">
+                    {issue.fixes.map((fix) => (
+                      <button
+                        key={`${fix.action}-${fix.label}`}
+                        type="button"
+                        data-fix=""
+                        onClick={(event) => applyFix(issue, fix.set, event.currentTarget)}
+                        className="inline-flex h-7 shrink-0 items-center rounded-full border border-border/80 bg-muted/40 px-2.5 text-xs font-medium text-foreground transition-[transform,background-color,border-color] duration-150 hover:border-foreground/30 hover:bg-muted/75 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                      >
+                        {fix.action === "swap" ? t.swap : fill(fix.action === "use" ? t.use : t[fix.action], { value: fix.label })}
+                      </button>
+                    ))}
+                  </span>
+                )}
               </li>
-            ))}
+            )
+          })}
         </ul>
       )}
       {anything && (
-        <div className="grid gap-1.5">
-          <BlastRadiusChip label={qos} tone={qos === "BestEffort" ? "failed" : qos === "Burstable" ? "warning" : "passed"} />
-          <ConsequenceSentence state={qos === "BestEffort" ? "failed" : qos === "Guaranteed" ? "passed" : "warning"}>{t[qos]}</ConsequenceSentence>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-muted/35 px-2.5 py-0.5 font-medium",
+              qos === "BestEffort" ? "text-destructive" : qos === "Burstable" ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
+            )}
+          >
+            <span
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                qos === "BestEffort" ? "bg-destructive" : qos === "Burstable" ? "bg-amber-500" : "bg-emerald-500"
+              )}
+              aria-hidden
+            />
+            {qos}
+          </span>
+          <span>{t[qos]}</span>
         </div>
       )}
     </fieldset>

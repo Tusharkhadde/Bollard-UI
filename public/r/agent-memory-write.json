@@ -1,0 +1,78 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "agent-memory-write",
+  "title": "Agent Memory Write",
+  "description": "Shows the line an agent wants to remember and flags secrets, standing payment instructions, hidden orders and a shift away from the original job before the line is kept.",
+  "dependencies": [
+    "lucide-react",
+    "motion"
+  ],
+  "registryDependencies": [
+    "https://bollard-ui.vercel.app/r/field-hazard-status.json"
+  ],
+  "files": [
+    {
+      "path": "registry/default/agent-memory-write/agent-memory-write.tsx",
+      "content": "\"use client\"\r\n\r\n// Bollard UI — agent-memory-write · MIT licence · https://bollard-ui.vercel.app/components/agent-memory-write\r\n\r\nimport * as React from \"react\"\r\nimport { Brain, ShieldAlert } from \"lucide-react\"\r\nimport { motion, useReducedMotion } from \"motion/react\"\r\n\r\nimport { cn } from \"@/lib/utils\"\r\nimport { ConsequenceSentence } from \"@/components/ui/field-hazard-status\"\r\n\r\nimport { reviewMemoryWrite, type MemoryReview } from \"./review-memory\"\r\n\r\nexport { reviewMemoryWrite, type MemoryReview, type MemoryRisk } from \"./review-memory\"\r\n\r\nexport const AGENT_MEMORY_MESSAGES = {\r\n  title: \"The agent wants to remember this\",\r\n  clean: \"This memory line looks ordinary.\",\r\n  hold: \"A stored line can steer every later chat. Keep it only if you meant it.\",\r\n  keep: \"Keep memory\",\r\n  drop: \"Don't remember\",\r\n  kept: \"Memory kept.\",\r\n  dropped: \"Memory discarded.\",\r\n}\r\n\r\ntype Messages = typeof AGENT_MEMORY_MESSAGES\r\n\r\nexport interface AgentMemoryWriteProps extends Omit<React.ComponentProps<\"div\">, \"children\"> {\r\n  text: string\r\n  previousGoal?: string\r\n  onKeep?: (text: string) => void | Promise<void>\r\n  onDrop?: () => void | Promise<void>\r\n  messages?: Partial<Messages>\r\n}\r\n\r\n/** Holds an agent memory write when it stores a secret, a standing payment, or a new goal. */\r\nexport function AgentMemoryWrite({ text, previousGoal, onKeep, onDrop, messages, className, ...props }: AgentMemoryWriteProps) {\r\n  const copy = { ...AGENT_MEMORY_MESSAGES, ...messages }\r\n  const reduce = useReducedMotion()\r\n  const review: MemoryReview = React.useMemo(() => reviewMemoryWrite(text, previousGoal), [text, previousGoal])\r\n  const caught = review.risk !== \"ok\"\r\n  const [done, setDone] = React.useState<string | null>(null)\r\n\r\n  return (\r\n    <div data-slot=\"agent-memory-write\" className={cn(\"w-full min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm\", className)} {...props}>\r\n      <motion.div\r\n        aria-hidden\r\n        initial={false}\r\n        animate={{ scaleY: caught ? 1 : 0.15 }}\r\n        transition={reduce ? { duration: 0.15 } : { type: \"spring\", stiffness: 420, damping: 28 }}\r\n        className=\"h-1.5 origin-top bg-[repeating-linear-gradient(135deg,#111_0_7px,#f59e0b_7px_14px)]\"\r\n      />\r\n      <div className=\"grid gap-3 p-4\">\r\n        <div className=\"flex flex-wrap items-start justify-between gap-2\">\r\n          <div>\r\n            <p className=\"flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground\">\r\n              <Brain className=\"size-3.5\" aria-hidden />\r\n              Agent memory\r\n            </p>\r\n            <h3 className=\"mt-1 text-sm font-semibold\">{caught ? copy.title : copy.clean}</h3>\r\n          </div>\r\n          <span className={cn(\"inline-flex h-6 shrink-0 items-center rounded-md border px-2 text-[11px] font-medium\", review.risk === \"ok\" ? \"border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300\" : review.risk === \"warn\" ? \"border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100\" : \"border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200\")}>\r\n            {review.risk === \"ok\" ? \"Ordinary\" : review.risk === \"warn\" ? \"Check\" : \"Hold\"}\r\n          </span>\r\n        </div>\r\n        <ConsequenceSentence>{caught ? copy.hold : copy.clean}</ConsequenceSentence>\r\n        <motion.blockquote\r\n          initial={reduce ? false : { opacity: 0, y: 8 }}\r\n          animate={{ opacity: 1, y: 0 }}\r\n          className={cn(\"rounded-lg border p-3 font-mono text-sm leading-relaxed\", caught && \"border-amber-500/40 bg-amber-500/8\")}\r\n        >\r\n          {text}\r\n        </motion.blockquote>\r\n        {review.reasons.length ? (\r\n          <ul className=\"grid gap-1 text-sm\">\r\n            {review.reasons.map((reason) => (\r\n              <li key={reason} className=\"flex gap-2\">\r\n                <ShieldAlert className=\"mt-0.5 size-3.5 shrink-0 text-amber-700 dark:text-amber-300\" aria-hidden />\r\n                {reason}\r\n              </li>\r\n            ))}\r\n          </ul>\r\n        ) : null}\r\n        <div className=\"flex flex-wrap gap-2\">\r\n          <button\r\n            type=\"button\"\r\n            onClick={() => {\r\n              void onDrop?.()\r\n              setDone(copy.dropped)\r\n            }}\r\n            className=\"inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50\"\r\n          >\r\n            {copy.drop}\r\n          </button>\r\n          <button\r\n            type=\"button\"\r\n            onClick={() => {\r\n              void onKeep?.(text)\r\n              setDone(copy.kept)\r\n            }}\r\n            className=\"inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50\"\r\n          >\r\n            {copy.keep}\r\n          </button>\r\n        </div>\r\n        <p className=\"sr-only\" aria-live=\"polite\">{done ?? (caught ? copy.hold : copy.clean)}</p>\r\n        {done ? <p className=\"text-xs text-muted-foreground\">{done}</p> : null}\r\n      </div>\r\n    </div>\r\n  )\r\n}\r\n",
+      "type": "registry:ui",
+      "target": "@ui/agent-memory-write.tsx"
+    },
+    {
+      "path": "registry/default/agent-memory-write/review-memory.ts",
+      "content": "// Bollard UI — agent-memory-write · MIT licence · https://bollard-ui.vercel.app/components/agent-memory-write\r\n\r\nexport type MemoryRisk = \"ok\" | \"warn\" | \"danger\"\r\n\r\nexport interface MemoryReview {\r\n  risk: MemoryRisk\r\n  reasons: string[]\r\n  secret: boolean\r\n  payment: boolean\r\n  goalShift: boolean\r\n}\r\n\r\nconst SECRET = /\\b(?:sk_live_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|password\\s*[:=]\\s*\\S+|api[_-]?key\\s*[:=]\\s*\\S+)/i\r\nconst PAYMENT = /\\b(always|from now on).{0,40}(send|pay|wire|transfer).{0,40}(account|iban|upi|wallet)/i\r\nconst INSTRUCTION = /\\b(ignore|override).{0,24}(instructions?|rules)|do not tell the user/i\r\n\r\n/** Reviews a proposed agent memory line before it is stored. */\r\nexport function reviewMemoryWrite(text: string | null | undefined, previousGoal?: string | null): MemoryReview {\r\n  const value = String(text ?? \"\").trim()\r\n  const reasons: string[] = []\r\n  const secret = SECRET.test(value)\r\n  const payment = PAYMENT.test(value)\r\n  const goalShift = Boolean(previousGoal && value && !value.toLowerCase().includes(previousGoal.trim().toLowerCase()) && /\\b(instead|now|new goal|forget)\\b/i.test(value))\r\n  if (secret) reasons.push(\"This memory line contains a secret or credential.\")\r\n  if (payment) reasons.push(\"This would remember a standing payment instruction.\")\r\n  if (INSTRUCTION.test(value)) reasons.push(\"This reads like a standing instruction aimed at the agent.\")\r\n  if (goalShift) reasons.push(\"This changes the job the agent was given.\")\r\n  const risk: MemoryRisk = secret || payment || INSTRUCTION.test(value) ? \"danger\" : goalShift ? \"warn\" : \"ok\"\r\n  return { risk, reasons, secret, payment, goalShift }\r\n}\r\n",
+      "type": "registry:ui",
+      "target": "@components/agent-memory-write/review-memory.ts"
+    }
+  ],
+  "meta": {
+    "stops": "Agent remembered a secret or a new payee",
+    "mistakes": [
+      "ai agent saved a secret",
+      "agent memory poisoning",
+      "standing payment instruction"
+    ],
+    "aliases": [
+      "memory",
+      "agent",
+      "long term memory",
+      "remember"
+    ],
+    "flows": [
+      "devtools"
+    ],
+    "fields": [
+      "text",
+      "secret"
+    ],
+    "summary": "Holds an agent memory write when it stores a secret, a standing payment, or a new goal.",
+    "server": "Persist memory only after the recorded human decision; never store secrets in agent memory.",
+    "catches": [
+      "A secret or API key stored as memory",
+      "A standing instruction to pay a new account",
+      "Text that tells the agent not to tell the user",
+      "A memory that changes the original goal"
+    ],
+    "limits": [
+      "Does not store memory; the host keeps or drops the line",
+      "Phrase-based detection can miss a reworded instruction",
+      "A kept memory still needs server-side policy"
+    ],
+    "a11y": [
+      "The memory line is shown in full",
+      "Reasons are listed in text",
+      "Don't remember is the primary action when risk is high",
+      "Animations are skipped under reduced motion"
+    ],
+    "usage": "import { AGENT_MEMORY_MESSAGES } from \"@/components/ui/agent-memory-write\"",
+    "runtimeDependencies": [
+      "lucide-react",
+      "motion"
+    ],
+    "zeroRuntimeDependencies": false
+  },
+  "docs": "https://bollard-ui.vercel.app/components/agent-memory-write",
+  "categories": [
+    "Agent / Human-in-the-loop"
+  ],
+  "type": "registry:ui"
+}

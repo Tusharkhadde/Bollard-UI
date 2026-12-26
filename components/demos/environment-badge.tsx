@@ -15,7 +15,7 @@ export function Demo() {
   return (
     <div className="relative w-full max-w-md overflow-hidden rounded-xl border bg-background">
       <EnvironmentBadge env={env} detail="ap-south-1 · orders-db" prefixTitle={markTab} markFavicon={markTab} />
-      <EnvironmentBadge env={env} variant="ribbon" className="top-11 hidden sm:block" />
+      <EnvironmentBadge env={env} variant="ribbon" className="top-12 hidden sm:block" />
       <div className="space-y-4 p-5 text-sm sm:pr-20">
         <div className="flex items-center gap-2">
           <span className="font-medium">Orders admin</span>

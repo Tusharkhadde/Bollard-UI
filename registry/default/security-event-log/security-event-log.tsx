@@ -6,7 +6,7 @@ import * as React from "react"
 import { Fingerprint, KeyRound, KeySquare, LifeBuoy, LoaderCircle, LogIn, Mail, MonitorSmartphone, ShieldAlert, ShieldCheck, ShieldOff, type LucideIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { dayKey, groupEvents, isRisky, LOCKOUT_TYPES, remediesFor, toTime, type EventGroup, type SecurityEvent, type SecurityRemedy } from "./events"
 
 export { dayKey, groupEvents, isRisky, LOCKOUT_TYPES, remediesFor, RISKY_TYPES, toTime, type EventGroup, type SecurityEvent, type SecurityEventType, type SecurityRemedy } from "./events"
@@ -331,15 +331,11 @@ export function SecurityEventLog({ events, timeZone: zoneProp, now: nowProp, loc
         <h3 id={headingId} tabIndex={-1} className="font-medium outline-none">{t.heading}</h3>
         {zoneName && <p className="text-xs text-muted-foreground">{fill(t.zone, { zone: zoneName })}</p>}
       </div>
-      <div data-slot="security-event-log-radius" className="grid gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          <BlastRadiusChip tone={takeover ? "failed" : "neutral"} label="People · you" />
-          <BlastRadiusChip tone={takeover ? "failed" : "neutral"} label="Money · account access" />
-          <BlastRadiusChip tone="neutral" label={`Env · ${zoneName ?? "account time zone"}`} />
-          <BlastRadiusChip tone={openCount ? "warning" : "passed"} label={`Time · ${windowMinutes} min · ${openCount} open`} />
+      {takeover && (
+        <div data-slot="security-event-log-radius" className="grid gap-1.5">
+          <ConsequenceSentence state="failed">{t.takeoverTitle}</ConsequenceSentence>
         </div>
-        {takeover && <ConsequenceSentence state="failed">{t.takeoverTitle}</ConsequenceSentence>}
-      </div>
+      )}
       {!groups.length && <p className="text-muted-foreground">{t.empty}</p>}
       {visible.map((g) => {
         const day = dayLabel(g.start)

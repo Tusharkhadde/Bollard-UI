@@ -6,7 +6,7 @@ import * as React from "react"
 import { ArrowRightLeft, CircleCheck, Clock, Crown, LoaderCircle, TriangleAlert, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface OrgMember {
   name: string
@@ -223,7 +223,6 @@ export function TransferOwnership({
     >
       <h3 id={`${baseId}-title`} className="flex items-center gap-2 font-medium">
         <Crown aria-hidden className="size-4 shrink-0 text-muted-foreground" /> {title(resource)}
-        <BlastRadiusChip tone={expired || current?.status === "accepted" ? "failed" : "warning"} label={resource} />
       </h3>
 
       {current ? (

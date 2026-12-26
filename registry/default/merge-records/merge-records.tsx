@@ -6,7 +6,7 @@ import * as React from "react"
 import { ChevronDown, GitMerge, KeyRound, LoaderCircle, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 
 export interface MergeRecordItem {
   /** The record's ID, e.g. "C-1042". */
@@ -217,7 +217,7 @@ export function MergeRecords({
     >
       <div role="radiogroup" aria-labelledby={`${baseId}-survivor`} className="space-y-1.5">
         <p id={`${baseId}-survivor`} className="text-xs font-medium text-muted-foreground">{survivorLabel}</p>
-        <BlastRadiusChip tone={plan.discarded.length ? "failed" : "warning"} label={`${removed.length} folded into ${survivor}`} />
+        <p className={cn("text-xs tabular-nums", plan.discarded.length ? "text-red-700 dark:text-red-400" : "text-muted-foreground")}>{removed.length} folded into {survivor}</p>
         <div className="grid gap-1.5">
           {records.map((r) => (
             <label key={r.id} className={cn(choice, "items-center")}>

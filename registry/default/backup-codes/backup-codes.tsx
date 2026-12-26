@@ -6,10 +6,7 @@ import * as React from "react"
 import { Check, Copy, Download, KeyRound, LoaderCircle, Printer } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -209,22 +206,7 @@ export function BackupCodes({
 
     const uiState = mapFieldState({ pending: (Array.isArray(pending) ? pending.length > 0 : typeof pending === "number" ? pending > 0 : !!pending), failed: false, warning: false, passed: false })
 return (
-    <section data-ui-state={uiState} data-slot="backup-codes" data-state={done ? "done" : unlocked ? "checking" : "saving"} aria-labelledby={`${id}-title`} className={cn("grid w-full max-w-md grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border bg-card p-4 text-card-foreground shadow-xs", className)} {...props}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
+    <section data-ui-state={uiState} data-slot="backup-codes" data-state={done ? "done" : unlocked ? "checking" : "saving"} aria-labelledby={`${id}-title`} className={cn("grid w-full max-w-md grid-cols-[minmax(0,1fr)] gap-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5", className)} {...props}>
       <div className="flex gap-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted"><KeyRound aria-hidden className="size-4" /></span>
         <div className="min-w-0 text-sm">
@@ -234,9 +216,9 @@ return (
       </div>
 
       {/* Manual select-and-copy counts as a copy too, so a blocked clipboard is never a dead end. */}
-      <ol aria-label={title} onCopy={onManualCopy} className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-4 gap-y-1 rounded-md border bg-muted/40 px-3 py-2.5 font-mono text-sm tabular-nums">
+      <ol aria-label={title} onCopy={onManualCopy} className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-md border bg-muted/30 px-3 py-3 font-mono text-sm tabular-nums">
         {codes.map((code, i) => (
-          <li key={i} className={cn("flex gap-2 rounded-sm px-1 transition-colors", unlocked && i === index && "bg-amber-500/15")}>
+          <li key={i} className={cn("flex min-h-8 items-center gap-2 rounded-sm px-1.5 transition-colors", unlocked && i === index && "bg-amber-500/15")}>
             <span aria-hidden className="w-5 shrink-0 text-right text-muted-foreground select-none">{i + 1}.</span>
             <span className="tracking-wide whitespace-nowrap">{code}</span>
           </li>

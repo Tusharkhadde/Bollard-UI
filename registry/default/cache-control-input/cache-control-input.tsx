@@ -6,10 +6,7 @@ import * as React from "react"
 import { CircleAlert, CircleCheck, Globe, Info, Monitor, Server, TriangleAlert, WandSparkles } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  BlastRadiusChip,
-  ConsequenceSentence,
-  FieldNotice,
+import {  FieldNotice,
   fieldControlClass,
   fieldFixClass,
   mapFieldState,
@@ -235,21 +232,6 @@ export function CacheControlInput({
     const uiState = mapFieldState({ pending: false, failed: (Array.isArray(errors) ? errors.length > 0 : typeof errors === "number" ? errors > 0 : !!errors), warning: (Array.isArray(issues) ? issues.length > 0 : typeof issues === "number" ? issues > 0 : !!issues), passed: (typeof text === "string" ? text.trim().length > 0 : !!text) && !((Array.isArray(errors) ? errors.length > 0 : typeof errors === "number" ? errors > 0 : !!errors) || (Array.isArray(issues) ? issues.length > 0 : typeof issues === "number" ? issues > 0 : !!issues)) })
 return (
     <div data-ui-state={uiState} data-slot="cache-control-input" className={cn("grid w-full max-w-xl min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 text-sm", className)}>
-      {uiState === "failed" || uiState === "warning" || uiState === "passed" ? (
-        <span className="flex flex-wrap items-center gap-2">
-          <BlastRadiusChip
-            label={uiState === "failed" ? "Blast radius is wider than this control" : uiState === "warning" ? "This can land somewhere you didn't type" : "Stays inside what you can see"}
-            tone={uiState === "failed" ? "failed" : uiState === "warning" ? "warning" : "passed"}
-          />
-          <ConsequenceSentence state={uiState === "passed" ? "passed" : uiState === "failed" ? "failed" : "warning"}>
-            {uiState === "failed"
-              ? "What gets saved or sent is not the same as what is on screen."
-              : uiState === "warning"
-                ? "Read the reach of this before it ships."
-                : "The value and its effect agree."}
-          </ConsequenceSentence>
-        </span>
-      ) : null}
       <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
         <div className="grid min-w-40 flex-1 gap-1.5">
           <label htmlFor={`${inputId}-path`} className="w-fit text-xs font-medium text-muted-foreground">

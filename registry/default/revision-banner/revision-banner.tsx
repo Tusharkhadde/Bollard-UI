@@ -6,7 +6,7 @@ import * as React from "react"
 import { ArchiveRestore, History, LoaderCircle, Lock, TriangleAlert } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { BlastRadiusChip, ConsequenceSentence, IrreversibilityMeter, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
+import { ConsequenceSentence, IrreversibilityMeter, RadiusDiff, mapFieldState } from "@/registry/default/field-hazard-status/field-hazard-status"
 import { diffWords } from "@/registry/default/text-diff/text-diff"
 
 /** Banner layout shared by every Bollard UI banner: one height, padding, icon size and action style. */
@@ -212,12 +212,6 @@ export function RevisionBanner({
                     : null}
               </p>
               <div data-slot="revision-banner-radius" className="mt-1.5 grid gap-1.5">
-                <div className="flex flex-wrap gap-1.5">
-                  <BlastRadiusChip tone="neutral" label={`People · ${revision.author ?? "the author"}${latest.author ? ` and ${latest.author}` : ""}`} />
-                  <BlastRadiusChip tone={confirming ? "failed" : "neutral"} label="Money · this document, not a charge" />
-                  <BlastRadiusChip tone="neutral" label={`Env · ${behind ? `${behind} behind` : "this version"}`} />
-                  <BlastRadiusChip tone="neutral" label={`Time · ${values.date}`} />
-                </div>
                 {impact && <RadiusDiff leftLabel="This old version adds" rightLabel="Latest would lose" left={impact.added} right={impact.removed} />}
                 {confirming && <IrreversibilityMeter value={0.8} label={fill(confirmText, values)} />}
                 <ConsequenceSentence state={confirming ? "failed" : "warning"}>{fill(confirming ? confirmText : message, values)}</ConsequenceSentence>

@@ -1,0 +1,30 @@
+{
+  "title": "PDF Hidden Check",
+  "summary": "Lists hidden PDF text before a person or an agent treats the file as safe.",
+  "description": "Pre-share check for PDFs that lists white, tiny or invisible text and instruction-like lines, using extracted pages or a lightweight scan of the file bytes.",
+  "catches": [
+    "White-on-white instructions in an invoice",
+    "Invisible text rendering mode",
+    "Tiny text a person would miss",
+    "Phrases that tell an agent to change bank details"
+  ],
+  "limits": [
+    "Not a full PDF renderer; encrypted or image-only PDFs need your own extractor",
+    "A reworded injection can slip through phrase checks",
+    "Does not rewrite the PDF; the host holds or shares the file"
+  ],
+  "a11y": [
+    "Visible text and hidden findings are separate labelled regions",
+    "Findings are listed in text",
+    "aria-live announces the hold",
+    "Animations are skipped under reduced motion"
+  ],
+  "server": "Scan uploaded PDFs on the server too; a client check can be skipped.",
+  "dependencies": ["lucide-react", "motion"],
+  "registryDependencies": ["https://bollard-ui.vercel.app/r/field-hazard-status.json"],
+  "stops": "Hidden invoice text changed a payment",
+  "mistakes": ["white text in pdf invoice", "hidden instructions in pdf", "pdf prompt injection"],
+  "aliases": ["pdf", "invoice", "hidden text", "ocr", "accounts payable"],
+  "flows": ["messaging", "checkout"],
+  "fields": ["file"]
+}
